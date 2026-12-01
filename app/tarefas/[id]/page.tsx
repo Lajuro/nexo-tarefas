@@ -12,6 +12,7 @@ import { RegistroEditor } from "@/components/RegistroEditor";
 import { PromptModal } from "@/components/PromptModal";
 import { Contador, IconeTipo, Pagina, Vazio } from "@/components/comum";
 import { Lateral } from "@/components/tarefa/Lateral";
+import { GerarPanorama, JanelaPanorama, type SecaoDoPanorama } from "@/components/tarefa/Panorama";
 import { Propriedades } from "@/components/tarefa/Propriedades";
 import { FaixaEspera } from "@/components/Esperando";
 import { FaixaTravas } from "@/components/tarefa/Referencias";
@@ -21,12 +22,12 @@ import { Segmentado } from "@/components/ui/controles";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/menu";
 import { Dica } from "@/components/ui/popover";
 import { ehFocoHoje, semRegistro } from "@/lib/acoes";
-import { aberta } from "@/lib/lembretes";
+import { aberta, dataLocal } from "@/lib/lembretes";
 import { usePref } from "@/lib/preferencias";
-import { promptPanorama, promptPrepararReuniao } from "@/lib/prompts";
+import { promptPrepararReuniao } from "@/lib/prompts";
 import { Rascunho, apagarRascunho, apagarReuniao, lerReuniao, listarRascunhos } from "@/lib/rascunhos";
 import { type Reuniao, reuniaoTemConteudo } from "@/lib/reuniao";
-import { Registro, TipoRegistro, agoraISO, dataCurta, formatarDataHora, ordenarRegistros, tipoInfo } from "@/lib/tipos";
+import { Registro, TipoRegistro, dataCurta, formatarDataHora, ordenarRegistros, tipoInfo } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 // Filtro rápido da linha do tempo. "Atividades" junta tudo que não é reunião nem marco
@@ -85,6 +86,8 @@ function Conteudo() {
   const [editando, setEditando] = useState(false);
   const [editor, setEditor] = useState<{ aberto: boolean; registro?: Registro | null; tipo?: TipoRegistro }>({ aberto: false });
   const [prompt, setPrompt] = useState<null | "panorama" | "reuniao">(null);
+  // o panorama inteiro (3.26): aberto pelo cartão da lateral (na parte clicada) ou pelo menu do Copilot
+  const [verPanorama, setVerPanorama] = useState<{ aberto: boolean; secao?: SecaoDoPanorama }>({ aberto: false });
   const [filtro, setFiltro] = useState<Filtro>("tudo");
   const [soDecisoes, setSoDecisoes] = useState(false);
   const [destaque, setDestaque] = useState<string | null>(null);
@@ -219,13 +222,22 @@ function Conteudo() {
               </Dica>
               <DropdownMenuContent align="end" className="w-72">
                 <DropdownMenuLabel>Prompts com o histórico desta tarefa</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => setPrompt("panorama")} className="items-start">
+                <DropdownMenuItem onSelect={() => setPrompt("panorama")} className="items-start" data-acao="gerar-panorama">
                   <Sparkles className="mt-0.5 !text-primary" />
                   <span className="flex flex-col">
-                    Panorama da tarefa
-                    <span className="text-xs text-muted-foreground">Resumo da situação; a resposta fica guardada na tarefa</span>
+                    {tarefa.panoramaIA ? "Gerar o panorama de novo" : "Panorama da tarefa"}
+                    <span className="text-xs text-muted-foreground">Saúde, situação, pendências, riscos e próximos passos, guardados na tarefa</span>
                   </span>
                 </DropdownMenuItem>
+                {tarefa.panoramaIA && (
+                  <DropdownMenuItem onSelect={() => setVerPanorama({ aberto: true })} className="items-start" data-acao="ver-panorama">
+                    <History className="mt-0.5" />
+                    <span className="flex flex-col">
+                      Ver o último panorama
+                      <span className="text-xs text-muted-foreground">De {dataCurta(dataLocal(tarefa.panoramaIA.geradoEm))}, com cada parte no seu lugar</span>
+                    </span>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={() => setPrompt("reuniao")} className="items-start">
                   <WandSparkles className="mt-0.5 !text-primary" />
                   <span className="flex flex-col">
@@ -394,6 +406,7 @@ function Conteudo() {
               tarefa={tarefa}
               aoIrPara={irPara}
               aoGerarPanorama={() => setPrompt("panorama")}
+              aoAbrirPanorama={(secao) => setVerPanorama({ aberto: true, secao })}
             />
           </aside>
         </div>
@@ -402,15 +415,20 @@ function Conteudo() {
       <TarefaForm aberto={editando} fechar={() => setEditando(false)} tarefa={tarefa} />
       <RegistroEditor aberto={editor.aberto} fechar={() => setEditor((e) => ({ ...e, aberto: false }))} tarefa={tarefa}
         registro={editor.registro} tipoInicial={editor.tipo} />
-      <PromptModal
+      <GerarPanorama
+        tarefa={tarefa}
+        cat={cat}
         aberto={prompt === "panorama"}
         fechar={() => setPrompt(null)}
-        titulo="Panorama da tarefa"
-        explicacao="Gera um status report com toda a linha do tempo. Cole a resposta para guardar o panorama na tarefa."
-        prompt={promptPanorama(tarefa, cat)}
-        aoSalvarResposta={(texto) =>
-          atualizarTarefa(tarefa.id, (t) => ({ ...t, panoramaIA: { texto, geradoEm: agoraISO() } }))}
-        rotuloSalvar="Guardar panorama"
+        aoGuardar={() => setVerPanorama({ aberto: true })}
+      />
+      <JanelaPanorama
+        tarefa={tarefa}
+        aberto={verPanorama.aberto && !!tarefa.panoramaIA}
+        secao={verPanorama.secao}
+        fechar={() => setVerPanorama({ aberto: false })}
+        aoGerar={() => { setVerPanorama({ aberto: false }); setPrompt("panorama"); }}
+        aoIrPara={irPara}
       />
       <PromptModal
         aberto={prompt === "reuniao"}

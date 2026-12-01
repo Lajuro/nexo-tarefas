@@ -52,6 +52,15 @@ teste("o exemplo é um export válido: nenhum item fica de fora ao ser lido", ()
   for (const grupo of I.COLECOES_IMPORTAVEIS) assert.equal(lido.grupos[grupo].length, exemplo[grupo].items.length, grupo);
 });
 
+teste("o panorama do exemplo (3.26) passa inteiro pelo importador: partes, texto e o anterior", () => {
+  const tex1 = I.lerExportacao(texto).grupos.tarefas.find((t) => t.id === "tex1");
+  assert.equal(tex1.panoramaIA.estrutura.saude, "atencao");
+  assert.ok(tex1.panoramaIA.estrutura.proximos.length > 0, "tem sugestão de passo para virar passo");
+  assert.match(tex1.panoramaIA.texto, /^\*\*Saúde:\*\* Pede atenção\./);
+  assert.equal(tex1.panoramasAnteriores.length, 1);
+  assert.equal(tex1.panoramasAnteriores[0].estrutura.saude, "em_dia");
+});
+
 teste("todas as coleções importáveis têm algo no exemplo, e os ids não se repetem", () => {
   for (const grupo of I.COLECOES_IMPORTAVEIS) assert.ok(exemplo[grupo].items.length > 0, `o exemplo não tem nada em ${grupo}`);
   const ids = [...exemplo.tarefas, ...I.COLECOES_IMPORTAVEIS.flatMap((g) => exemplo[g].items)].map((x) => x.id);

@@ -117,6 +117,21 @@ const tarefas = [
     id: "tdemo1", titulo: "Onboarding do squad de Pagamentos na Ferramenta X", categoriaId: "cdemoferr", status: "em_andamento",
     prioridade: 9, prazo: dia(2), tags: ["pipeline", "onboarding"], focoEm: dia(0),
     descricao: "Colocar o scan da Ferramenta X na pipeline do squad de Pagamentos e treinar o time.",
+    // o panorama da IA (3.26), com as partes: o cartão no topo da lateral e a janela aparecem preenchidos
+    panoramaIA: {
+      geradoEm: carimbo(-2), registros: 3, registroId: null,
+      texto: "**Saúde:** Pede atenção. O prazo está perto e os críticos ainda não foram triados.\n\n### Situação atual\n\nO scan já roda na pipeline e achou 3 críticos no checkout. Falta o acesso ao repositório para a triagem.\n\n### Mensagem de status\n\nO onboarding segue: o scan roda na pipeline e achou 3 críticos. Falta o acesso ao repositório de checkout.",
+      estrutura: {
+        saude: "atencao", motivo: "O prazo está perto e os críticos ainda não foram triados.",
+        situacao: "O scan já roda na pipeline e achou 3 críticos no checkout. Falta o acesso ao repositório para a triagem.",
+        marcos: [{ data: dia(-18), texto: "Kickoff com o squad" }, { data: dia(-4), texto: "Primeiros resultados do scan" }],
+        pendencias: [{ texto: "Liberar acesso ao repositório de checkout", responsavel: "Marina", prazo: null }],
+        riscos: [{ texto: "O prazo pode não comportar a correção dos críticos", gravidade: "alta" }],
+        proximos: [{ texto: "Combinar com o gestor do squad o que entra no prazo", responsavel: "Eu" }],
+        perguntas: ["O prazo vale para os críticos ou para o onboarding inteiro?"], mudancas: [],
+        mensagem: "O onboarding segue: o scan roda na pipeline e achou 3 críticos. Falta o acesso ao repositório de checkout.",
+      },
+    },
     registros: [
       criada(-21, "a_fazer"),
       reg("reuniao", -18, "Kickoff com o squad", {

@@ -12,7 +12,7 @@ import { useNexo } from "./Provider";
 import { TextoRico } from "./tarefa/Texto";
 import { copiarTexto } from "./comum";
 import { checklistDe } from "@/lib/checklist";
-import { aberta } from "@/lib/lembretes";
+import { aberta, dataLocal } from "@/lib/lembretes";
 import { tarefaParaMarkdown } from "@/lib/markdown";
 import { type Categoria, type Tarefa, formatarData, hojeISO, nomeStatus, ordenarRegistros, passosAbertos, tipoInfo } from "@/lib/tipos";
 
@@ -53,6 +53,13 @@ function FolhaDaTarefa({ t, cat }: { t: Tarefa; cat?: Categoria | null }) {
         </tbody>
       </table>
       {t.descricao && <section className="mt-4"><TextoRico texto={t.descricao} className="text-[13px]" /></section>}
+      {/* o último panorama da IA (3.26): o texto guardado já tem saúde, situação, pendências, riscos e a mensagem */}
+      {t.panoramaIA?.texto && (
+        <section className="mt-5 break-inside-avoid">
+          <h2 className="mb-1 text-base font-semibold">Panorama da IA, de {formatarData(dataLocal(t.panoramaIA.geradoEm))}</h2>
+          <TextoRico texto={t.panoramaIA.texto} className="text-[12.5px]" />
+        </section>
+      )}
       {checklistDe(t).length > 0 && (
         <section className="mt-5">
           <h2 className="mb-1 text-base font-semibold">Checklist</h2>

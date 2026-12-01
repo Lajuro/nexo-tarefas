@@ -5,29 +5,25 @@
 import { ReactNode, useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { ChevronRight, CircleCheck, ListChecks, RefreshCw, Users } from "lucide-react";
+import { ChevronRight, CircleCheck, ListChecks, Users } from "lucide-react";
 import { useNexo } from "@/components/Provider";
-import { AvatarPessoa, ChipPessoa, Painel, STATUS_VISUAL, copiarTexto } from "@/components/comum";
+import { AvatarPessoa, ChipPessoa, Painel, STATUS_VISUAL } from "@/components/comum";
 import { useHoje } from "@/components/useHoje";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/diversos";
 import { Dica } from "@/components/ui/popover";
 import { itemLista, itemRemovivel, lista } from "@/lib/animacoes";
 import { formatarMinutos, minutosEmFoco } from "@/lib/acoes";
 import { aberta, dataLocal, dataRelativa, ultimaAtividade } from "@/lib/lembretes";
 import { acharPessoa, pessoasDaCategoria } from "@/lib/pessoas";
-import { usePref } from "@/lib/preferencias";
 import { diasEmTexto, tempoPorStatus } from "@/lib/tempo-status";
 import { STATUS, Tarefa, diasAte, dataCurta, nomeStatus, passosAbertos } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { PainelChecklist } from "./Checklist";
-import { IconeCopiar, SeloCopilot, useCopiado } from "./Copilot";
 import { PassoDaTarefa } from "./Passos";
 import { AvisoDeRepetidos } from "./PassosRepetidos";
 import { PainelCitacoes } from "@/components/Citacoes";
 import { PainelDependencias } from "./Dependencias";
 import { PainelReferencias } from "./Referencias";
-import { TextoRico } from "./Texto";
+import { CartaoPanorama, type SecaoDoPanorama } from "./Panorama";
 
 function Bloco({ slot, children }: { slot: string; children: ReactNode }) {
   return <motion.div variants={itemLista} data-slot={slot} className="min-w-0">{children}</motion.div>;
@@ -143,62 +139,6 @@ function QuemAjuda({ tarefa }: { tarefa: Tarefa }) {
   );
 }
 
-function Panorama({ tarefa, aoGerar }: { tarefa: Tarefa; aoGerar: () => void }) {
-  const { toast } = useNexo();
-  const [aberto, setAberto] = usePref<boolean>("panoramaAberto", true);
-  const [copiado, marcarCopiado] = useCopiado();
-  const p = tarefa.panoramaIA;
-  if (!p?.texto) return null;
-  const dia = dataLocal(p.geradoEm);
-  const novos = tarefa.registros.filter((r) => r.tipo !== "marco" && r.criadoEm > p.geradoEm).length;
-  const copiar = async () => {
-    if (await copiarTexto(p.texto)) {
-      marcarCopiado();
-      toast("Panorama copiado.", "info");
-    }
-  };
-  return (
-    <Bloco slot="panorama-tarefa">
-      <Collapsible open={Boolean(aberto)} onOpenChange={setAberto} asChild>
-        <section data-slot="painel" className="rounded-xl border bg-card shadow-xs">
-          <header className="flex min-h-10 items-center gap-2 px-3.5 py-1.5">
-            <SeloCopilot className="size-5 [&_svg]:size-3" />
-            <div className="min-w-0 flex-1">
-              <h3 className="text-[13px] leading-tight font-semibold tracking-tight">Último panorama da IA</h3>
-              <p className="text-xs leading-snug text-muted-foreground tabular-nums">{dataCurta(dia)} · {dataRelativa(dia)}</p>
-            </div>
-            <Dica texto="Copiar o panorama">
-              <Button variant="ghost" size="icon-sm" aria-label="Copiar o panorama" onClick={copiar}>
-                <IconeCopiar copiado={copiado} />
-              </Button>
-            </Dica>
-            <Dica texto={aberto ? "Recolher" : "Mostrar"}>
-              <CollapsibleTrigger asChild>
-                {/* A Dica também escreve data-state no botão, então o giro segue o estado e não o atributo. */}
-                <Button variant="ghost" size="icon-sm" aria-label={aberto ? "Recolher o panorama" : "Mostrar o panorama"}>
-                  <ChevronRight className={cn("transition-transform duration-200", aberto && "rotate-90")} />
-                </Button>
-              </CollapsibleTrigger>
-            </Dica>
-          </header>
-          <CollapsibleContent>
-            <div className="border-t px-3.5 py-3">
-              <TextoRico texto={p.texto} className="max-h-80 overflow-y-auto pr-1 text-[13px]" />
-              {novos > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg bg-alerta/12 px-2.5 py-1.5 text-xs text-alerta">
-                  <span className="min-w-0 flex-1 basis-40">
-                    {novos === 1 ? "1 registro novo" : `${novos} registros novos`} depois deste panorama.
-                  </span>
-                  <Button variant="outline" size="sm" onClick={aoGerar}><RefreshCw /> Gerar de novo</Button>
-                </div>
-              )}
-            </div>
-          </CollapsibleContent>
-        </section>
-      </Collapsible>
-    </Bloco>
-  );
-}
 
 /**
  * Tempo em cada status (3.23): há quanto tempo a tarefa está no status de agora e, numa barra, quanto ela ficou
@@ -292,23 +232,26 @@ function Resumo({ tarefa }: { tarefa: Tarefa }) {
 }
 
 export function Lateral({
-  tarefa, aoIrPara, aoGerarPanorama, className,
+  tarefa, aoIrPara, aoGerarPanorama, aoAbrirPanorama, className,
 }: {
   tarefa: Tarefa;
   /** Leva a linha do tempo até o registro e o destaca. */
   aoIrPara: (registroId: string) => void;
   aoGerarPanorama: () => void;
+  /** Abre o panorama inteiro, na parte pedida (3.26). */
+  aoAbrirPanorama: (secao?: SecaoDoPanorama) => void;
   className?: string;
 }) {
   return (
     <motion.div data-slot="lateral" variants={lista} initial="escondido" animate="visivel" className={className}>
+      {/* o panorama é o resumo da tarefa: vem primeiro (3.26; até a 3.25 ficava no fim, recolhido) */}
+      <Bloco slot="panorama"><CartaoPanorama tarefa={tarefa} aoAbrir={aoAbrirPanorama} aoGerar={aoGerarPanorama} /></Bloco>
       <Bloco slot="pendencias-tarefa"><Pendencias tarefa={tarefa} aoIrPara={aoIrPara} /></Bloco>
       <Bloco slot="checklist-tarefa"><PainelChecklist tarefa={tarefa} /></Bloco>
       <Bloco slot="dependencias"><PainelDependencias tarefa={tarefa} /></Bloco>
       <Bloco slot="links-tarefa"><PainelReferencias tarefa={tarefa} /></Bloco>
       <Pessoas tarefa={tarefa} />
       <QuemAjuda tarefa={tarefa} />
-      <Panorama tarefa={tarefa} aoGerar={aoGerarPanorama} />
       <Bloco slot="citacoes"><PainelCitacoes tipo="tarefa" alvo={tarefa.id} /></Bloco>
       <Bloco slot="resumo"><Resumo tarefa={tarefa} /></Bloco>
     </motion.div>

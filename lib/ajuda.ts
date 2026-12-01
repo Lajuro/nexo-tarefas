@@ -86,12 +86,13 @@ export const AJUDA: AjudaDaTela[] = [
     como: [
       "Registre o que aconteceu com os botões Reunião, Atividade e os outros tipos. Pode escrever solto, do seu jeito, e digitar # para citar um link ou documento da tarefa.",
       "Se quiser, copie o prompt, cole no Copilot e traga a resposta: os campos se preenchem e você revisa antes de salvar.",
-      "Os próximos passos de cada registro aparecem em Pendências, à direita. Marque quando fizer.",
-      "O Checklist é a lista do que a tarefa precisa para ficar pronta. Não tem responsável nem prazo.",
+      "O Panorama da IA, no topo da lateral, faz o mesmo com a tarefa inteira: saúde, situação, pendências, riscos e a mensagem para o gestor. Uma sugestão vira passo com um clique.",
+      "Os próximos passos de cada registro aparecem em Pendências, à direita; marque quando fizer. O Checklist é a lista do que a tarefa precisa para ficar pronta, sem responsável nem prazo.",
       "Modo reunião abre a pauta e captura decisões e passos durante a conversa.",
     ],
     mostrar: [
       { rotulo: "Registrar uma reunião", alvo: { rota: "/tarefas/[id]", seletor: "[data-slot=registrar][data-tipo=reuniao]", titulo: "Registrar", texto: "Cada conversa vira um registro na linha do tempo, com resumo, decisões, próximos passos e impedimentos." } },
+      { rotulo: "O panorama da IA", alvo: { rota: "/tarefas/[id]", seletor: "[data-slot=panorama-tarefa]", titulo: "Panorama da IA", texto: "O resumo da tarefa feito pelo Copilot. Gere, cole a resposta e ele mostra cada parte no seu lugar; gerar de novo guarda o anterior." } },
       { rotulo: "O checklist", alvo: { rota: "/tarefas/[id]", seletor: "[data-slot=checklist-tarefa]", titulo: "Checklist", texto: "O que a entrega precisa ter. Enter adiciona, e colar uma lista cria um item por linha." } },
       { rotulo: "Só o que foi decidido", alvo: { rota: "/tarefas/[id]", seletor: "[data-slot=so-decisoes]", titulo: "Só com decisão", texto: "Mostra só os registros em que algo foi decidido. Vale junto com os filtros ao lado." } },
     ],
@@ -306,6 +307,7 @@ export const GLOSSARIO: { termo: string; explicacao: string }[] = [
   { termo: "Registro", explicacao: "Um acontecimento na linha do tempo da tarefa: reunião, atividade, decisão, impedimento ou nota." },
   { termo: "Passo", explicacao: "O que ficou combinado de fazer num registro, com responsável e prazo. Os não feitos são os passos em aberto." },
   { termo: "Pendências", explicacao: "A lista de todos os passos em aberto. É uma tela e também um painel na página da tarefa." },
+  { termo: "Panorama da IA", explicacao: "O resumo da tarefa feito pelo Copilot: saúde, situação, pendências, riscos, sugestões de passo e a mensagem para o gestor." },
   { termo: "Checklist", explicacao: "A lista do que a tarefa precisa para ficar pronta. Não tem responsável nem prazo, e não entra em Pendências." },
   { termo: "Foco de hoje", explicacao: "As poucas tarefas que você escolheu para o dia. No dia seguinte deixam de ser foco sozinhas." },
   { termo: "Próxima ação", explicacao: "A coisa a fazer agora, escolhida pelo app por uma ordem fixa. Você pode dispensar com \"Agora não\"." },

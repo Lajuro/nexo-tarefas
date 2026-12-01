@@ -108,7 +108,13 @@ export interface Tarefa {
   prazo: string | null;
   tags: string[];
   registros: Registro[];
-  panoramaIA?: { texto: string; geradoEm: string } | null;
+  /**
+   * O último panorama da IA. `texto` é Markdown e é o que uma versão antiga do app mostra (e o que vai para o
+   * espelho, a busca e o Perguntar); desde a 3.26 o panorama também guarda as partes (`estrutura`).
+   */
+  panoramaIA?: PanoramaDaTarefa | null;
+  /** Os panoramas anteriores, do mais novo para o mais antigo (3.26): gerar de novo não apaga o que havia. */
+  panoramasAnteriores?: PanoramaDaTarefa[];
   criadaEm: string;
   atualizadaEm: string;
   concluidaEm?: string | null;
@@ -125,6 +131,57 @@ export interface Tarefa {
   /** Checklist próprio da tarefa (3.17): o que ela precisa para ficar pronta. As mudanças passam por lib/checklist.ts. */
   checklist?: ItemDoChecklist[];
   [extra: string]: unknown;
+}
+
+// ---------- panorama da tarefa (3.26) ----------
+
+/** A saúde que a IA vê na tarefa. Os nomes são os mesmos do Radar. */
+export type SaudeDoPanorama = "em_dia" | "atencao" | "risco";
+export const SAUDES_DO_PANORAMA: { id: SaudeDoPanorama; nome: string }[] = [
+  { id: "em_dia", nome: "Em dia" },
+  { id: "atencao", nome: "Pede atenção" },
+  { id: "risco", nome: "Em risco" },
+];
+export type GravidadeDoRisco = "alta" | "media" | "baixa";
+export const GRAVIDADES_DO_RISCO: { id: GravidadeDoRisco; nome: string }[] = [
+  { id: "alta", nome: "Alta" },
+  { id: "media", nome: "Média" },
+  { id: "baixa", nome: "Baixa" },
+];
+
+/** O panorama separado em partes: é o que a tela desenha (lib/panorama.ts lê a resposta do Copilot). */
+export interface PanoramaEstruturado {
+  saude: SaudeDoPanorama | null;
+  /** Por que essa saúde, numa frase. */
+  motivo: string;
+  /** Onde a tarefa está hoje. */
+  situacao: string;
+  /** O que mudou o rumo, com a data do registro. */
+  marcos: { data: string | null; texto: string }[];
+  /** O que falta e com quem está. */
+  pendencias: { texto: string; responsavel: string; prazo: string | null }[];
+  riscos: { texto: string; gravidade: GravidadeDoRisco | null }[];
+  /** Ações sugeridas que ainda não são passos da tarefa. */
+  proximos: { texto: string; responsavel: string }[];
+  /** O que não está claro nos registros e vale perguntar. */
+  perguntas: string[];
+  /** O que mudou desde o panorama anterior. */
+  mudancas: string[];
+  /** Parágrafo pronto para mandar ao gestor. */
+  mensagem: string;
+}
+
+export interface PanoramaDaTarefa {
+  /** Markdown com tudo (montado das partes, ou o texto colado quando ele não tinha partes reconhecíveis). */
+  texto: string;
+  geradoEm: string;
+  estrutura?: PanoramaEstruturado | null;
+  /** A resposta do Copilot como foi colada. */
+  bruto?: string;
+  /** Quantos registros (sem os marcos) a tarefa tinha quando o panorama foi guardado. */
+  registros?: number;
+  /** O registro em que entram os passos criados a partir deste panorama ("Virar passo"). */
+  registroId?: string | null;
 }
 
 /**
@@ -682,7 +739,8 @@ export function normalizarTarefa(t: Partial<Tarefa>): Tarefa {
     prazo: typeof t.prazo === "string" && t.prazo ? t.prazo : null,
     tags: arrStr(t.tags),
     registros: Array.isArray(t.registros) ? t.registros.map(normalizarRegistro) : [],
-    panoramaIA: t.panoramaIA ?? null,
+    panoramaIA: normalizarPanoramaDaTarefa(t.panoramaIA),
+    ...(t.panoramasAnteriores !== undefined ? { panoramasAnteriores: normalizarPanoramasAnteriores(t.panoramasAnteriores) } : {}),
     criadaEm: str(t.criadaEm) || agoraISO(),
     atualizadaEm: str(t.atualizadaEm) || agoraISO(),
     concluidaEm: t.concluidaEm ?? null,
@@ -696,6 +754,128 @@ export function normalizarTarefa(t: Partial<Tarefa>): Tarefa {
 }
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+// ---------- panorama (3.26): o que vem do disco, de um export ou da resposta do Copilot passa por aqui ----------
+
+export const MAX_PANORAMAS_ANTERIORES = 10;
+const MAX_TEXTO_PANORAMA = 40_000;
+const ID_DE_REGISTRO = /^[a-zA-Z0-9_-]{1,80}$/;
+
+/** Data de calendário de verdade: AAAA-MM-DD, DD/MM/AAAA ou DD/MM/AA. Qualquer outra coisa vira null. */
+export function dataDoPanorama(v: unknown): string | null {
+  const s = str(v).trim();
+  let a = "", m = "", d = "";
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s);
+  if (iso) [, a, m, d] = iso;
+  else if (br) { [, d, m, a] = br; if (a.length === 2) a = `20${a}`; }
+  else return null;
+  const out = `${a}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  const x = new Date(`${out}T12:00:00`);
+  return !Number.isNaN(x.getTime()) && x.getMonth() + 1 === Number(m) && x.getDate() === Number(d) ? out : null;
+}
+
+/** Texto de uma linha só (item de lista, nome), sem caracteres de controle, com teto. */
+const linhaDoPanorama = (v: unknown, max = 500) =>
+  (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+/** Texto que pode ter parágrafos (situação, mensagem). */
+const blocoDoPanorama = (v: unknown, max = 4000) =>
+  (Array.isArray(v) ? v.map((x) => linhaDoPanorama(x, 1000)).filter(Boolean).join("\n") : str(v))
+    .replace(/\r/g, "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
+/** "Nenhum", "-", "n/a": o jeito de a IA dizer que não tem. */
+export const vazioDoPanorama = (s: string) => !s || /^(nenhum|nenhuma|nada|n\/a|-+|—|não há|nao ha|sem (informação|informacao|dados))\.?$/i.test(s.trim());
+
+const SAUDE_POR_TEXTO: Record<string, SaudeDoPanorama> = {
+  em_dia: "em_dia", emdia: "em_dia", em_dias: "em_dia", ok: "em_dia", verde: "em_dia", no_prazo: "em_dia", bem: "em_dia",
+  atencao: "atencao", pede_atencao: "atencao", amarelo: "atencao", alerta: "atencao", cuidado: "atencao",
+  risco: "risco", em_risco: "risco", vermelho: "risco", critico: "risco", critica: "risco", atrasada: "risco", bloqueada: "risco",
+};
+/** A saúde escrita do jeito que a IA escrever ("Em risco", "atenção", "em_dia"). */
+export function saudeDoTexto(v: unknown): SaudeDoPanorama | null {
+  const k = semAcento(linhaDoPanorama(v, 40)).replace(/[^a-z]+/g, "_").replace(/^_+|_+$/g, "");
+  // hasOwn: "constructor" e afins não podem escapar pela cadeia de protótipos
+  return Object.hasOwn(SAUDE_POR_TEXTO, k) ? SAUDE_POR_TEXTO[k] : null;
+}
+const GRAVIDADE_POR_TEXTO: Record<string, GravidadeDoRisco> = {
+  alta: "alta", alto: "alta", grave: "alta", critica: "alta", critico: "alta",
+  media: "media", medio: "media", moderada: "media", moderado: "media",
+  baixa: "baixa", baixo: "baixa", leve: "baixa",
+};
+export function gravidadeDoTexto(v: unknown): GravidadeDoRisco | null {
+  const k = semAcento(linhaDoPanorama(v, 20)).replace(/[^a-z]+/g, "");
+  return Object.hasOwn(GRAVIDADE_POR_TEXTO, k) ? GRAVIDADE_POR_TEXTO[k] : null;
+}
+
+const LIMITES_DO_PANORAMA = { marcos: 30, pendencias: 30, riscos: 20, proximos: 20, perguntas: 15, mudancas: 15 } as const;
+
+/** Uma lista de itens: aceita texto solto ou objeto, tira o vazio e o repetido, com teto. */
+function itensDoPanorama<T extends { texto: string }>(v: unknown, max: number, ler: (o: Record<string, unknown>, texto: string) => T): T[] {
+  if (!Array.isArray(v)) return [];
+  const vistos = new Set<string>();
+  const out: T[] = [];
+  for (const bruto of v) {
+    if (out.length >= max) break;
+    const o: Record<string, unknown> = typeof bruto === "string" ? { texto: bruto } : bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as Record<string, unknown>) : {};
+    const texto = linhaDoPanorama(o.texto ?? o.descricao ?? o.acao ?? o.item);
+    if (vazioDoPanorama(texto)) continue;
+    const chave = semAcento(texto).replace(/[^a-z0-9]+/g, " ").trim();
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    out.push(ler(o, texto));
+  }
+  return out;
+}
+
+const responsavelDe = (o: Record<string, unknown>) => {
+  const r = linhaDoPanorama(o.responsavel ?? o.quem ?? o.dono, 120);
+  return vazioDoPanorama(r) || /^(ninguem|ninguém|nao definido|não definido|indefinido|a definir)$/i.test(r) ? "" : r;
+};
+
+/** As partes do panorama conferidas uma a uma. Sem nada que se aproveite, devolve null. */
+export function normalizarEstruturaDoPanorama(e: unknown): PanoramaEstruturado | null {
+  if (!e || typeof e !== "object" || Array.isArray(e)) return null;
+  const x = e as Record<string, unknown>;
+  const L = LIMITES_DO_PANORAMA;
+  const texto = (v: unknown, max?: number) => { const b = blocoDoPanorama(v, max); return vazioDoPanorama(b) ? "" : b; };
+  const out: PanoramaEstruturado = {
+    saude: saudeDoTexto(x.saude),
+    motivo: texto(x.motivo ?? x.saude_motivo ?? x.saudeMotivo, 600).replace(/\n+/g, " "),
+    situacao: texto(x.situacao ?? x.situacao_atual ?? x.resumo),
+    marcos: itensDoPanorama(x.marcos ?? x.linha_do_tempo, L.marcos, (o, t) => ({ data: dataDoPanorama(o.data), texto: t })),
+    pendencias: itensDoPanorama(x.pendencias, L.pendencias, (o, t) => ({ texto: t, responsavel: responsavelDe(o), prazo: dataDoPanorama(o.prazo) })),
+    riscos: itensDoPanorama(x.riscos ?? x.riscos_e_impedimentos, L.riscos, (o, t) => ({ texto: t, gravidade: gravidadeDoTexto(o.gravidade ?? o.nivel) })),
+    proximos: itensDoPanorama(x.proximos ?? x.proximos_passos ?? x.proximosPassos ?? x.sugestoes, L.proximos, (o, t) => ({ texto: t, responsavel: responsavelDe(o) })),
+    perguntas: itensDoPanorama(x.perguntas, L.perguntas, (_o, t) => ({ texto: t })).map((i) => i.texto),
+    mudancas: itensDoPanorama(x.mudancas ?? x.o_que_mudou, L.mudancas, (_o, t) => ({ texto: t })).map((i) => i.texto),
+    mensagem: texto(x.mensagem ?? x.mensagem_de_status ?? x.status),
+  };
+  const temAlgo = out.saude || out.situacao || out.mensagem || out.marcos.length || out.pendencias.length || out.riscos.length || out.proximos.length || out.perguntas.length;
+  return temAlgo ? out : null;
+}
+
+/** O panorama guardado na tarefa: texto e data conferidos, partes pelo normalizador, teto em tudo. */
+export function normalizarPanoramaDaTarefa(p: unknown): PanoramaDaTarefa | null {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  const x = p as Partial<PanoramaDaTarefa> & Record<string, unknown>;
+  const estrutura = normalizarEstruturaDoPanorama(x.estrutura);
+  const texto = str(x.texto).slice(0, MAX_TEXTO_PANORAMA);
+  if (!texto.trim() && !estrutura) return null;
+  const registros = Number(x.registros);
+  return {
+    ...x,
+    texto,
+    geradoEm: str(x.geradoEm),
+    estrutura,
+    ...(typeof x.bruto === "string" ? { bruto: x.bruto.slice(0, MAX_TEXTO_PANORAMA) } : {}),
+    ...(Number.isFinite(registros) && registros >= 0 ? { registros: Math.floor(registros) } : {}),
+    registroId: typeof x.registroId === "string" && ID_DE_REGISTRO.test(x.registroId) ? x.registroId : null,
+  };
+}
+
+export function normalizarPanoramasAnteriores(v: unknown): PanoramaDaTarefa[] {
+  if (!Array.isArray(v)) return [];
+  return v.map(normalizarPanoramaDaTarefa).filter((p): p is PanoramaDaTarefa => !!p).slice(0, MAX_PANORAMAS_ANTERIORES);
+}
 
 /** Espera sem "quem" e sem "o quê" não diz nada: vira null. */
 export function normalizarEspera(e: unknown): Espera | null {

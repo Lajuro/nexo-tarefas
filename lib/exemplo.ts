@@ -13,6 +13,8 @@
 // Testado em testes/exemplo.test.mjs (o cenário inteiro passa pelo leitor de export sem nenhum item ignorado).
 
 import { SCHEMA_APP } from "./migracoes";
+import { panoramaEmMarkdown } from "./panorama";
+import type { PanoramaEstruturado } from "./tipos";
 
 const p2 = (n: number) => String(n).padStart(2, "0");
 
@@ -60,10 +62,49 @@ export function gerarExemplo(hoje: string) {
   ].map((t) => ({ ...t, criadoEm: carimbo(-40), atualizadoEm: carimbo(-40) }));
 
   // ---------- tarefas: uma de cada situação que o app sabe mostrar ----------
+  // o panorama da IA (3.26): o de agora, depois da revisão dos resultados, e um anterior, do começo
+  const panoramaAgora: PanoramaEstruturado = {
+    saude: "atencao", motivo: "O prazo vence em dois dias e a triagem dos críticos ainda não aconteceu.",
+    situacao: "A análise da Ferramenta X já roda na pipeline do squad de Pagamentos e a documentação foi enviada. A revisão dos resultados achou 3 críticos no checkout, que o squad quer triar junto antes de ligar o bloqueio.",
+    marcos: [
+      { data: dia(-18), texto: "Kickoff: escopo alinhado e desenho validado pela arquitetura" },
+      { data: dia(-16), texto: "Documentação de integração enviada ao squad" },
+      { data: dia(-4), texto: "Primeira análise: 42 achados, 3 críticos no checkout" },
+    ],
+    pendencias: [
+      { texto: "Liberar acesso ao repositório de checkout", responsavel: "Marina", prazo: null },
+      { texto: "Agendar sessão de triagem dos 3 críticos", responsavel: "Eu", prazo: dia(0) },
+    ],
+    riscos: [
+      { texto: "O prazo pode não comportar a correção dos críticos", gravidade: "alta" },
+      { texto: "Falsos positivos podem desanimar o squad", gravidade: "media" },
+    ],
+    proximos: [
+      { texto: "Combinar com o gestor do squad o que entra no prazo", responsavel: "Eu" },
+      { texto: "Separar exemplos de falso positivo para a triagem", responsavel: "Eu" },
+    ],
+    perguntas: ["O prazo vale para os críticos ou para o onboarding inteiro?"],
+    mudancas: ["A análise passou a rodar na pipeline", "Apareceram os 3 críticos do checkout"],
+    mensagem: "O onboarding do squad de Pagamentos segue: a análise já roda na pipeline e achou 3 críticos no checkout. Falta a liberação de acesso pela Marina e a triagem conjunta. O prazo está apertado e talvez precise ser combinado de novo.",
+  };
+  const panoramaAntes: PanoramaEstruturado = {
+    saude: "em_dia", motivo: "O kickoff saiu como combinado e a documentação já foi enviada.",
+    situacao: "O squad de Pagamentos topou o onboarding e a arquitetura validou o desenho. Falta só o acesso ao repositório de checkout para a análise começar.",
+    marcos: [{ data: dia(-18), texto: "Kickoff com o squad" }, { data: dia(-16), texto: "Documentação de integração enviada" }],
+    pendencias: [{ texto: "Liberar acesso ao repositório de checkout", responsavel: "Marina", prazo: null }],
+    riscos: [{ texto: "A liberação de acesso pode demorar", gravidade: "baixa" }],
+    proximos: [], perguntas: [], mudancas: [],
+    mensagem: "O onboarding do squad de Pagamentos começou bem: escopo alinhado e documentação enviada. Falta o acesso ao repositório de checkout.",
+  };
+  const guardado = (e: PanoramaEstruturado, delta: number, hora: number, registros: number) =>
+    ({ texto: panoramaEmMarkdown(e), geradoEm: carimbo(delta, hora), estrutura: e, registros, registroId: null });
+
   const tarefas = [
     {
       id: "tex1", titulo: "Onboarding do squad de Pagamentos na Ferramenta X", categoriaId: "cexfer", status: "em_andamento", prioridade: 9, prazo: dia(2),
       tags: ["pipeline", "onboarding"], focoEm: dia(0), descricao: "Colocar a análise da Ferramenta X na pipeline do squad de Pagamentos e treinar o time.",
+      panoramaIA: guardado(panoramaAgora, -3, 17, 3),
+      panoramasAnteriores: [guardado(panoramaAntes, -15, 9, 2)],
       checklist: [
         { id: "ckex1", texto: "Acesso aos repositórios liberado", feito: true, feitoEm: carimbo(-10) },
         { id: "ckex2", texto: "Análise rodando na pipeline", feito: true, feitoEm: carimbo(-5) },

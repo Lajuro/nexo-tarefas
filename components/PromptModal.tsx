@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Modal, copiarTexto } from "./comum";
 import { useNexo } from "./Provider";
@@ -13,12 +13,17 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 /**
  * Fluxo genérico do Copilot: 1) copiar o prompt pronto, 2) colar a resposta de volta
  * (o passo 2 só aparece quando a tela guarda a resposta, via `aoSalvarResposta`).
+ * `analisar` (3.26) mostra embaixo do campo o que foi reconhecido na resposta e pode impedir de guardar
+ * (uma resposta cortada, por exemplo).
  */
 export function PromptModal({
-  aberto, fechar, titulo, prompt, explicacao, aoSalvarResposta, rotuloSalvar = "Salvar resposta",
+  aberto, fechar, titulo, prompt, explicacao, aoSalvarResposta, rotuloSalvar = "Salvar resposta", analisar,
+  placeholder = "Cole a resposta inteira aqui...", className,
 }: {
-  aberto: boolean; fechar: () => void; titulo: string; prompt: string; explicacao?: string;
+  aberto: boolean; fechar: () => void; titulo: string; prompt: string; explicacao?: ReactNode;
   aoSalvarResposta?: (texto: string) => Promise<unknown> | void; rotuloSalvar?: string;
+  analisar?: (resposta: string) => { podeSalvar: boolean; conteudo: ReactNode };
+  placeholder?: string; className?: string;
 }) {
   const { toast } = useNexo();
   const [resposta, setResposta] = useState("");
@@ -26,6 +31,8 @@ export function PromptModal({
   const [jaCopiou, setJaCopiou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [copiado, marcarCopiado] = useCopiado();
+  const analise = useMemo(() => (analisar && resposta.trim() ? analisar(resposta) : null), [analisar, resposta]);
+  const podeSalvar = !!resposta.trim() && (analise ? analise.podeSalvar : true);
 
   useEffect(() => {
     if (aberto) {
@@ -48,7 +55,7 @@ export function PromptModal({
   };
 
   const salvar = async () => {
-    if (!aoSalvarResposta || !resposta.trim() || salvando) return;
+    if (!aoSalvarResposta || !podeSalvar || salvando) return;
     setSalvando(true);
     const r = await aoSalvarResposta(resposta.trim());
     setSalvando(false);
@@ -66,12 +73,12 @@ export function PromptModal({
       descricao={explicacao}
       aberto={aberto}
       fechar={tentarFechar}
-      className="max-w-[720px]"
+      className={className ?? "max-w-[720px]"}
       rodape={
         <>
           <Button variant="outline" onClick={tentarFechar}>Fechar</Button>
           {aoSalvarResposta && (
-            <Button disabled={!resposta.trim() || salvando} onClick={salvar}>
+            <Button disabled={!podeSalvar || salvando} onClick={salvar} data-slot="salvar-resposta">
               {salvando ? "Salvando..." : rotuloSalvar}
             </Button>
           )}
@@ -116,9 +123,12 @@ export function PromptModal({
                   salvar();
                 }
               }}
-              placeholder="Cole a resposta inteira aqui..."
-              className="max-h-[44vh] min-h-40"
+              placeholder={placeholder}
+              aria-label="Resposta do Copilot"
+              // com a prévia embaixo, o campo fica mais baixo para ela aparecer sem rolar (3.26)
+              className={analisar ? "max-h-[26vh] min-h-32" : "max-h-[44vh] min-h-40"}
             />
+            {analise && <div data-slot="analise-resposta" className="mt-2.5">{analise.conteudo}</div>}
           </PassoCopilot>
         ) : (
           <PassoCopilot n={2} titulo="Use a resposta direto no Copilot" ultimo>

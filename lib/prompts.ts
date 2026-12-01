@@ -1,7 +1,7 @@
 import { checklistEmLinha } from "./checklist";
 import { meusNomes } from "./lembretes";
 import {
-  type Categoria, type Registro, type Tarefa, formatarData, nomeStatus, ordenarRegistros, passosAbertos, semAcento, tipoInfo,
+  type Categoria, type Registro, type Status, type Tarefa, formatarData, nomeStatus, ordenarRegistros, passosAbertos, semAcento, tipoInfo,
 } from "./tipos";
 
 // Todos os prompts que o Nexo monta para colar no Copilot.
@@ -31,7 +31,7 @@ const REGRAS = `Regras:
 - Se uma seção não tiver conteúdo, escreva apenas "Nenhum".
 - Mantenha exatamente os títulos das seções, cada um sozinho numa linha começando com "## ".`;
 
-function cabecalhoTarefa(t: Tarefa, cat?: Categoria) {
+export function cabecalhoTarefa(t: Tarefa, cat?: Categoria) {
   const L = [
     `Tarefa: ${t.titulo}`,
     `Categoria: ${cat?.nome || "Sem categoria"}`,
@@ -43,7 +43,7 @@ function cabecalhoTarefa(t: Tarefa, cat?: Categoria) {
   return L.join("\n");
 }
 
-function linhaRegistro(r: Registro, detalhado: boolean) {
+export function linhaRegistro(r: Registro, detalhado: boolean) {
   const tipo = tipoInfo(r.tipo).nome;
   const L = [`[${formatarData(r.data)}] ${tipo}${r.titulo ? `: ${r.titulo}` : ""}`];
   if (r.participantes.length) L.push(`  Participantes: ${r.participantes.join(", ")}`);
@@ -53,7 +53,11 @@ function linhaRegistro(r: Registro, detalhado: boolean) {
   if (r.impedimentos && r.impedimentos !== "Nenhum") L.push(`  Impedimentos: ${r.impedimentos.replace(/\n/g, " ")}`);
   if (r.proximosPassos.length)
     L.push(`  Passos: ${r.proximosPassos.map((p) => `${p.feito ? "[feito]" : "[aberto]"} ${p.texto}`).join("; ")}`);
-  if (r.alteracoes?.status) L.push(`  Status mudou: ${r.alteracoes.status.de} -> ${r.alteracoes.status.para}`);
+  // com o nome do status ("Em andamento"), não o código; na criação não há "de"
+  if (r.alteracoes?.status) {
+    const { de, para } = r.alteracoes.status;
+    L.push(`  Status: ${de ? `${nomeStatus(de as Status)} -> ` : ""}${nomeStatus(para as Status)}`);
+  }
   return L.join("\n");
 }
 
@@ -111,41 +115,7 @@ ${semImagens(r.anotacoes) || "(sem anotações)"}
 ${REGRAS}`;
 }
 
-// 2) Panorama da tarefa inteira (status report)
-export function promptPanorama(t: Tarefa, cat?: Categoria) {
-  return `Você é meu assistente de acompanhamento de demandas. Com base no histórico completo abaixo, monte um panorama da tarefa.
-
-=== TAREFA ===
-${cabecalhoTarefa(t, cat)}
-Criada em: ${formatarData(t.criadaEm)}
-
-=== LINHA DO TEMPO COMPLETA ===
-${ordenarRegistros(t.registros).map((r) => linhaRegistro(r, true)).join("\n\n") || "Sem registros."}
-
-=== PASSOS EM ABERTO ===
-${listaAbertos(t)}
-
-=== FORMATO DA RESPOSTA ===
-## SITUAÇÃO ATUAL
-(onde a tarefa está hoje, em 3 a 5 linhas)
-
-## LINHA DO TEMPO RESUMIDA
-- (marcos principais com data)
-
-## PENDÊNCIAS E RESPONSÁVEIS
-- (o que falta e com quem está)
-
-## RISCOS E IMPEDIMENTOS
-- (o que pode atrasar)
-
-## SUGESTÃO DE PRÓXIMOS PASSOS
-- (ações concretas)
-
-## MENSAGEM DE STATUS
-(um parágrafo curto pronto para eu mandar ao meu gestor)
-
-${REGRAS}`;
-}
+// 2) Panorama da tarefa inteira: mora em lib/panorama.ts (3.26), junto do leitor da resposta.
 
 // 3) Preparar a próxima reunião
 export function promptPrepararReuniao(t: Tarefa, cat?: Categoria) {

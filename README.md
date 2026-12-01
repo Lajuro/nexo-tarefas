@@ -82,6 +82,17 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.26: o panorama da tarefa, de verdade
+
+- **No topo da lateral da tarefa**: a saúde (Em dia, Pede atenção, Em risco), a situação de agora e quantas pendências, riscos e sugestões o panorama tem. Sem panorama, uma linha com **Gerar**.
+- **O Copilot responde num formato que o Nexo entende**: um bloco de código. Use o botão de copiar do bloco e cole no Nexo; enquanto você cola, ele mostra o que reconheceu. Resposta cortada não é guardada: o Nexo avisa para copiar de novo.
+- **Abrir o panorama** mostra cada parte no seu lugar: situação, o que mudou desde o anterior, marcos (que levam à linha do tempo), riscos com a gravidade, perguntas em aberto, pendências e próximos passos sugeridos, e a mensagem para o gestor com **Copiar**. **Copiar tudo** leva o panorama em texto simples, para e-mail ou Teams.
+- **Virar passo**: uma pendência ou sugestão vira passo da tarefa com um clique (e Desfazer). O que já é passo aparece como **Já é passo**.
+- **O prompt sabe mais**: a data de hoje, de quem a tarefa espera retorno, as dependências, os chamados que a travam, os passos com dono e prazo e o panorama anterior, para dizer o que mudou.
+- **Gerar de novo não apaga o anterior**: os últimos 10 ficam guardados e dá para ver cada um.
+- **Os panoramas que você já tinha** aparecem separados em partes, sem fazer nada.
+- O panorama também entra na folha de impressão da tarefa.
+
 ## 3.25: # cita um link ou documento nas anotações
 
 - **Digite `#` nas anotações** de um registro (e também no modo reunião, numa folha ou numa página) e escolha um link ou documento. Os da tarefa aparecem primeiro, marcados "Desta tarefa", e o resto do banco de links embaixo. Algumas letras de cada palavra bastam, em qualquer ordem; a busca também acha pelo endereço, pelas tags e pelo status.

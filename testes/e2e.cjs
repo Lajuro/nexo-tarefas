@@ -1247,6 +1247,9 @@ async function main() {
     await pg.keyboard.press("Alt+Shift+ArrowLeft");
     await ateOsDados((dd) => filhas(dd, null).join() === [idGuia, idExcecao].join(), "Alt+Shift+← não pôs a página logo depois da mãe");
     await pg.waitForFunction((id) => document.activeElement?.closest("[data-slot=item-pagina]")?.getAttribute("data-id") === id, idExcecao);
+    // o disco fica certo um instante antes de a tela registrar a volta deste movimento: um Ctrl Z nesse
+    // intervalo desfaz o movimento anterior (o Alt+↑). Uma pessoa não aperta tão rápido.
+    await pg.waitForTimeout(300);
     await pg.keyboard.press("Control+z");
     await ateOsDados((dd) => filhas(dd, idGuia).join() === [idExcecao, instalar.id].join(), "Ctrl Z não desfez o movimento feito pelo teclado");
     // pelo menu: Mover > Para dentro de outra página... (a janela não oferece a própria página)
@@ -2518,6 +2521,9 @@ async function main() {
       return nova && (tarefa(d, a.id).dependeDe || []).includes(nova.id) && nova.categoriaId === tarefa(d, a.id).categoriaId && nova.registros.some((r) => r.tipo === "marco");
     }, "a tarefa criada no seletor de dependências não nasceu ligada (ou sem o marco de criação)");
     await semBalao();
+    // o seletor devolve o foco a si mesmo quando a segunda gravação termina: se isso cair depois de a próxima
+    // janela abrir, a lista dela fecha (foco fora). Uma pessoa não chega à próxima ação tão rápido.
+    await pg.waitForTimeout(300);
 
     // ---- mover um registro para uma tarefa que ainda não existe ----
     const registro = a.registros.find((r) => r.tipo !== "marco");
@@ -3643,6 +3649,131 @@ async function main() {
     const card = pg.locator("[data-slot=registro]", { hasText: "Revisei o guia com o chamado" });
     await card.locator(`a[href="${URL_NOVA}"]`).waitFor();
     await card.locator("[data-slot=anexo]", { hasText: "Laudo em PDF" }).waitFor();
+  });
+
+  // ---------- panorama da tarefa (3.26) ----------
+  await etapa("3.26: panorama da IA (gerar, prévia ao colar, partes, virar passo, anterior, formato antigo e texto hostil)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const ID = "te2epanorama";
+    const agora = new Date().toISOString();
+    const d0 = new Date();
+    const hoje = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
+    const nova = {
+      id: ID, rev: 0, titulo: "Panorama no e2e: adoção da Ferramenta X", descricao: "", categoriaId: null, status: "em_andamento", prioridade: 6, prazo: null, tags: [],
+      criadaEm: agora, atualizadaEm: agora,
+      registros: [{
+        id: "rpan1", tipo: "reuniao", data: hoje, titulo: "Alinhamento com o squad", participantes: ["Bruno"], anotacoes: "Falta o acesso ao ambiente.",
+        resumoIA: "", decisoes: "", impedimentos: "", criadoEm: agora, atualizadoEm: agora,
+        proximosPassos: [{ id: "ppan1", texto: "Liberar acesso ao ambiente de testes", feito: false, responsavel: "Bruno" }],
+      }],
+    };
+    afirmar((await pg.request.put(`${B}/api/tarefas/${ID}`, { headers: J, data: { tarefa: nova, revEsperada: null } })).ok(), "não consegui criar a tarefa da etapa");
+    await pg.goto(`${B}/tarefas/${ID}`);
+
+    // sem panorama: uma linha com "Gerar", e ela é a primeira da lateral
+    const cartao = pg.locator("[data-slot=panorama-tarefa]");
+    await pg.locator("[data-slot=panorama-tarefa][data-estado=vazio]").waitFor();
+    afirmar(await pg.evaluate(() => document.querySelector("[data-slot=tarefa-lateral] [data-slot=lateral] > *")?.getAttribute("data-slot") === "panorama"), "o panorama não é o primeiro da lateral");
+    await cartao.locator("[data-slot=gerar-panorama]").click();
+
+    // o prompt pede o JSON e leva os passos com o dono
+    const d = dialogo();
+    await d.getByRole("button", { name: "Copiar prompt" }).click();
+    const prompt = await pg.evaluate(() => navigator.clipboard.readText());
+    afirmar(prompt.includes('"nexo": "panorama"') && prompt.includes("Liberar acesso ao ambiente de testes (responsável: Bruno"), "o prompt não leva o formato ou os passos com o dono");
+    const campo = d.getByLabel("Resposta do Copilot");
+    const salvar = d.locator("[data-slot=salvar-resposta]");
+    const XSS = "<img src=x onerror=window.__xss=1>";
+    const RESP = {
+      nexo: "panorama", saude: "risco", motivo: "Sem o acesso, nada anda.", situacao: `O squad está parado esperando o acesso. ${XSS}`,
+      marcos: [{ data: hoje, texto: "Alinhamento com o squad" }],
+      pendencias: [{ texto: "Liberar acesso ao ambiente de testes", responsavel: "Bruno" }],
+      riscos: [{ texto: "O piloto pode atrasar", gravidade: "alta" }],
+      proximos_passos: [{ texto: "Cobrar o Bruno sobre o acesso ao ambiente", responsavel: "Eu" }],
+      perguntas: ["Quem aprova o acesso?"], mudancas: [],
+      mensagem: "O piloto está parado esperando o acesso ao ambiente de testes.",
+    };
+    const json = "Aqui está o panorama:\n```json\n" + JSON.stringify(RESP, null, 2) + "\n```";
+
+    // cortado (com conversa antes): avisa e não deixa guardar
+    await campo.fill(json.slice(0, 220));
+    await d.locator("[data-slot=previa-panorama][data-ok=nao]").waitFor();
+    afirmar(await salvar.isDisabled(), "resposta cortada não pode ser guardada");
+    // o formato antigo, copiado sem ## nem marcadores, é lido pelos títulos
+    await campo.fill("SITUAÇÃO ATUAL\nParado.\nPENDÊNCIAS E RESPONSÁVEIS\nLiberar acesso (responsável: Bruno)");
+    await d.locator("[data-slot=previa-panorama][data-formato=titulos]").waitFor();
+    // o formato do Nexo: a prévia diz o que reconheceu
+    await campo.fill(json);
+    await d.locator("[data-slot=previa-panorama][data-formato=json]").waitFor();
+    afirmar((await d.locator("[data-slot=previa-panorama]").textContent()).includes("1 pendência"), "a prévia não diz o que reconheceu");
+    await salvar.click();
+
+    // guardou: a janela abre sozinha, com cada parte no seu lugar
+    const janela = pg.locator("[data-slot=janela-panorama]");
+    await janela.waitFor();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).panoramaIA?.estrutura?.saude === "risco", "o panorama não foi guardado com as partes");
+    await janela.locator("[data-slot=saude-panorama][data-saude=risco]").first().waitFor();
+    await janela.getByText(XSS, { exact: false }).waitFor();
+    afirmar(!(await pg.evaluate(() => window.__xss)), "texto da resposta não pode virar HTML");
+    afirmar((await janela.locator("[data-secao=situacao] img").count()) === 0, "a imagem da resposta não pode ser desenhada");
+    // a pendência que já é passo da tarefa; a sugestão vira passo (e passa a ser passo)
+    await janela.locator("[data-secao=pendencias] [data-slot=ja-e-passo]").waitFor();
+    await janela.locator("[data-secao=proximos] [data-slot=virar-passo]").click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros.some((r) => r.titulo.startsWith("Próximos passos do panorama")
+      && r.proximosPassos.some((p) => p.texto === "Cobrar o Bruno sobre o acesso ao ambiente" && p.responsavel === "Eu" && !p.feito)), "a sugestão não virou passo");
+    await janela.locator("[data-secao=proximos] [data-slot=ja-e-passo]").waitFor();
+    // a mensagem para o gestor, em texto simples
+    await janela.locator("[data-slot=copiar-mensagem]").click();
+    await pg.waitForFunction((m) => navigator.clipboard.readText().then((t) => t === m), RESP.mensagem);
+    // o marco leva à linha do tempo (a janela fecha antes)
+    await janela.locator("[data-slot=ver-marco]").first().click();
+    await janela.waitFor({ state: "detached" });
+
+    // o cartão: com as partes e a saúde; virar passo não deixou o panorama "desatualizado"
+    await pg.locator("[data-slot=panorama-tarefa][data-estado=partes][data-saude=risco]").waitFor();
+    afirmar((await cartao.locator("[data-slot=panorama-desatualizado]").count()) === 0, "virar passo deixou o panorama desatualizado");
+    await cartao.locator("[data-slot=contagens-panorama] [data-secao=riscos]").click();
+    await janela.waitFor();
+    await pg.keyboard.press("Escape");
+    await janela.waitFor({ state: "detached" });
+
+    // gerar de novo, pelo menu do Copilot: o de agora fica guardado como anterior
+    await pg.locator("[data-slot=copilot-tarefa]").click();
+    await pg.locator("[data-acao=gerar-panorama]").click();
+    await dialogo().getByLabel("Resposta do Copilot").fill(JSON.stringify({ ...RESP, saude: "em_dia", situacao: "O acesso saiu.", mudancas: ["O acesso foi liberado"] }));
+    await dialogo().locator("[data-slot=previa-panorama][data-formato=json]").waitFor();
+    await dialogo().locator("[data-slot=salvar-resposta]").click();
+    await janela.waitFor();
+    await ateOsDados((x) => {
+      const t = x.tarefas.find((y) => y.id === ID);
+      return t.panoramaIA?.estrutura?.saude === "em_dia" && t.panoramasAnteriores?.[0]?.estrutura?.saude === "risco";
+    }, "o panorama anterior não foi guardado");
+    await janela.locator("[data-secao=mudancas]").waitFor();
+    await janela.getByLabel("Qual panorama ver").click();
+    await pg.getByRole("option", { name: /^Anterior/ }).click();
+    // a lista de opções fecha com animação: o Esc antes disso fecharia só ela
+    await pg.locator("[role=listbox]").waitFor({ state: "detached" });
+    await janela.locator("[data-slot=panorama-anterior]").waitFor();
+    afirmar((await janela.locator("[data-slot=virar-passo]").count()) === 0, "panorama anterior não oferece virar passo");
+    await pg.keyboard.press("Escape");
+    await janela.waitFor({ state: "detached" });
+    // "Ver o último panorama" no menu do Copilot
+    await pg.locator("[data-slot=copilot-tarefa]").click();
+    await pg.locator("[data-acao=ver-panorama]").click();
+    await janela.waitFor();
+    await pg.keyboard.press("Escape");
+    await janela.waitFor({ state: "detached" });
+
+    // panorama de antes da 3.26 (só texto, no formato antigo): aparece em partes, sem migração
+    const t = (await dados()).tarefas.find((x) => x.id === ID);
+    const velho = { ...t, panoramaIA: { texto: "SITUAÇÃO ATUAL\nParado esperando o acesso.\nPENDÊNCIAS E RESPONSÁVEIS\nLiberar acesso (responsável: Bruno)\nMENSAGEM DE STATUS\nParado.", geradoEm: new Date().toISOString() }, panoramasAnteriores: [] };
+    afirmar((await pg.request.put(`${B}/api/tarefas/${ID}`, { headers: J, data: { tarefa: velho, revEsperada: t.rev } })).ok(), "não consegui gravar o panorama antigo");
+    await pg.reload();
+    await pg.locator("[data-slot=panorama-tarefa][data-estado=partes]").waitFor();
+    await pg.locator("[data-slot=abrir-panorama]").click();
+    await janela.locator("[data-secao=pendencias]").waitFor();
+    await pg.keyboard.press("Escape");
+    await janela.waitFor({ state: "detached" });
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

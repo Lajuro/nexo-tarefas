@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
 import {
-  ArrowRight, BookText, CalendarClock, Check, ChevronDown, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, Waypoints, type LucideIcon, Tags } from "lucide-react";
+  ArrowRight, BookText, CalendarClock, Check, ChevronDown, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, Waypoints, type LucideIcon, Tags } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.25";
+export const VERSAO_NOVIDADES = "3.26";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.26", icone: HeartPulse, titulo: "O panorama da tarefa, de verdade", texto: "O panorama da IA saiu do fim da lateral e ganhou forma: no topo da tarefa aparecem a saúde, a situação e quantas pendências e riscos ele tem; aberto, mostra cada parte no seu lugar, com a mensagem para o gestor pronta para copiar. O Copilot passa a responder num bloco de código que o Nexo entende, uma sugestão vira passo com um clique e gerar de novo guarda o anterior.", href: "/tarefas", rotulo: "Abrir Tarefas",
+    pontos: [
+      "No topo da lateral da tarefa: a saúde (Em dia, Pede atenção, Em risco), a situação e quantas pendências, riscos e sugestões o panorama tem. Clicar num número abre o panorama naquela parte.",
+      "O Copilot responde num bloco de código: use o botão de copiar dele. Enquanto você cola, o Nexo mostra o que reconheceu, e resposta cortada não é guardada.",
+      "Aberto, o panorama mostra a situação, o que mudou, os marcos (que levam à linha do tempo), os riscos com a gravidade, as perguntas em aberto, as pendências, as sugestões e a mensagem de status com Copiar.",
+      "Virar passo: uma pendência ou sugestão vira passo da tarefa com um clique, com Desfazer. O que já é passo aparece como Já é passo.",
+      "Gerar de novo guarda o anterior (os últimos 10), e os panoramas que você já tinha aparecem separados em partes.",
+    ] },
   { versao: "3.25", icone: Hash, titulo: "# cita um link ou documento da tarefa nas anotações", texto: "Nas anotações de um registro, digite # e escolha: os links, documentos, páginas e folhas da tarefa aparecem primeiro, e o resto do banco de links embaixo. O que entra no texto é o link de verdade, que abre com um clique na linha do tempo. E um endereço digitado depois do # pode ser guardado no banco, já nesta tarefa, e citado de uma vez.", href: "/tarefas", rotulo: "Abrir Tarefas",
     pontos: [
       "Digite # nas anotações (do registro, do modo reunião, de uma folha ou de uma página) e algumas letras do nome: a busca vale para cada palavra, em qualquer ordem, e também acha pelo endereço, pelas tags e pelo status do link.",
@@ -211,7 +219,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "Nas anotações, # cita um link ou documento da tarefa (os dela primeiro) e guarda um link novo no banco sem sair do registro.",
+          description: "O panorama da IA agora fica no topo da tarefa, separado em partes, com a mensagem para o gestor e sugestões que viram passo.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });
