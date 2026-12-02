@@ -634,9 +634,9 @@ export const TETO_DA_IMAGEM_BAIXADA = 15 * 1024 * 1024;
 export const TETO_DAS_IMAGENS_BAIXADAS = 80 * 1024 * 1024;
 
 /**
- * As imagens anexadas (caminhos dentro de arquivos/), como data: para irem dentro do arquivo baixado. Só PNG,
- * JPG, GIF e WebP (SVG não: o arquivo baixado não roda nada de fora). A que falta, passa do teto ou tem outro
- * tipo fica de fora, e o texto mostra "[imagem]" no lugar.
+ * As imagens anexadas (caminhos dentro de arquivos/), como data: para irem dentro do arquivo baixado. PNG, JPG,
+ * GIF, WebP e, desde a 3.31, SVG (numa <img>, que não roda nada; ver tipoDaImagem em lib/exportar-paginas.ts). A
+ * que falta, passa do teto ou tem outro tipo fica de fora, e o texto mostra "[imagem]" no lugar.
  */
 export async function lerImagensParaBaixar(rels: string[], tipoDe: (rel: string) => string | null): Promise<Map<string, string>> {
   const out = new Map<string, string>();

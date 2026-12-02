@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
 import {
-  ArrowRight, BookText, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
+  ArrowRight, BookText, FoldVertical, PenTool, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.30.1";
+export const VERSAO_NOVIDADES = "3.31";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,20 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.31", icone: FoldVertical, titulo: "Linha do tempo que recolhe, com ícones do que cada registro tem", texto: "Na barra da linha do tempo, o botão de linhas escolhe como ver os registros: completos, em prévia (cada um até uma altura, com Mostrar tudo) ou compactos (uma linha por registro). Recolhido, o registro mostra em ícones o que tem dentro: imagens, arquivos, diagramas, passos feitos.", href: "/tarefas", rotulo: "Abrir Tarefas",
+    pontos: [
+      "Três jeitos: completos, prévia (altura baixa, média ou alta) e compactos. Vale para todas as tarefas.",
+      "Ícones do que tem dentro: imagens, desenhos, arquivos, diagramas, tabelas, links, impedimento, decisão e passos feitos (1/3).",
+      "Clique numa linha para abrir; Abrir todos e Recolher todos ficam no mesmo botão. O mais recente fica aberto.",
+      "O Ctrl F do navegador acha o texto até no que está recolhido, e o registro abre sozinho.",
+    ] },
+  { versao: "3.31", icone: PenTool, titulo: "Desenhos SVG nos registros", texto: "Cole ou arraste um arquivo .svg, ou cole o código do desenho, que vira imagem na hora (Deixar como código desfaz). Digite /desenho no editor para ver como fica antes, ou para pedir o desenho ao Copilot.", href: "/tarefas", rotulo: "Abrir Tarefas",
+    pontos: [
+      "Colar o código <svg> nas anotações vira desenho; o aviso deixa voltar a código.",
+      "A janela Desenho SVG (/desenho) mostra a prévia em fundo claro, escuro ou xadrez e conserta o que impede o desenho de aparecer.",
+      "Peça ao Copilot: descreva o desenho, copie o pedido e traga o código com Colar o que copiei.",
+      "Clicar amplia, como as outras imagens. O desenho nunca roda nada dentro do Nexo.",
+    ] },
   { versao: "3.30.1", icone: Printer, titulo: "Baixar em PDF funciona em qualquer computador", texto: "O PDF das páginas agora sai pela janela de imprimir do seu próprio navegador: em Destino, escolha Salvar como PDF. Antes o Nexo abria o Edge escondido para fazer o PDF, e em computador de empresa isso podia ser barrado (o Edge fechava sem gravar e aparecia um erro).", href: "/paginas", rotulo: "Abrir Páginas",
     pontos: [
       "O nome do arquivo já vem com o nome da página, e cada folha leva o número da página no rodapé.",

@@ -269,7 +269,14 @@ export const MenuBarra = Extension.create<OpcoesDoMenu>({
         items: ({ query }) => {
           const palavras = limpar(query).split(/\s+/).filter(Boolean);
           const passa = (i: ItemDoMenu) => { const alvo = limpar(`${i.nome} ${i.palavras}`); return palavras.every((p) => alvo.includes(p)); };
-          return [...itens().filter(passa).slice(0, limite), ...(extra?.(query.trim()) ?? [])];
+          let achados = itens().filter(passa);
+          // no menu "/", quem tem o nome começando pelo que foi digitado vem primeiro ("/desenho" é o Desenho SVG, não
+          // um diagrama que tem "desenho" nas palavras). A ordem do resto não muda. No "@" e no "#" a ordem é a da lista.
+          if (char === "/" && palavras.length) {
+            const nota = (i: ItemDoMenu) => { const n = limpar(i.nome); return n.startsWith(palavras[0]) ? 0 : n.split(/\s+/).some((w) => w.startsWith(palavras[0])) ? 1 : 2; };
+            achados = achados.map((i, k) => ({ i, k, n: nota(i) })).sort((a, b) => a.n - b.n || a.k - b.k).map((x) => x.i);
+          }
+          return [...achados.slice(0, limite), ...(extra?.(query.trim()) ?? [])];
         },
         command: ({ editor, range, props }) => props.fazer(editor, range),
         // dentro de bloco de código, "/" é só uma barra

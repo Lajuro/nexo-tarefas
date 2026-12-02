@@ -6,6 +6,8 @@
 //
 // Imagens: colar (Ctrl V), arrastar ou escolher. O arquivo vai para a pasta de dados (arquivos/AAAA/...) pela
 // mesma rota dos anexos e o texto guarda só o caminho. Nada é buscado de fora.
+// Desenho SVG (3.31): o arquivo .svg entra como as outras imagens, e o código de um SVG colado como texto vira
+// desenho (com "Deixar como código" no aviso). O menu "/" tem "Desenho SVG", com prévia (JanelaSvg.tsx).
 //
 // Citar: "@" (tarefa, página, pessoa, folha, categoria, link do banco), "[[" (página) e, desde a 3.25, "#" (links e
 // documentos, os da tarefa do texto primeiro, com "Novo link" para guardar no banco e citar de uma vez).
@@ -15,9 +17,10 @@ import { useRouter } from "next/navigation";
 import type { Editor, Range } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { exitSuggestion } from "@tiptap/suggestion";
+import { toast as sonner } from "sonner";
 import {
   AtSign, Bold, CalendarDays, ChevronsUpDown, Hash, Plus, CircleAlert, CircleCheckBig, CircleHelp, Clock, Code, ExternalLink, FilePlus2, FileText, Heading1, Heading2, Heading3, ImagePlus, Info, Italic, Lightbulb,
-  Link2, Link2Off, List, ListChecks, ListOrdered, ListTodo, ListTree, Minus, OctagonAlert, Paperclip, Pilcrow, Quote, Redo2, Shapes, SquareCode, StickyNote, Strikethrough, Table2, Trash2,
+  Link2, Link2Off, List, ListChecks, ListOrdered, ListTodo, ListTree, Minus, OctagonAlert, Paperclip, PenTool, Pilcrow, Quote, Redo2, Shapes, SquareCode, StickyNote, Strikethrough, Table2, Trash2,
   TriangleAlert, Undo2, UserRound, Workflow, type LucideIcon,
 } from "lucide-react";
 import { LinkForm } from "@/components/LinkForm";
@@ -35,22 +38,27 @@ import { nomesConhecidos } from "@/lib/pessoas";
 import { paginaNova } from "@/lib/paginas";
 import { MODELOS_DE_DIAGRAMA } from "@/lib/mermaid";
 import { LINGUAGENS, NOMES_DE_LINGUAGEM } from "@/lib/realce";
+import { ehArquivoSvg, pareceSvg } from "@/lib/svg";
 import { anexoDoSrc, hrefInterno, linkInterno, linkPermitido, srcDoAnexo, urlDoAnexo } from "@/lib/texto-rico";
 import { type LinkDoc, formatarData, hojeISO } from "@/lib/tipos";
 import { nomeNaUrl } from "@/lib/visor";
 import { cn } from "@/lib/utils";
 import { type ItemDoMenu, type PonteDoMenu, extensoesDoEditor, linkDoEditor, pareceMarkdown } from "./extensoes";
+import { JanelaSvg } from "./JanelaSvg";
+import { desenhoParaEnviar } from "./svg";
 
 const MAX_IMAGEM = 15 * 1024 * 1024;
-const TIPOS_DE_IMAGEM = ["image/png", "image/jpeg", "image/gif", "image/webp"];
-const EXTENSAO: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+const TIPOS_DE_IMAGEM = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"];
+const EXTENSAO: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg" };
+/** É imagem que entra no texto? (O SVG arrastado do Windows às vezes chega sem tipo: vale a extensão.) */
+const ehImagemDoTexto = (f: File) => TIPOS_DE_IMAGEM.includes(f.type) || ehArquivoSvg(f);
 
 const ICONE: Record<string, LucideIcon> = {
   texto: Pilcrow, h1: Heading1, h2: Heading2, h3: Heading3, lista: List, numerada: ListOrdered, tarefas: ListChecks, citacao: Quote,
   codigo: SquareCode, divisor: Minus, tabela: Table2, imagem: ImagePlus, pessoa: UserRound, tarefa: ListTodo, pagina: FileText, nova: FilePlus2, subpagina: FilePlus2,
   nota: Info, dica: Lightbulb, importante: CircleAlert, atencao: TriangleAlert, perigo: OctagonAlert, sucesso: CircleCheckBig, pergunta: CircleHelp, detalhes: ChevronsUpDown,
   indice: ListTree, arquivo: Paperclip, folha: StickyNote, link: Link2, documento: Paperclip, categoria: Shapes, hoje: CalendarDays, agora: Clock, citar: AtSign,
-  "citar-link": Hash, "novo-link": Plus, diagrama: Workflow,
+  "citar-link": Hash, "novo-link": Plus, diagrama: Workflow, svg: PenTool,
 };
 
 /** Nome de cada menu para o leitor de tela, pelo caractere que o abriu. */
@@ -268,18 +276,26 @@ export function EditorRico({
     if (!ed) return;
     let onde = pos;
     for (const f of arquivos) {
-      if (!TIPOS_DE_IMAGEM.includes(f.type)) {
-        acoes.current.toast("Só dá para pôr no texto imagens PNG, JPG, GIF ou WebP. Outros arquivos vão em Links e docs.", "erro");
+      if (!ehImagemDoTexto(f)) {
+        acoes.current.toast("Só dá para pôr no texto imagens PNG, JPG, GIF, WebP ou SVG. Outros arquivos vão em Links e docs.", "erro");
         continue;
       }
       if (f.size > MAX_IMAGEM) {
         acoes.current.toast("Essa imagem passa de 15 MB. Recorte ou reduza antes de colar.", "erro");
         continue;
       }
-      const generico = !f.name || /^image\.[a-z]+$/i.test(f.name);
-      const r = await acoes.current.enviarArquivo(generico ? new File([f], nomeDoPrint(f.type), { type: f.type }) : f);
+      let envio: File = f;
+      let alt = "";
+      if (ehArquivoSvg(f)) {
+        // o SVG é conferido antes de ir: se o navegador não desenha, nem vai para a pasta (lib/svg.ts)
+        const d = await desenhoParaEnviar(await f.text(), f.name);
+        if (!d.ok) { acoes.current.toast(`${f.name}: ${d.erro}`, "erro"); continue; }
+        envio = d.arquivo;
+        alt = d.titulo;
+      } else if (!f.name || /^image\.[a-z]+$/i.test(f.name)) envio = new File([f], nomeDoPrint(f.type), { type: f.type });
+      const r = await acoes.current.enviarArquivo(envio);
       if (!r) continue;
-      const no = { type: "image", attrs: { src: srcDoAnexo(r.arquivo), alt: r.nomeArquivo.replace(/\.[a-z0-9]+$/i, "") } };
+      const no = { type: "image", attrs: { src: srcDoAnexo(r.arquivo), alt: alt || r.nomeArquivo.replace(/\.[a-z0-9]+$/i, "") } };
       if (onde === undefined) ed.chain().focus().insertContent(no).run();
       else {
         ed.chain().focus().insertContentAt(onde, no).run();
@@ -295,7 +311,7 @@ export function EditorRico({
     const ed = editorRef.current;
     if (!ed) return;
     for (const f of arquivos) {
-      if (TIPOS_DE_IMAGEM.includes(f.type)) { await anexar([f]); continue; }
+      if (ehImagemDoTexto(f)) { await anexar([f]); continue; }
       if (f.size > MAX_ANEXO) { acoes.current.toast("Esse arquivo passa de 200 MB. Guarde numa pasta e ponha aqui o link para ele.", "erro"); continue; }
       const r = await acoes.current.enviarArquivo(f);
       if (!r) continue;
@@ -304,6 +320,45 @@ export function EditorRico({
   }
   const anexarArquivosRef = useRef(anexarArquivos);
   anexarArquivosRef.current = anexarArquivos;
+
+  /**
+   * O código de um SVG vira um arquivo .svg na pasta de dados e entra no texto como imagem. `comVolta`: o aviso
+   * oferece "Deixar como código" (quem colou um SVG para documentar o código, e não o desenho, desfaz num clique).
+   */
+  async function porDesenho(codigo: string, opcoes: { comVolta?: boolean; descricao?: string } = {}): Promise<boolean> {
+    const ed = editorRef.current;
+    if (!ed) return false;
+    const d = await desenhoParaEnviar(codigo);
+    if (!d.ok) { acoes.current.toast(d.erro, "erro"); return false; }
+    const r = await acoes.current.enviarArquivo(d.arquivo);
+    if (!r || ed.isDestroyed) return false;
+    const src = srcDoAnexo(r.arquivo);
+    ed.chain().focus().insertContent({ type: "image", attrs: { src, alt: opcoes.descricao || d.titulo || "Desenho" } }).run();
+    if (opcoes.comVolta) {
+      sonner.success(d.ajustes.length ? "O código SVG virou desenho (com um ajuste para aparecer)." : "O código SVG virou desenho.", {
+        duration: 8000,
+        action: { label: "Deixar como código", onClick: () => trocarPorCodigo(src, codigo) },
+      });
+    }
+    return true;
+  }
+  const porDesenhoRef = useRef(porDesenho);
+  porDesenhoRef.current = porDesenho;
+
+  /** Volta o desenho recém-colado a ser o código, num bloco de código XML. O arquivo fica na pasta (sem uso). */
+  function trocarPorCodigo(src: string, codigo: string) {
+    const ed = editorRef.current;
+    if (!ed || ed.isDestroyed) return;
+    const alvo = { from: -1, to: -1 };
+    ed.state.doc.descendants((n, p) => {
+      if (alvo.from >= 0) return false;
+      if (n.type.name === "image" && n.attrs.src === src) Object.assign(alvo, { from: p, to: p + n.nodeSize });
+      return true;
+    });
+    if (alvo.from < 0) return;
+    ed.chain().focus().insertContentAt(alvo, { type: "codeBlock", attrs: { language: "xml" }, content: [{ type: "text", text: codigo.trim() }] }).run();
+  }
+  const [janelaSvg, setJanelaSvg] = useState(false);
   const qualquerArquivo = useRef<HTMLInputElement>(null);
 
   /** Abre o destino de um link do texto: o interno navega dentro do app; anexo e link de fora abrem em outra aba. */
@@ -344,7 +399,8 @@ export function EditorRico({
         fazer: bloco((ed, r) => limpo(ed, r).insertContent({ type: "codeBlock", attrs: { language: "mermaid" }, content: [{ type: "text", text: m.codigo }] }).run()),
       })),
       { id: "tabela", nome: "Tabela", dica: "3 colunas por 3 linhas, para começar", palavras: "tabela grade planilha colunas", fazer: bloco((ed, r) => limpo(ed, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()) },
-      { id: "imagem", nome: "Imagem", dica: "Escolher um arquivo (ou cole com Ctrl V)", palavras: "imagem foto print captura anexo", fazer: bloco((ed, r) => { limpo(ed, r).run(); arquivo.current?.click(); }) },
+      { id: "imagem", nome: "Imagem", dica: "Escolher um arquivo (ou cole com Ctrl V)", palavras: "imagem foto print captura anexo svg", fazer: bloco((ed, r) => { limpo(ed, r).run(); arquivo.current?.click(); }) },
+      { id: "svg", nome: "Desenho SVG", dica: "Colar o código de um desenho e ver antes, ou pedir ao Copilot", palavras: "svg desenho vetor icone ilustracao figura codigo copilot", fazer: bloco((ed, r) => { limpo(ed, r).run(); setJanelaSvg(true); }) },
       { id: "divisor", nome: "Divisor", dica: "Linha separando dois assuntos", palavras: "divisor linha separador ---", fazer: bloco((ed, r) => limpo(ed, r).setHorizontalRule().run()) },
       // destaques: uma citação que começa com a marca. A marca fica no texto (Markdown comum) e vira etiqueta na tela
       ...([
@@ -446,8 +502,8 @@ export function EditorRico({
       handlePaste: (_view, evento) => {
         const cd = evento.clipboardData;
         if (!cd) return false;
-        const imagens = Array.from(cd.files).filter((f) => f.type.startsWith("image/"));
-        const outros = Array.from(cd.files).filter((f) => !f.type.startsWith("image/"));
+        const imagens = Array.from(cd.files).filter((f) => f.type.startsWith("image/") || ehArquivoSvg(f));
+        const outros = Array.from(cd.files).filter((f) => !f.type.startsWith("image/") && !ehArquivoSvg(f));
         const texto = cd.getData("text/plain");
         // arquivo copiado do Explorador (PDF, planilha...): vai para a pasta de dados e entra como link para ele
         if (outros.length > 0 && !texto.trim()) {
@@ -459,6 +515,13 @@ export function EditorRico({
         if (imagens.length > 0 && !texto.trim()) {
           evento.preventDefault();
           anexarRef.current(imagens);
+          return true;
+        }
+        // o código de um desenho SVG (de um programa, de um ícone, do Copilot) vira o desenho. Dentro de um bloco de
+        // código continua sendo texto: lá, quem cola quer o código.
+        if (texto && pareceSvg(texto) && !editorRef.current?.isActive("codeBlock")) {
+          evento.preventDefault();
+          void porDesenhoRef.current(texto, { comVolta: true });
           return true;
         }
         // texto puro com cara de Markdown (resposta do Copilot copiada como texto): entra formatado
@@ -473,7 +536,7 @@ export function EditorRico({
         const soltos = Array.from(evento.dataTransfer?.files ?? []);
         if (soltos.length === 0) return false;
         evento.preventDefault();
-        const imagens = soltos.filter((f) => f.type.startsWith("image/"));
+        const imagens = soltos.filter((f) => f.type.startsWith("image/") || ehArquivoSvg(f));
         const pos = view.posAtCoords({ left: evento.clientX, top: evento.clientY })?.pos;
         if (imagens.length === soltos.length) anexarRef.current(imagens, pos);
         else {
@@ -747,7 +810,7 @@ export function EditorRico({
       </div>
 
       {/* escolha de arquivo de imagem: o seletor do sistema abre pelo botão da barra ou pelo bloco "Imagem" */}
-      <input ref={arquivo} type="file" accept={TIPOS_DE_IMAGEM.join(",")} multiple hidden tabIndex={-1} aria-hidden
+      <input ref={arquivo} type="file" accept={[...TIPOS_DE_IMAGEM, ".svg"].join(",")} multiple hidden tabIndex={-1} aria-hidden
         onChange={(e) => {
           const lista = Array.from(e.target.files ?? []);
           e.target.value = "";
@@ -804,6 +867,14 @@ export function EditorRico({
       inicial={inicialDoLink}
       categoriaId={categoriaDoContexto}
       aoSalvar={citarLinkNovo}
+    />
+    <JanelaSvg
+      aberto={janelaSvg}
+      fechar={() => {
+        setJanelaSvg(false);
+        editorRef.current?.commands.focus();
+      }}
+      aoInserir={(codigo, descricao) => porDesenho(codigo, { descricao })}
     />
     </div>
     </>

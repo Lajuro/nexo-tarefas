@@ -26,6 +26,11 @@ function DialogContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay data-slot="dialog-overlay" className={fundo} />
       <DialogPrimitive.Content data-slot="dialog" className={cn(caixa, "max-w-lg", className)} {...props}
+        onInteractOutside={(e) => {
+          // o aviso (toast) fica fora da janela: clicar na ação dele ("Desfazer") não conta como clicar fora
+          if ((e.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault();
+          else props.onInteractOutside?.(e);
+        }}
         onEscapeKeyDown={(e) => {
           // Esc com o menu de blocos do editor aberto fecha só o menu, não a janela. Como o Esc "cancelado" aqui
           // não chega mais ao editor (o ProseMirror ignora eventos já tratados), o aviso vai por evento próprio.

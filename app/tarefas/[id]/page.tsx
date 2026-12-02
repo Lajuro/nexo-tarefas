@@ -16,6 +16,7 @@ import { GerarPanorama, JanelaPanorama, type SecaoDoPanorama } from "@/component
 import { Propriedades } from "@/components/tarefa/Propriedades";
 import { FaixaEspera } from "@/components/Esperando";
 import { FaixaTravas } from "@/components/tarefa/Referencias";
+import { ExibicaoDaLinhaDoTempo } from "@/components/tarefa/ExibicaoDaLinha";
 import { ItensNovoRegistro, Timeline } from "@/components/tarefa/Timeline";
 import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/controles";
@@ -23,6 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dica } from "@/components/ui/popover";
 import { ehFocoHoje, semRegistro } from "@/lib/acoes";
 import { aberta, dataLocal } from "@/lib/lembretes";
+import { EXIBICAO_PADRAO, type ExibicaoDaLinha, contarAbertos, escolhasDeTodos, normalizarExibicaoDaLinha } from "@/lib/linha-do-tempo";
 import { usePref } from "@/lib/preferencias";
 import { promptPrepararReuniao } from "@/lib/prompts";
 import { Rascunho, apagarRascunho, apagarReuniao, lerReuniao, listarRascunhos } from "@/lib/rascunhos";
@@ -94,6 +96,16 @@ function Conteudo() {
   // Versões antigas gravaram "1"/"0" nesta chave; Boolean(Number()) entende os dois formatos.
   const [prefRecentes, setPrefRecentes] = usePref<boolean>("recentesPrimeiro", false);
   const recentes = Boolean(Number(prefRecentes));
+  // Como mostrar os cards (3.31): a preferência vale para todas as tarefas; o que o usuário abriu ou recolheu vale
+  // só para esta tarefa, enquanto ela está na tela (trocar de tarefa ou de jeito de mostrar começa do zero).
+  const [prefExibicao, setPrefExibicao] = usePref<ExibicaoDaLinha>("linhaDoTempo", EXIBICAO_PADRAO);
+  const exibicao = useMemo(() => normalizarExibicaoDaLinha(prefExibicao), [prefExibicao]);
+  const [escolhas, setEscolhas] = useState<Record<string, boolean>>({});
+  useEffect(() => { setEscolhas({}); }, [id]);
+  const mudarExibicao = (e: ExibicaoDaLinha) => {
+    if (e.modo !== exibicao.modo || e.recenteAberto !== exibicao.recenteAberto) setEscolhas({});
+    setPrefExibicao(e);
+  };
 
   // Rascunhos de registro que ficaram sem salvar (editor fechado, F5, janela fechada, travamento).
   // Relê sempre que o editor fecha.
@@ -118,6 +130,7 @@ function Conteudo() {
     setFiltro("tudo");
     setSoDecisoes(false);
     setDestaque(registroId);
+    setEscolhas((x) => (x[registroId] ? x : { ...x, [registroId]: true })); // o card recolhido abre para ser visto
     if (relogio.current) clearTimeout(relogio.current);
     relogio.current = setTimeout(() => setDestaque(null), 2200);
     // Espera o card existir na tela (filtro trocado, registro recém-criado).
@@ -164,6 +177,7 @@ function Conteudo() {
   const foco = ehFocoHoje(tarefa);
   const ordenados = ordenarRegistros(tarefa.registros, recentes);
   const visiveis = ordenados.filter((r) => noFiltro(r, filtro) && (!soDecisoes || temDecisao(r)));
+  const contagem = contarAbertos(visiveis, exibicao, escolhas);
 
   const registrar = (tipo: TipoRegistro) => setEditor({ aberto: true, tipo });
 
@@ -294,6 +308,9 @@ function Conteudo() {
                   {recentes ? <ArrowUpNarrowWide /> : <ArrowDownNarrowWide />}
                 </Button>
               </Dica>
+              <ExibicaoDaLinhaDoTempo exibicao={exibicao} aoMudar={mudarExibicao} abertos={contagem.abertos} recolhidos={contagem.recolhidos}
+                aoAbrirTodos={() => setEscolhas((x) => ({ ...x, ...escolhasDeTodos(visiveis, true) }))}
+                aoRecolherTodos={() => setEscolhas((x) => ({ ...x, ...escolhasDeTodos(visiveis, false) }))} />
               </div>
               <div className="ml-auto flex items-center gap-1.5">
                 <Button size="sm" data-slot="registrar" data-tipo="reuniao" onClick={() => registrar("reuniao")}><Plus /> Reunião</Button>
@@ -395,6 +412,9 @@ function Conteudo() {
                 aoRegistrar={registrar}
                 aoEditar={(r) => setEditor({ aberto: true, registro: r })}
                 aoRemover={remover}
+                exibicao={exibicao}
+                escolhas={escolhas}
+                aoAlternar={(rid, a) => setEscolhas((x) => ({ ...x, [rid]: a }))}
               />
             )}
           </div>

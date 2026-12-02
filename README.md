@@ -82,6 +82,18 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.31: linha do tempo que recolhe e desenhos SVG nos registros
+
+- **Escolha como ver os registros.** Na barra da linha do tempo, ao lado da ordem, o botão de linhas abre três jeitos: **Completos** (cada registro inteiro, como sempre foi), **Prévia** (cada registro até uma altura: baixa, média ou alta; os maiores ganham **Mostrar tudo**) e **Compactos** (uma linha por registro). Vale para todas as tarefas.
+- **Ícones do que tem dentro.** Recolhido, o registro mostra o que guarda: imagens, desenhos, arquivos anexados, diagramas, tabelas, links, impedimento, decisão, passos feitos (`1/3`) e mais. Passe o mouse num ícone para ver o que é (no de arquivos, quais são). Os rostinhos mostram quem estava.
+- **Abrir e recolher.** Clique numa linha para abrir aquele registro, ou na seta dele. **Abrir todos** e **Recolher todos** ficam no mesmo botão. O registro mais recente fica aberto (dá para desligar). Ir até um registro (pela busca ou pelas pendências) abre ele sozinho.
+- **O Ctrl F do navegador continua achando tudo**, até dentro do que está recolhido: o registro abre sozinho onde está o texto.
+- **Desenho SVG nos registros.** SVG é imagem feita de código, o formato de programas de diagrama, de ícones e o que o Copilot sabe escrever. Dá para pôr de quatro jeitos: colar ou arrastar um arquivo `.svg`, como qualquer imagem; **colar o código** (`Ctrl V` com o `<svg>...</svg>`), que vira desenho na hora (se você queria mostrar o código, **Deixar como código** desfaz); digitar `/desenho` para abrir a janela **Desenho SVG**, que mostra como fica antes, com fundo claro, escuro ou xadrez; ou, na mesma janela, **Peça ao Copilot**: descreva o desenho, copie o pedido e traga a resposta com **Colar o que copiei**.
+- **O app conserta o que impede o desenho de aparecer** (código copiado de uma página costuma vir sem uma parte que o navegador exige, ou sem tamanho) e diz o que fez. Código cortado ou que não é um SVG é recusado, com o que fazer.
+- **Clicar no desenho amplia**, como as outras imagens. No tema escuro ele ganha um fundo claro, porque quase todo desenho é feito para fundo branco.
+- **Seguro como as outras imagens**: o desenho nunca roda nada dentro do Nexo e não busca nada da internet, nem aberto sozinho numa aba.
+- **Também**: o "Desfazer" de um aviso que aparece com uma janela aberta voltou a clicar; e no menu "/" do editor, o que tem o nome começando pelo que você digitou vem primeiro.
+
 ## 3.30.1: baixar em PDF funciona em qualquer computador
 
 - **O PDF sai pela janela de imprimir do seu navegador.** Em **Baixar** (no topo da Documentação ou no menu "..." de uma página), escolha PDF; na janela de imprimir, em **Destino**, escolha **Salvar como PDF** (da próxima vez ele já vem escolhido). O nome do arquivo já vem com o nome da página.

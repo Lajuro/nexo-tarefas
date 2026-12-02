@@ -4154,6 +4154,118 @@ async function main() {
     await pg.locator("[data-slot=item-prompt][data-ativo]", { hasText: "Resumo para o comitê" }).waitFor();
   });
 
+  await etapa("3.31: desenho SVG no registro (visor, colar código, deixar como código) e linha do tempo recolhível", async () => {
+    const J = { "Content-Type": "application/json" };
+    const ID = "te2elinha";
+    const agora = new Date().toISOString();
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="90" viewBox="0 0 240 90"><title>Fluxo e2e</title><rect width="240" height="90" fill="#fff"/><rect x="10" y="25" width="90" height="40" rx="6" fill="#e0e7ff"/></svg>';
+    const up = await (await pg.request.post(B + "/api/arquivos", { multipart: { arquivo: { name: "fluxo-e2e.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) } } })).json();
+    afirmar(up.arquivo && up.arquivo.endsWith(".svg"), "o SVG não subiu");
+    const servido = await pg.request.get(`${B}/api/arquivos?p=${encodeURIComponent(up.arquivo)}`);
+    afirmar(servido.headers()["content-type"].startsWith("image/svg+xml") && /sandbox; default-src 'none'/.test(servido.headers()["content-security-policy"]), "o SVG devia ser servido como imagem, fechado");
+    const longo = Array.from({ length: 30 }, (_, i) => `- Item ${i + 1} da revisão do fluxo de exceções com o squad`).join("\n");
+    const reg = (id, data, x) => ({ id, tipo: "reuniao", data, titulo: "", participantes: [], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", proximosPassos: [], criadoEm: agora, atualizadoEm: agora, ...x });
+    const nova = {
+      id: ID, rev: 0, titulo: "Linha do tempo recolhível no e2e", descricao: "", categoriaId: null, status: "em_andamento", prioridade: 5, prazo: null, tags: [],
+      criadaEm: agora, atualizadaEm: agora,
+      registros: [
+        reg("rlin1", "2026-10-01", { titulo: "Revisão grande", participantes: ["Ana", "Bruno"], anotacoes: `${longo}\n\npalavra-escondida-e2e\n\n![Fluxo e2e](arquivos/${up.arquivo})`,
+          proximosPassos: [{ id: "plin1", texto: "Mandar o fluxo", feito: true }, { id: "plin2", texto: "Revisar as exceções", feito: false }] }),
+        reg("rlin2", "2026-10-05", { tipo: "atividade", titulo: "Ajuste pequeno", anotacoes: "Troquei o limite." }),
+        reg("rlin3", "2026-10-09", { tipo: "nota", titulo: "Mais recente", anotacoes: "O squad confirmou." }),
+      ],
+    };
+    afirmar((await pg.request.put(`${B}/api/tarefas/${ID}`, { headers: J, data: { tarefa: nova, revEsperada: null } })).ok(), "não consegui criar a tarefa da etapa");
+    await pg.goto(`${B}/tarefas/${ID}`);
+    const card = (id) => pg.locator(`#reg-${id}`);
+    const forma = (id) => card(id).getAttribute("data-forma");
+    const ateForma = async (id, f, msg) => { for (let i = 0; i < 40 && (await forma(id)) !== f; i++) await pg.waitForTimeout(100); afirmar((await forma(id)) === f, `${msg} (está ${await forma(id)})`); };
+    await card("rlin1").waitFor();
+    afirmar((await pg.locator("[data-slot=timeline-exibicao]").getAttribute("data-modo")) === "completos", "o padrão devia ser os registros completos");
+    afirmar((await forma("rlin1")) === "inteiro" && (await forma("rlin2")) === "inteiro", "completos: todos inteiros");
+
+    // o desenho aparece como imagem (nunca como marcação) e abre no visor
+    const desenho = card("rlin1").locator('img[alt="Fluxo e2e"]');
+    await desenho.scrollIntoViewIfNeeded();
+    afirmar((await desenho.getAttribute("src")).includes(".svg"), "o desenho não está no registro");
+    afirmar((await card("rlin1").locator("svg rect[fill='#e0e7ff']").count()) === 0, "o SVG entrou como marcação");
+    await desenho.click();
+    await pg.locator("[data-slot=visor-imagem]").waitFor();
+    await pg.keyboard.press("Escape");
+    await pg.locator("[data-slot=visor-imagem]").waitFor({ state: "detached" });
+
+    // compactos: uma linha por registro, com ícones; o mais recente fica aberto
+    const barra = pg.locator("[data-slot=timeline-barra]");
+    const painel = pg.locator("[data-slot=timeline-exibicao-painel]");
+    await pg.locator("[data-slot=timeline-exibicao]").click();
+    await painel.locator("[data-slot=modo-da-linha][data-modo=compactos]").click();
+    await ateForma("rlin1", "linha", "compactos: o registro antigo devia virar uma linha");
+    afirmar((await forma("rlin3")) === "inteiro", "o mais recente devia continuar aberto");
+    afirmar((await card("rlin1").locator("[data-indicador=imagens]").count()) === 1 && (await card("rlin1").locator("[data-indicador=passos]").innerText()) === "1/2",
+      "a linha devia mostrar os ícones de imagem e de passos");
+    await pg.waitForTimeout(400);
+    afirmar((await card("rlin1").locator("[data-slot=registro-corpo]").getAttribute("hidden")) === "until-found", "o corpo recolhido devia ficar hidden=until-found (o Ctrl F acha)");
+    const alturaLinha = (await card("rlin1").boundingBox()).height;
+    afirmar(alturaLinha < 56, `a linha compacta está alta demais: ${alturaLinha}`);
+    // "Recolher todos" e "Abrir todos"
+    await painel.locator("[data-slot=recolher-todos]").click();
+    await ateForma("rlin3", "linha", "recolher todos devia recolher o mais recente também");
+    await painel.locator("[data-slot=abrir-todos]").click();
+    await ateForma("rlin1", "inteiro", "abrir todos devia abrir o grande");
+    await painel.locator("[data-slot=recolher-todos]").click();
+    await ateForma("rlin1", "linha", "recolher de novo");
+    await pg.keyboard.press("Escape");
+    // o Ctrl F do navegador avisa com beforematch: o card abre sozinho
+    await card("rlin1").locator("[data-slot=registro-corpo]").evaluate((e) => e.dispatchEvent(new Event("beforematch")));
+    await ateForma("rlin1", "inteiro", "achar o texto com o Ctrl F devia abrir o card");
+    // clicar na linha abre; a seta recolhe
+    await card("rlin2").locator("h3").click();
+    await ateForma("rlin2", "inteiro", "clicar na linha devia abrir o card");
+    await card("rlin2").locator("[data-slot=registro-alternar]").click();
+    await ateForma("rlin2", "linha", "a seta devia recolher");
+
+    // prévia: o grande é cortado na altura, com "Mostrar tudo"
+    await pg.locator("[data-slot=timeline-exibicao]").click();
+    await painel.locator("[data-slot=modo-da-linha][data-modo=previa]").click();
+    await pg.keyboard.press("Escape");
+    await ateForma("rlin1", "previa", "prévia: o grande devia ficar em prévia");
+    afirmar((await card("rlin1").getAttribute("data-cortado")) !== null, "o grande devia estar cortado");
+    // a altura anima (a máquina pode estar lenta): espera assentar antes de medir
+    const alturaDoCorpo = async () => (await card("rlin1").locator("[data-slot=registro-corpo]").boundingBox()).height;
+    let corpoH = await alturaDoCorpo();
+    for (let i = 0; i < 30 && Math.abs(corpoH - 200) >= 3; i++) { await pg.waitForTimeout(100); corpoH = await alturaDoCorpo(); }
+    afirmar(Math.abs(corpoH - 200) < 3, `a prévia média devia ter 200 px: ${corpoH}`);
+    afirmar((await card("rlin2").getAttribute("data-cortado")) === null, "o pequeno cabe inteiro na prévia, sem corte");
+    await card("rlin1").locator("[data-slot=registro-mostrar-tudo]").click();
+    await ateForma("rlin1", "inteiro", "Mostrar tudo devia abrir o card");
+    afirmar(Math.round((await barra.boundingBox()).height) <= 48, "a barra da linha do tempo devia caber numa linha com o botão novo");
+    // a preferência fica, e outra visita começa com as escolhas do zero
+    await pg.reload();
+    await card("rlin1").waitFor();
+    afirmar((await pg.locator("[data-slot=timeline-exibicao]").getAttribute("data-modo")) === "previa", "o jeito de mostrar devia ficar guardado");
+    await ateForma("rlin1", "previa", "depois de recarregar, o grande volta à prévia");
+
+    // colar o código de um desenho nas anotações vira imagem; o aviso deixa voltar a código, com a janela aberta
+    await pg.locator("[data-slot=registrar][data-tipo=atividade]").click();
+    const editor = dialogo().locator(".ProseMirror").first();
+    await editor.click();
+    await pg.evaluate((codigo) => {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", codigo);
+      document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, '<svg viewBox="0 0 100 40"><title>Colado</title><rect width="100" height="40" fill="#dcfce7"/></svg>');
+    await dialogo().locator('.ProseMirror img[src*=".svg"]').waitFor({ timeout: 8000 });
+    afirmar((await dialogo().locator('.ProseMirror img[alt="Colado"]').count()) === 1, "o desenho colado devia levar o título como descrição");
+    await pg.locator("[data-sonner-toast] button", { hasText: "Deixar como código" }).click();
+    await dialogo().locator(".ProseMirror pre").waitFor();
+    afirmar((await dialogo().locator('.ProseMirror img[src*=".svg"]').count()) === 0, "deixar como código devia tirar a imagem");
+    afirmar((await dialogo().count()) === 1, "clicar no aviso fechou a janela do registro");
+    await pg.keyboard.press("Escape");
+
+    // volta ao padrão para as próximas etapas
+    await pg.evaluate(() => localStorage.removeItem("nexo:linhaDoTempo"));
+  });
+
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {
     const t = (await dados()).tarefas[0];
     await pg.goto(`${B}/tarefas/${t.id}`);

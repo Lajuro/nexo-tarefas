@@ -230,8 +230,11 @@ export function imagensDoMarkdown(md: string): string[] {
   return [...out];
 }
 
-/** Os tipos de imagem que entram no arquivo baixado, pela extensão. */
-export const TIPOS_DE_IMAGEM: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+/**
+ * Os tipos de imagem que entram no arquivo baixado, pela extensão. O SVG entra desde a 3.31: vai como o endereço de
+ * uma <img> (data:), onde não roda nada, e o arquivo baixado tem a política que não busca nada de fora.
+ */
+export const TIPOS_DE_IMAGEM: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml" };
 export const tipoDaImagem = (rel: string) => TIPOS_DE_IMAGEM[(rel.split(".").pop() ?? "").toLowerCase()] ?? null;
 
 // ---------- HTML ----------

@@ -176,7 +176,9 @@ await teste("imagensDoMarkdown: só anexos da pasta de dados, sem repetir; link 
   ].join("\n\n");
   assert.deepEqual(E.imagensDoMarkdown(md), ["2026/abc-um.png", "2026/def-dois.jpg"]);
   assert.equal(E.tipoDaImagem("2026/a.PNG"), "image/png");
-  assert.equal(E.tipoDaImagem("2026/a.svg"), null);
+  assert.equal(E.tipoDaImagem("2026/a.svg"), "image/svg+xml", "o desenho SVG vai junto (3.31), numa <img>");
+  assert.equal(E.tipoDaImagem("2026/a.svgz"), null);
+  assert.equal(E.tipoDaImagem("2026/a.html"), null);
 });
 
 // ---------- o HTML ----------

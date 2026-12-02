@@ -254,7 +254,7 @@ await teste("jeito de ver: cada tipo de arquivo, e o que continua abrindo fora",
   const esperado = {
     "print.PNG": "imagem", "laudo.pdf": "pdf", "achados.xlsx": "planilha", "macro.XLSM": "planilha", "export.csv": "tabela", "dados.tsv": "tabela",
     "ata.docx": "documento", "kickoff.pptx": "slides", "LEIAME.md": "markdown", "pacote.zip": "zip", "reuniao.mp4": "midia", "audio.m4a": "midia",
-    "saida.log": "texto", "config.yaml": "texto", "resposta.json": "texto", "script.ps1": "texto", "pagina.html": "texto", "desenho.svg": "texto", "Dockerfile": "texto", "transcricao.vtt": "texto",
+    "saida.log": "texto", "config.yaml": "texto", "resposta.json": "texto", "script.ps1": "texto", "pagina.html": "texto", "desenho.svg": "imagem", "Dockerfile": "texto", "transcricao.vtt": "texto",
   };
   for (const [nome, jeito] of Object.entries(esperado)) assert.equal(V.jeitoDeVer(nome), jeito, nome);
   for (const fora of ["antigo.xls", "antigo.doc", "antigo.ppt", "instalador.exe", "base.mdb", "email.msg", "sem-extensao", "", null, undefined, "constructor", "toString", "x.__proto__"])

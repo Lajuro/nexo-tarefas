@@ -72,9 +72,10 @@ teste("a lista que chega pelo evento é conferida item a item", () => {
   assert.equal(V.imagensValidas(Array.from({ length: 500 }, () => ({ url: "/api/arquivos?p=a.png", alt: "" }))).length, 200, "teto de itens");
 });
 
-teste("quais arquivos abrem no visor: imagens que o navegador desenha (SVG continua abrindo como arquivo)", () => {
-  for (const sim of ["print.png", "FOTO.JPG", "a.jpeg", "anim.gif", "x.webp", "velho.bmp", " tela.png "]) assert.ok(V.ehNomeDeImagem(sim), sim);
-  for (const nao of ["laudo.pdf", "planilha.xlsx", "desenho.svg", "png", "foto.png.exe", "", null, undefined]) assert.ok(!V.ehNomeDeImagem(nao), String(nao));
+teste("quais arquivos abrem no visor: imagens que o navegador desenha (o SVG entra na 3.31, numa <img>)", () => {
+  for (const sim of ["print.png", "FOTO.JPG", "a.jpeg", "anim.gif", "x.webp", "velho.bmp", " tela.png ", "desenho.svg", "Fluxo.SVG"]) assert.ok(V.ehNomeDeImagem(sim), sim);
+  for (const nao of ["laudo.pdf", "planilha.xlsx", "desenho.svgz", "svg", "png", "foto.png.exe", "foto.svg.html", "", null, undefined]) assert.ok(!V.ehNomeDeImagem(nao), String(nao));
+  assert.equal(V.jeitoDeVer("fluxo.svg"), "imagem", "SVG abre no visor de imagem, não como código");
   assert.equal(V.nomeNaUrl("/api/arquivos?p=2026%2Fabc-print%201.png"), "2026/abc-print 1.png");
   assert.equal(V.nomeNaUrl("https://exemplo.local/x.png"), "", "só lê nome de anexo do app");
   assert.equal(V.nomeNaUrl("/api/arquivos?p=%E0%A4%A"), "", "codificação quebrada não estoura");

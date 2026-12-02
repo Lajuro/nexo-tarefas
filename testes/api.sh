@@ -370,6 +370,13 @@ checa "anexo: não pode ser embutido" 'x-frame-options: deny' "$CAB"
 checa "anexo: nosniff" 'x-content-type-options: nosniff' "$CAB"
 checa "anexo: a política das telas não passa por cima da do anexo" 'ok' "$(echo "$CAB" | grep -q "script-src" && echo vazou || echo ok)"
 checa "anexo: informa o tamanho para o visor" "x-nexo-tamanho: $(wc -c < "$TMP/desenho.svg" | tr -d ' ')" "$CAB"
+# 3.31: o SVG virou desenho do texto. Aberto direto, além do sandbox, não busca nada de fora (pixel, fonte, estilo).
+checa "anexo: SVG é servido como imagem" 'content-type: image/svg+xml' "$CAB"
+checa "anexo: SVG aberto direto não busca nada de fora" "default-src 'none'" "$CAB"
+checa "anexo: SVG só com imagem embutida (data:)" "img-src data:;" "$CAB"
+checa "anexo: SVG continua em sandbox mesmo com a política própria" "content-security-policy: sandbox;" "$CAB"
+checa "anexo: SVG baixado continua fechado" "default-src 'none'" "$(cab "$SVG&baixar=1")"
+checa "anexo: a política própria é só do SVG (PNG fica com a de sempre)" 'ok' "$(cab "$(sobe print.png 'x')" | grep -q "default-src 'none'" && echo vazou || echo ok)"
 HTML=$(sobe pagina.html '<script>alert(1)</script>')
 CAB=$(cab "$HTML")
 checa "anexo: HTML é servido como texto" 'content-type: text/plain' "$CAB"

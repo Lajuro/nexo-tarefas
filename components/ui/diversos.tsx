@@ -160,8 +160,11 @@ function Toaster({ tema }: { tema: "light" | "dark" }) {
       gap={8}
       toastOptions={{
         classNames: {
+          // pointer-events: com uma janela aberta, o Radix tira o clique de tudo o que está fora dela (o body fica
+          // com pointer-events: none) e o aviso herdava isso: o "Desfazer" ou "Deixar como código" de um aviso dado
+          // com a janela aberta aparecia e não clicava (3.31). A janela, do lado dela, não fecha com esse clique.
           toast:
-            "!rounded-lg !border !border-border !bg-popover !text-popover-foreground !shadow-lg !font-sans !text-[13px] !py-3 !px-3.5 !gap-2.5",
+            "!pointer-events-auto !rounded-lg !border !border-border !bg-popover !text-popover-foreground !shadow-lg !font-sans !text-[13px] !py-3 !px-3.5 !gap-2.5",
           description: "!text-muted-foreground",
           actionButton: "!bg-primary-solido !text-primary-foreground !rounded-md !h-6 !text-xs !font-medium",
           cancelButton: "!bg-muted !text-muted-foreground !rounded-md",

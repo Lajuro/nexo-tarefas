@@ -17,8 +17,11 @@ const ROTA_DE_ANEXO = /^\/api\/arquivos\?p=[A-Za-z0-9%._~!*'()-]+$/;
 /** O endereço é um anexo do próprio app (e nada além disso: sem outro parâmetro, sem outro site)? */
 export const ehUrlDeAnexo = (url: unknown): url is string => typeof url === "string" && url.length <= 2000 && ROTA_DE_ANEXO.test(url);
 
-/** Pelo nome, o arquivo é uma imagem que o navegador desenha? (SVG fica de fora: continua abrindo como arquivo.) */
-export const ehNomeDeImagem = (nome: string | null | undefined) => /\.(png|jpe?g|gif|webp|bmp)$/i.test((nome || "").trim());
+/**
+ * Pelo nome, o arquivo é uma imagem que o navegador desenha? Desde a 3.31 o SVG entra: o visor o mostra numa
+ * <img>, onde ele não roda script nem busca nada de fora (até a 3.30 abria como código-fonte).
+ */
+export const ehNomeDeImagem = (nome: string | null | undefined) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test((nome || "").trim());
 
 /** O nome do arquivo de um endereço da rota de anexos (para saber se é imagem). "" se não der para ler. */
 export function nomeNaUrl(url: string): string {

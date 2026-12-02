@@ -15,8 +15,8 @@
 //   imagem                 vai para o VisorDeImagem
 //
 // Nenhuma dependência nova: XLSX, DOCX e PPTX são ZIPs com XML, lidos por código do próprio app (lib/zip.ts).
-// O arquivo é entrada não confiável: o que sai dos leitores é texto, desenhado como texto pelo React. HTML e SVG
-// aparecem como código-fonte, nunca interpretados. Só abre anexo do próprio app (lib/visor.ts), e arquivo grande
+// O arquivo é entrada não confiável: o que sai dos leitores é texto, desenhado como texto pelo React. HTML aparece
+// como código-fonte, nunca interpretado; o SVG (3.31) vai para o visor de imagem, numa <img>, onde não roda nada. Só abre anexo do próprio app (lib/visor.ts), e arquivo grande
 // demais para ler na memória do navegador não é baixado.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -370,7 +370,7 @@ function Corpo({ pedido, jeito, conteudo, aba, aoMudarAba, cru, quebrar }: {
       </div>
     );
 
-  return <TextoComLinhas texto={conteudo.texto} linguagem={jeito === "markdown" ? "" : linguagemDoArquivo(pedido.nome)} quebrar={quebrar} html={/^(html?|xhtml|svg)$/.test(extensaoDe(pedido.nome))} />;
+  return <TextoComLinhas texto={conteudo.texto} linguagem={jeito === "markdown" ? "" : linguagemDoArquivo(pedido.nome)} quebrar={quebrar} html={/^(html?|xhtml)$/.test(extensaoDe(pedido.nome))} />;
 }
 
 function Aviso({ children }: { children: React.ReactNode }) {
@@ -391,7 +391,7 @@ function TextoComLinhas({ texto, linguagem, quebrar, html }: { texto: string; li
   const largura = String(linhas.length).length;
   return (
     <div data-slot="visor-texto" className="min-h-0 flex-1 overflow-auto bg-card">
-      {html && <Aviso>O código-fonte do arquivo. O Nexo não abre páginas HTML nem desenhos SVG de anexos, por segurança.</Aviso>}
+      {html && <Aviso>O código-fonte do arquivo. O Nexo não abre páginas HTML de anexos, por segurança.</Aviso>}
       {texto.length === 0 && <p className="p-6 text-[13px] text-muted-foreground">O arquivo está vazio.</p>}
       <pre data-slot="visor-codigo" className={cn("m-0 min-w-full rounded-none border-0 bg-transparent py-3 font-mono text-[12.5px] leading-[1.55]", quebrar ? "w-full" : "w-max")}>
         {linhas.map((l, i) => (

@@ -92,7 +92,8 @@ components/
   jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (Anel, CartaoConquista, Confete)
   jornada/                rotina e ponto: LinhaDoDia (linha do tempo com arrastar), Paineis (ponto, plano, semana, banco de horas), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
                           Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje) e pecas (useJornada, usePonto, useMinuto, CampoHora)
-  editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança, prévia do diagrama)
+  editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança, prévia do diagrama);
+                          JanelaSvg (a janela "Desenho SVG": colar o código, ver antes, pedir ao Copilot) e svg.ts (medirDesenho e desenhoParaEnviar, no navegador; 3.31)
   mermaid.ts              desenhar um diagrama Mermaid no navegador (import dinâmico, um de cada vez, guardado por código e tema; 3.29)
   prompts/                estúdio de prompts (3.29; estúdio na 3.30):
                           EditorDePrompt (grava sozinho, modos Usar e Escrever, Melhorar com o Copilot, versões anteriores, baixar),
@@ -121,7 +122,8 @@ components/
   tarefas/                lista de tarefas: filtros (e visões salvas), grade, lista, quadro (Kanban), ComboCategoria (campo e ListaDeCategorias, com "Criar"), criar (useCriarTarefa), Lote (seleção e ações em lote, com tags), Visoes
   tarefa/                 página da tarefa: propriedades, timeline, passos, Copilot, lateral, Dependencias, Referencias (painel "Links e documentos", useTrava e FaixaTravas),
                           Checklist (o checklist próprio da tarefa), ColarEmail (janela de colar um e-mail no registro) e Panorama (cartão da lateral, janela com as partes e gerar com prévia);
-                          Texto.tsx (TextoRico) desenha Markdown; Diagrama.tsx desenha o bloco de código mermaid na leitura (3.29)
+                          Texto.tsx (TextoRico) desenha Markdown; Diagrama.tsx desenha o bloco de código mermaid na leitura (3.29);
+                          Timeline.tsx (a linha do tempo, com os cards que recolhem e os ícones do que têm dentro) e ExibicaoDaLinha.tsx (o botão e o balão de como mostrar os registros; 3.31)
   pendencias/             tela de pendências: agrupamento e linhas
   notas/                  bloco de notas: EditorNota (grava sozinho) e OrganizarNota (prompt, JSON, prévia, aplicar)
   categorias/             cartões de categoria, emblema, ações e Escolher (useCriarCategoria, SeletorCategoria: escolher criando a que falta)
@@ -191,6 +193,8 @@ lib/
   email.ts                colar um e-mail num registro ou numa tarefa nova: lerEmail (cabeçalho do Outlook), dataDoEmail, pessoasDoCampo, textoComoMarkdown, comEmailNoRegistro, registroDoEmail, resumoDoEmail (funções puras)
   importar-dados.ts       importar um arquivo exportado: lerExportacao, previaDaImportacao, planoDaImportacao, colecaoComPlano, os três modos de conflito (funções puras)
   links.ts                links e documentos como material de trabalho: um link em várias tarefas, status, trava, páginas e folhas ligadas (funções puras)
+  svg.ts                  desenho SVG no texto (3.31): pareceSvg (o que colado conta como desenho), prepararSvg (recusa o que não é um SVG inteiro e <!ENTITY>, ajusta xmlns e tamanho), nomeDoDesenho, promptDesenhoSvg (funções puras)
+  linha-do-tempo.ts       linha do tempo recolhível (3.31): a preferência (normalizarExibicaoDaLinha), quem está aberto (estaAberto, formaDoRegistro, escolhasDeTodos, contarAbertos), o que o registro tem dentro (conteudoDoRegistro, indicadoresDoRegistro, descricaoDoConteudo) e trechoDoRegistro (funções puras)
   visor.ts                visores: o que eles aceitam mostrar (só anexo do app), o jeito de ver cada tipo de arquivo (jeitoDeVer), tetos de tamanho, degraus do zoom (funções puras)
   zip.ts                  leitor de ZIP feito em casa (índice, descompactação com teto), o mínimo de XML para os arquivos do Office e, desde a 3.29, escreverZip e crc32 (funções puras)
   planilha.ts             ler planilha para mostrar: lerXlsx, lerTabelaDeTexto (CSV e TSV), números e datas do Excel, busca e cópia (funções puras)
@@ -266,6 +270,8 @@ testes/email.test.mjs     testes de colar um e-mail num registro (node testes/em
 testes/importar.test.mjs  testes de importar um arquivo exportado (node testes/importar.test.mjs)
 testes/arquivos.test.mjs  testes dos leitores de arquivo: ZIP (inclusive cortado e "zip bomba"), XLSX, CSV, DOCX, PPTX e o jeito de ver cada tipo
 testes/zip-de-teste.mjs   monta na memória ZIP, XLSX, DOCX, PPTX e PDF de exemplo para os testes (independente do escreverZip do app, para um conferir o outro)
+testes/svg.test.mjs       testes do desenho SVG: o que conta como SVG colado, o que é recusado (cortado, <!ENTITY>, outro formato), os ajustes (xmlns, tamanho do viewBox), o título, o nome do arquivo e o prompt (node testes/svg.test.mjs)
+testes/linha-do-tempo.test.mjs testes da linha do tempo recolhível: preferência, aberto ou recolhido, abrir e recolher todos, o que o registro tem dentro, ícones, descrição e trecho (node testes/linha-do-tempo.test.mjs)
 testes/mermaid.test.mjs   testes dos diagramas Mermaid: onde estão no texto, SVG aceito, tamanho natural, mensagens de erro (node testes/mermaid.test.mjs)
 testes/exportar-paginas.test.mjs testes de baixar páginas: pedido, ordem, nomes, pastas do .zip, HTML escapado, o ZIP escrito e lido de volta, argumentos do PDF
 testes/biblioteca-prompts.test.mjs testes do estúdio de prompts: variáveis e tipos (adivinhados e guardados), preenchimento de cada tipo, conferência, blocos, melhorar e criar (leitura da resposta), arquivo para compartilhar, versões, modelos e os normalizadores

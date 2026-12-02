@@ -39,6 +39,13 @@ const FECHADO = { "Content-Security-Policy": "sandbox; frame-ancestors 'none'", 
 // "sandbox", então ele vai sem, mas só pode ser embutido pelo próprio app. O tipo é sempre application/pdf com
 // nosniff (um HTML renomeado para .pdf é lido como PDF e não abre), e script de PDF não alcança a origem do app.
 const PDF_NO_VISOR = { "Content-Security-Policy": "frame-ancestors 'self'", "X-Frame-Options": "SAMEORIGIN" };
+// SVG (3.31): desde que vira desenho no texto, é o anexo mais comum que é código. Dentro de uma <img> (como o app o
+// mostra) o navegador não roda nada; aberto direto, além do "sandbox", não busca nada (nem imagem, nem fonte, nem
+// folha de estilo de fora): só o estilo escrito no próprio desenho e o que está embutido em data:.
+const SVG_FECHADO = {
+  "Content-Security-Policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+};
 
 export const GET = (req: Request) =>
   recusaDaRota(req) ??
@@ -59,7 +66,7 @@ export const GET = (req: Request) =>
         // porque o Next manda a resposta em pedaços e tira o Content-Length.
         "X-Nexo-Tamanho": String(dados.length),
         "X-Content-Type-Options": "nosniff",
-        ...(noVisor ? PDF_NO_VISOR : FECHADO),
+        ...(noVisor ? PDF_NO_VISOR : ext === ".svg" ? SVG_FECHADO : FECHADO),
       },
     });
   });

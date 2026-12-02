@@ -720,6 +720,22 @@ html[data-lateral="colorida"] [data-slot="lateral"] {
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
+/* desenho SVG (3.31): quase sempre é traço preto sobre fundo transparente, que some no tema escuro e no fundo escuro
+   do visor. Ganha um papel claro por baixo, como um print com fundo branco. O endereço da rota de anexos termina com
+   o nome do arquivo. */
+.dark .prosa img[src$=".svg" i],
+img[data-slot="visor-imagem"][src$=".svg" i] {
+  background-color: oklch(0.985 0 0);
+}
+.dark .prosa img[src$=".svg" i] {
+  padding: 0.375rem;
+}
+/* fundo xadrez das prévias de desenho: mostra o que é transparente */
+.fundo-xadrez {
+  background-color: var(--card);
+  background-image: repeating-conic-gradient(color-mix(in oklch, var(--muted-foreground) 14%, transparent) 0% 25%, transparent 0% 50%);
+  background-size: 16px 16px;
+}
 /* a imagem do texto é um botão que amplia por cima do app (components/VisorDeImagem.tsx) */
 .prosa button[data-slot="imagem-anexada"] {
   display: inline-block;
