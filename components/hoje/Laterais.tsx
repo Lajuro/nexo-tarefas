@@ -11,9 +11,9 @@ import { IconeStatus, NumeroAnimado, Painel } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/diversos";
 import { Dica } from "@/components/ui/popover";
-import { diasEsperando, resumoEspera } from "@/lib/espera";
+import { diasDaEspera, diasEsperando, esperasDe } from "@/lib/espera";
 import { LIMITES, ResumoDia, dataLocal, diasSemAtividade } from "@/lib/lembretes";
-import { Tarefa, dataCurta, hojeISO } from "@/lib/tipos";
+import { type Espera, Tarefa, dataCurta, hojeISO } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 // ---------- Progresso do dia ----------
@@ -99,47 +99,91 @@ function Marcador({ icone, valor, rotulo }: { icone: ReactNode; valor: number; r
 
 // ---------- Listas compactas (aguardando retorno, bloqueadas e paradas) ----------
 
-function LinhaTarefa({ tarefa: t, limite }: { tarefa: Tarefa; limite: number }) {
+/** Os dias de uma espera, num selo: âmbar quando passou do limite. Some no hover e no foco, quando aparecem as ações. */
+function SeloDosDias({ dias, passou }: { dias: number; passou: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-xs font-semibold tabular-nums transition-opacity group-focus-within/esp:opacity-0 group-hover/esp:opacity-0",
+        passou ? "bg-alerta/16 text-alerta" : "bg-muted text-muted-foreground",
+      )}
+    >
+      {dias === 0 ? "hoje" : `${dias} ${dias === 1 ? "dia" : "dias"}`}
+    </span>
+  );
+}
+
+/** Copiar a cobrança e "cobrei hoje" de uma espera, por cima do selo dos dias (no hover e no foco). */
+function AcoesDaLinha({ tarefa: t, espera: e }: { tarefa: Tarefa; espera: Espera }) {
   const { copiar, cobrei } = useCobranca();
+  const de = e.quem ? ` de ${e.quem}` : "";
+  return (
+    <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-card opacity-0 shadow-xs ring-1 ring-border transition-opacity group-focus-within/esp:opacity-100 group-hover/esp:opacity-100">
+      <Dica texto="Copiar mensagem de cobrança">
+        <Button variant="ghost" size="icon-sm" aria-label={`Copiar mensagem de cobrança${de} em “${t.titulo}”`} onClick={() => copiar(t, e)}><Copy /></Button>
+      </Dica>
+      <Dica texto="Cobrei hoje: anota na linha do tempo e recomeça a contagem">
+        <Button variant="ghost" size="icon-sm" aria-label={`Marcar que cobrei${de} hoje em “${t.titulo}”`} onClick={() => cobrei(t, e)}><MessageSquareReply /></Button>
+      </Dica>
+    </div>
+  );
+}
+
+const LINK = "flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/35";
+
+function LinhaTarefa({ tarefa: t, limite }: { tarefa: Tarefa; limite: number }) {
   // Com "esperando quem" preenchido, a conta é desde a última cobrança; sem, desde a última novidade.
-  const espera = t.status === "aguardando" ? resumoEspera(t) : "";
-  const dias = (espera ? diasEsperando(t) : null) ?? diasSemAtividade(t);
+  const esperas = t.status === "aguardando" ? esperasDe(t) : [];
+  const dias = (esperas.length ? diasEsperando(t) : null) ?? diasSemAtividade(t);
   const passou = dias >= limite;
-  if (espera)
+  // mais de uma espera (3.32): o título uma vez e uma linha por pessoa, cada uma com os seus dias e a sua cobrança
+  if (esperas.length > 1)
+    return (
+      <div data-slot="linha-espera" data-esperas={esperas.length}>
+        <MenuContextoTarefa tarefa={t}>
+          <Link href={`/tarefas/${t.id}`} data-slot="linha-tarefa" className={cn(LINK, "pb-0.5")}>
+            <IconeStatus status={t.status} />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{t.titulo}</span>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{esperas.length} retornos</span>
+          </Link>
+        </MenuContextoTarefa>
+        <ul className="ml-[1.0625rem] border-l border-border pl-2">
+          {esperas.map((e) => {
+            const d = diasDaEspera(e);
+            return (
+              <li key={e.id} data-slot="espera-da-linha" className="group/esp relative">
+                <Link href={`/tarefas/${t.id}`} className={cn(LINK, "py-1")}>
+                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground/80">{e.quem || "Esperando"}</span>
+                    {e.oQue ? `${e.quem ? ": " : " "}${e.oQue}` : ""}
+                  </span>
+                  <SeloDosDias dias={d} passou={d >= limite} />
+                </Link>
+                <AcoesDaLinha tarefa={t} espera={e} />
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  const e = esperas[0];
+  if (e)
     return (
       <div data-slot="linha-espera" className="group/esp relative">
         <MenuContextoTarefa tarefa={t}>
-          <Link
-            href={`/tarefas/${t.id}`}
-            data-slot="linha-tarefa"
-            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/35"
-          >
+          <Link href={`/tarefas/${t.id}`} data-slot="linha-tarefa" className={LINK}>
             <IconeStatus status={t.status} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium">{t.titulo}</span>
               <span className="block truncate text-xs text-muted-foreground">
-                <span className="font-medium text-foreground/80">{t.esperando?.quem || "Esperando"}</span>
-                {t.esperando?.oQue ? `${t.esperando.quem ? ": " : " "}${t.esperando.oQue}` : ""}
+                <span className="font-medium text-foreground/80">{e.quem || "Esperando"}</span>
+                {e.oQue ? `${e.quem ? ": " : " "}${e.oQue}` : ""}
               </span>
             </span>
-            <span
-              className={cn(
-                "inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-xs font-semibold tabular-nums transition-opacity group-focus-within/esp:opacity-0 group-hover/esp:opacity-0",
-                passou ? "bg-alerta/16 text-alerta" : "bg-muted text-muted-foreground",
-              )}
-            >
-              {dias === 0 ? "hoje" : `${dias} ${dias === 1 ? "dia" : "dias"}`}
-            </span>
+            <SeloDosDias dias={dias} passou={passou} />
           </Link>
         </MenuContextoTarefa>
-        <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-card opacity-0 shadow-xs ring-1 ring-border transition-opacity group-focus-within/esp:opacity-100 group-hover/esp:opacity-100">
-          <Dica texto="Copiar mensagem de cobrança">
-            <Button variant="ghost" size="icon-sm" aria-label={`Copiar mensagem de cobrança de “${t.titulo}”`} onClick={() => copiar(t)}><Copy /></Button>
-          </Dica>
-          <Dica texto="Cobrei hoje: anota na linha do tempo e recomeça a contagem">
-            <Button variant="ghost" size="icon-sm" aria-label={`Marcar que cobrei “${t.titulo}” hoje`} onClick={() => cobrei(t)}><MessageSquareReply /></Button>
-          </Dica>
-        </div>
+        <AcoesDaLinha tarefa={t} espera={e} />
       </div>
     );
   return (

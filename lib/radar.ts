@@ -2,7 +2,7 @@
 // Função pura sobre os dados, com o dia de hoje como parâmetro. Nada é gravado: a "saúde" de uma frente
 // é sempre uma conta feita na hora, com as mesmas réguas dos lembretes (LIMITES).
 
-import { resumoEspera } from "./espera";
+import { esperaMaisAntiga, esperasDe, resumoEspera } from "./espera";
 import { LIMITES, aberta, dataLocal } from "./lembretes";
 import { type MediaDeEspera, diasEmTexto, mediaDeEspera } from "./tempo-status";
 import { type Dados, type Tarefa, formatarData, hojeISO } from "./tipos";
@@ -147,9 +147,13 @@ function montarFrente(id: string | null, nome: string, cor: string, tarefas: Tar
     leves.push(`Prazo ${d === 0 ? "hoje" : d === 1 ? "amanhã" : `em ${d} dias`}: ${proximoPrazo.tarefa.titulo}`);
   }
   for (const t of aguardando) {
-    const desde = t.esperando?.cobradoEm || t.esperando?.desde || movimentos(t, hoje).sort().at(-1) || dataLocal(t.criadaEm);
+    // com mais de uma espera, conta a que está há mais tempo sem retorno (3.32)
+    const e = esperaMaisAntiga(t);
+    const desde = e ? e.cobradoEm || e.desde : movimentos(t, hoje).sort().at(-1) || dataLocal(t.criadaEm);
     const d = desde ? diasEntre(desde, hoje) : 0;
-    if (d >= LIMITES.aguardando) leves.push(`${t.esperando?.quem ? `Esperando ${t.esperando.quem}` : "Aguardando retorno"} há ${d} dias`);
+    const outras = esperasDe(t).length - 1;
+    if (d >= LIMITES.aguardando)
+      leves.push(`${e?.quem ? `Esperando ${e.quem}` : "Aguardando retorno"} há ${d} dias${outras > 0 ? ` (e mais ${outras === 1 ? "uma espera" : `${outras} esperas`})` : ""}`);
   }
   // o que está segurando a frente: tarefas que dependem de outras ainda abertas (de qualquer frente) e as que destravaram
   const porId = new Map(todas.map((t) => [t.id, t]));

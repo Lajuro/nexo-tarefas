@@ -8,6 +8,7 @@
 // Funções puras: o período e "agora" são parâmetros. Testadas em testes/resumo-periodo.test.mjs.
 
 import { type Decisao, decisoesDe } from "./decisoes";
+import { esperasDe } from "./espera";
 import { aberta, dataLocal, passoEhMeu } from "./lembretes";
 import { tempoPorStatus } from "./tempo-status";
 import { paraTextoPlano } from "./texto-rico";
@@ -42,6 +43,18 @@ const somarDias = (iso: string, n: number) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 };
 
+/** "aguardando Ana há 3 dias (o acesso)"; com mais de uma espera, "aguardando Ana (o acesso) e Bruno (o laudo) há 3 dias". */
+function motivoDaEspera(t: Tarefa, tempo: string): string {
+  const esperas = esperasDe(t);
+  const uma = (e: { quem: string; oQue: string }) => `${e.quem || "retorno"}${e.oQue ? ` (${umaLinha(e.oQue, 120)})` : ""}`;
+  if (esperas.length <= 1) {
+    const e = esperas[0];
+    return `aguardando ${e?.quem || "retorno"}${tempo}${e?.oQue ? ` (${umaLinha(e.oQue, 120)})` : ""}`;
+  }
+  const partes = esperas.map(uma);
+  return `aguardando ${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}${tempo}`;
+}
+
 export function resumoDoPeriodo(tarefas: Tarefa[], inicio: string, fim: string, agora: Date | string | number = new Date()): ResumoDoPeriodo {
   const dentro = (data?: string | null) => !!data && data >= inicio && data <= fim;
   const concluidas: Tarefa[] = [];
@@ -75,7 +88,7 @@ export function resumoDoPeriodo(tarefas: Tarefa[], inicio: string, fim: string, 
       // o impedimento mais recente (pela data do registro, não pela ordem no arquivo)
       const impedimento = umaLinha([...t.registros].filter((r) => r.impedimentos?.trim()).sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm ?? "").localeCompare(a.criadoEm ?? ""))[0]?.impedimentos ?? "");
       if (t.status === "aguardando")
-        travou.push({ tarefa: t, motivo: `aguardando ${t.esperando?.quem || "retorno"}${tempo}${t.esperando?.oQue ? ` (${umaLinha(t.esperando.oQue, 120)})` : ""}` });
+        travou.push({ tarefa: t, motivo: motivoDaEspera(t, tempo) });
       else travou.push({ tarefa: t, motivo: `bloqueada${tempo}${impedimento ? `. Impedimento: ${impedimento}` : ""}`, impedimento: impedimento || undefined });
     }
     for (const r of doPeriodo) if (r.impedimentos?.trim()) precisaDeDecisao.push({ tarefa: t, texto: umaLinha(r.impedimentos), data: r.data });

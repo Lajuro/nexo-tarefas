@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
 import {
-  ArrowRight, BookText, FoldVertical, PenTool, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
+  ArrowRight, BookText, FoldVertical, UsersRound, PenTool, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.31";
+export const VERSAO_NOVIDADES = "3.32";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,13 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.32", icone: UsersRound, titulo: "Esperar mais de uma pessoa na mesma tarefa", texto: "Em Esperando quem?, cada pessoa é uma linha com o que você espera dela, e Mais alguém acrescenta outra. Cada uma tem a sua contagem de dias e os seus botões: Copiar cobrança, Cobrei hoje e Recebi.", href: "/tarefas", rotulo: "Abrir Tarefas",
+    pontos: [
+      "Mais alguém na janela, ou Esperar mais alguém... no menu da tarefa.",
+      "Recebi anota \"Retorno de Fulano\" na linha do tempo e diz quem ainda falta, com Desfazer.",
+      "Em Hoje, a tarefa aparece uma vez, com uma linha por pessoa; a página da pessoa mostra só o que se espera dela.",
+      "A tarefa que esperava uma pessoa continua igual, e uma versão antiga do Nexo mostra a primeira da lista sem apagar as outras.",
+    ] },
   { versao: "3.31", icone: FoldVertical, titulo: "Linha do tempo que recolhe, com ícones do que cada registro tem", texto: "Na barra da linha do tempo, o botão de linhas escolhe como ver os registros: completos, em prévia (cada um até uma altura, com Mostrar tudo) ou compactos (uma linha por registro). Recolhido, o registro mostra em ícones o que tem dentro: imagens, arquivos, diagramas, passos feitos.", href: "/tarefas", rotulo: "Abrir Tarefas",
     pontos: [
       "Três jeitos: completos, prévia (altura baixa, média ou alta) e compactos. Vale para todas as tarefas.",

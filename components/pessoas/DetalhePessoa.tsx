@@ -15,6 +15,7 @@ import { useNexo } from "@/components/Provider";
 import { LinkDaTag } from "@/components/tags/FiltroDeTags";
 import { PainelCitacoes } from "@/components/Citacoes";
 import { FaixaEspera } from "@/components/Esperando";
+import { esperasDe } from "@/lib/espera";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
 import {
   AvatarPessoa, CatTag, ChipPessoa, Estatistica, Etiqueta, IconeStatus, IconeTipo, Pagina, Painel, PontoCor, TipoBadge, Vazio,
@@ -56,10 +57,15 @@ export function DetalhePessoa({ entrada }: { entrada: EntradaPessoa }) {
     () => entrada.tarefaIds.map((id) => dados!.tarefas.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t),
     [entrada, dados],
   );
-  // Tarefas em "aguardando" em que é desta pessoa que se espera retorno (pelo nome ou por um apelido).
+  // Tarefas em "aguardando" em que é desta pessoa que se espera retorno (pelo nome ou por um apelido), com as
+  // esperas dela: desde a 3.32 uma tarefa espera várias pessoas, e a mesma pessoa por mais de uma coisa.
   const esperandoDela = useMemo(() => {
     const chaves = new Set([chaveNome(nome), ...(p ? chavesDaPessoa(p) : [])]);
-    return dados!.tarefas.filter((t) => t.status === "aguardando" && !!t.esperando?.quem && chaves.has(chaveNome(t.esperando.quem)));
+    return dados!.tarefas.flatMap((t) => {
+      if (t.status !== "aguardando") return [];
+      const ids = esperasDe(t).filter((e) => e.quem && chaves.has(chaveNome(e.quem))).map((e) => e.id!).filter(Boolean);
+      return ids.length ? [{ tarefa: t, ids }] : [];
+    });
   }, [dados, nome, p]);
   const categoria = (id: string | null) => dados!.categorias.items.find((c) => c.id === id);
   const ativas = useMemo(() => (dados!.pessoas.items ?? []).filter((x) => !x.arquivada), [dados]);
@@ -198,12 +204,12 @@ export function DetalhePessoa({ entrada }: { entrada: EntradaPessoa }) {
 
           {esperandoDela.length > 0 && (
             <Painel titulo={`Você espera retorno de ${nome.split(" ")[0]}`} icone={<Hourglass />} contagem={esperandoDela.length} corpoClassName="flex flex-col gap-2 p-2">
-              {esperandoDela.map((t) => (
+              {esperandoDela.map(({ tarefa: t, ids }) => (
                 <div key={t.id} data-slot="espera-da-pessoa" className="flex flex-col gap-1">
                   <Link href={`/tarefas/${t.id}`} className="w-fit max-w-full truncate rounded-sm px-1 text-[13px] font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
                     {t.titulo}
                   </Link>
-                  <FaixaEspera tarefa={t} />
+                  <FaixaEspera tarefa={t} esperaIds={ids} />
                 </div>
               ))}
             </Painel>

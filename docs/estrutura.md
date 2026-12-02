@@ -201,7 +201,7 @@ lib/
   documento.ts            ler o texto de um .docx (blocos) e de um .pptx (slides) (funções puras)
   jogo.ts                 gamificação: calcularJogo (XP, nível, meta do dia, conquistas), função pura sobre os dados
   diario.ts               diário: eventos por dia, mapa de atividade, sequência e texto para copiar (função pura)
-  espera.ts               esperando quem: dias esperando, resumo e mensagem de cobrança
+  espera.ts               esperando quem: as esperas da tarefa (esperasDe, uma ou várias pessoas, 3.32), dias, a mais antiga, resumos e mensagem de cobrança
   modelos.ts              modelos de tarefa: passosDoTexto, checklistDoTexto, modeloDaTarefa, registroDosPassos, checklistDoModelo
   pessoas.ts              diretório unificado (cadastradas + nomes soltos), pessoasDaCategoria, nomesConhecidos
   importar-pessoas.ts     importador do Outlook sem API (colagem, CSV, vCard, ANSI) e compararComCadastro
@@ -271,6 +271,7 @@ testes/importar.test.mjs  testes de importar um arquivo exportado (node testes/i
 testes/arquivos.test.mjs  testes dos leitores de arquivo: ZIP (inclusive cortado e "zip bomba"), XLSX, CSV, DOCX, PPTX e o jeito de ver cada tipo
 testes/zip-de-teste.mjs   monta na memória ZIP, XLSX, DOCX, PPTX e PDF de exemplo para os testes (independente do escreverZip do app, para um conferir o outro)
 testes/svg.test.mjs       testes do desenho SVG: o que conta como SVG colado, o que é recusado (cortado, <!ENTITY>, outro formato), os ajustes (xmlns, tamanho do viewBox), o título, o nome do arquivo e o prompt (node testes/svg.test.mjs)
+testes/esperas.test.mjs   testes das várias esperas da tarefa (3.32): dado antigo, versão antiga mexendo só na primeira, ids, a lista do formulário, cobrar, receber, sair de aguardando, juntar e os textos (node testes/esperas.test.mjs)
 testes/linha-do-tempo.test.mjs testes da linha do tempo recolhível: preferência, aberto ou recolhido, abrir e recolher todos, o que o registro tem dentro, ícones, descrição e trecho (node testes/linha-do-tempo.test.mjs)
 testes/mermaid.test.mjs   testes dos diagramas Mermaid: onde estão no texto, SVG aceito, tamanho natural, mensagens de erro (node testes/mermaid.test.mjs)
 testes/exportar-paginas.test.mjs testes de baixar páginas: pedido, ordem, nomes, pastas do .zip, HTML escapado, o ZIP escrito e lido de volta, argumentos do PDF

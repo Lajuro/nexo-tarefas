@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { SeletorData } from "@/components/ui/data";
 import { Dica } from "@/components/ui/popover";
 import { aplicarStatus, comFoco, comLembrete, comPassoAlternado, ehFocoHoje } from "@/lib/acoes";
+import { esperasDe } from "@/lib/espera";
 import { Gravidade, LIMITES, aberta, dataRelativa } from "@/lib/lembretes";
 import { paraTextoPlano } from "@/lib/texto-rico";
 import { Categoria, Tarefa, diasAte, dataCurta, ordenarRegistros } from "@/lib/tipos";
@@ -185,7 +186,7 @@ export function CartaoRevisao({ tarefa: t, antes, categoria }: { tarefa: Tarefa;
             <Campo rotulo="Status" className="flex-none">
               <div><SeletorStatus status={t.status} aoMudar={async (s) => {
                 const ok = await atualizarTarefa(t.id, (x) => aplicarStatus(x, s, x));
-                if (ok && s === "aguardando" && t.status !== "aguardando" && !t.esperando) pedirEspera(t.id);
+                if (ok && s === "aguardando" && t.status !== "aguardando" && !esperasDe(t).length) pedirEspera(t.id);
               }} /></div>
             </Campo>
             <Campo rotulo="Prioridade" className="flex-none" lado={<span className="text-xs text-muted-foreground tabular-nums">{t.prioridade} de 10</span>}>

@@ -104,6 +104,20 @@ function Flutuante({
     };
   }, [aberto]);
 
+  // Logo ao abrir, o campo ainda pode estar se mexendo (a janela entrando, uma linha nova crescendo, 3.32): sem isto a
+  // lista ficava onde o campo estava no primeiro quadro (e chegava a abrir para cima, por cima do resto).
+  React.useEffect(() => {
+    if (!aberto) return;
+    const ate = performance.now() + 450;
+    let quadro = 0;
+    const seguir = () => {
+      posicionar();
+      if (performance.now() < ate) quadro = requestAnimationFrame(seguir);
+    };
+    quadro = requestAnimationFrame(seguir);
+    return () => cancelAnimationFrame(quadro);
+  }, [aberto, posicionar]);
+
   React.useEffect(() => {
     if (!aberto) return;
     let quadro = 0;

@@ -82,6 +82,15 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.32: esperar mais de uma pessoa na mesma tarefa
+
+- **Uma tarefa pode esperar várias pessoas, cada uma sobre um assunto.** Na janela **Esperando quem?**, cada pessoa é uma linha: quem ficou de responder e o que você está esperando dela. **Mais alguém** acrescenta outra; o X tira. Também pelo menu da tarefa: **Esperar mais alguém...**.
+- **Cada pessoa tem a sua contagem e as suas ações.** No topo da tarefa aparece "Esperando 2 retornos" e uma linha por pessoa, com os dias desde a última cobrança (em âmbar quando já passou do ponto) e três botões: **Copiar cobrança** (a mensagem fala do assunto daquela pessoa), **Cobrei hoje** (anota na linha do tempo e recomeça a contagem dela) e **Recebi**.
+- **Recebi o retorno** tira a pessoa da lista e anota "Retorno de Fulano" na linha do tempo, com o assunto e quanto tempo você esperou. O aviso diz quem ainda falta, e tem **Desfazer**. Quando todos responderem, a tarefa oferece **Voltar ao trabalho**.
+- **Em toda parte**: em Hoje, "Aguardando retorno" mostra a tarefa uma vez, com uma linha por pessoa; a página de cada pessoa mostra só o que se espera dela; a pauta do modo reunião lista cada espera; o lembrete fala de quem está há mais tempo sem responder e cita os outros.
+- **Ao sair de "Aguardando"**, todas as esperas ficam escritas no marco da linha do tempo, como já acontecia com uma.
+- **Seus dados de antes continuam iguais**: a tarefa que esperava uma pessoa abre com ela, e uma versão antiga do Nexo (em outro PC, pelo OneDrive) continua mostrando a primeira pessoa da lista sem apagar as outras.
+
 ## 3.31: linha do tempo que recolhe e desenhos SVG nos registros
 
 - **Escolha como ver os registros.** Na barra da linha do tempo, ao lado da ordem, o botão de linhas abre três jeitos: **Completos** (cada registro inteiro, como sempre foi), **Prévia** (cada registro até uma altura: baixa, média ou alta; os maiores ganham **Mostrar tudo**) e **Compactos** (uma linha por registro). Vale para todas as tarefas.

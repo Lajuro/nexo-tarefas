@@ -62,6 +62,19 @@ checa "sessão de foco: duração negativa vira 0" '"duracaoMin":0' "$R"
 checa "espelho markdown mostra de quem se espera" 'Esperando:** Ana Teste: o acesso' "$(cat "$TMP/dados/markdown/"*--t9.md)"
 R=$(curl -s -X PUT $B/api/tarefas/t9 -H "$J" -d '{"tarefa":{"id":"t9","titulo":"Espera","esperando":{"quem":"","oQue":""}},"revEsperada":1}')
 checa "esperando vazio vira null" '"esperando":null' "$R"
+# 3.32: várias esperas na mesma tarefa, e uma versão antiga (que só conhece esperando) mexendo na primeira
+esperas() { node -e 'let d="";process.stdin.on("data",(c)=>(d+=c)).on("end",()=>{const t=JSON.parse(d).tarefa??JSON.parse(d);console.log((t.esperas||[]).map((e)=>`${e.id}:${e.quem}:${e.cobradoEm??"-"}`).join(" ")+" | "+(t.esperando?`${t.esperando.id}:${t.esperando.quem}`:"null"))})'; }
+R=$(curl -s -X PUT $B/api/tarefas/t10 -H "$J" -d '{"tarefa":{"id":"t10","titulo":"Duas esperas","status":"aguardando","esperas":[{"id":"esa","quem":"Ana","oQue":"o acesso","desde":"2026-11-01"},{"id":"esb","quem":"Bruno","oQue":"o laudo","desde":"2026-11-02","campoFuturo":"y"},{"id":"esa","quem":"","oQue":""}]},"revEsperada":null}')
+checa "esperas: a lista grava, a vazia sai e esperando é a primeira" 'esa:Ana:- esb:Bruno:- | esa:Ana' "$(echo "$R" | esperas)"
+checa "esperas: campo desconhecido de uma espera é guardado" '"campoFuturo":"y"' "$R"
+checa "espelho markdown lista cada espera" '  - Bruno: o laudo (desde 02/11/26)' "$(cat "$TMP/dados/markdown/"*--t10.md)"
+# a versão antiga grava a tarefa inteira (o spread dela guarda esperas), com o esperando que ela mudou
+ANTIGA=$(echo "$R" | node -e 'let d="";process.stdin.on("data",(c)=>(d+=c)).on("end",()=>{const t=JSON.parse(d).tarefa??JSON.parse(d);t.esperando={...t.esperando,cobradoEm:"2026-11-20"};console.log(JSON.stringify({tarefa:t,revEsperada:t.rev}))})')
+R=$(curl -s -X PUT $B/api/tarefas/t10 -H "$J" -d "$ANTIGA")
+checa "esperas: versão antiga cobrou a primeira e a do Bruno continua" 'esa:Ana:2026-11-20 esb:Bruno:- | esa:Ana' "$(echo "$R" | esperas)"
+ANTIGA=$(echo "$R" | node -e 'let d="";process.stdin.on("data",(c)=>(d+=c)).on("end",()=>{const t=JSON.parse(d).tarefa??JSON.parse(d);t.esperando=null;console.log(JSON.stringify({tarefa:t,revEsperada:t.rev}))})')
+R=$(curl -s -X PUT $B/api/tarefas/t10 -H "$J" -d "$ANTIGA")
+checa "esperas: versão antiga limpou a primeira e a do Bruno vira a primeira" 'esb:Bruno:- | esb:Bruno' "$(echo "$R" | esperas)"
 checa "dados trazem modelos vazios" '"modelos":{"rev":0,"items":[]}' "$(curl -s $B/api/dados)"
 R=$(curl -s -X PUT $B/api/modelos -H "$J" -d '{"items":[{"id":"mo1","nome":"Levar a ferramenta a um squad","passos":["Agendar a abertura","  ",7,"Pedir os acessos"],"prioridade":99,"prazoEmDias":"30","campoFuturo":"x"},{"id":"mo2","nome":"Outro"}],"revEsperada":0}')
 checa "cria modelos" '"rev":1' "$R"

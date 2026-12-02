@@ -15,6 +15,7 @@
 // Se mudar o formato pedido, mude o prompt, o leitor e testes/panorama.test.mjs juntos.
 
 import { dependenciasDe } from "./dependencias";
+import { esperasDe } from "./espera";
 import { dataLocal, ultimaAtividade } from "./lembretes";
 import { resumoDoEstado, travasDaTarefa } from "./links";
 import { extrairJson } from "./notas";
@@ -72,10 +73,8 @@ function linhaDoTempoNoPrompt(regs: Registro[], orcamento: number) {
 /** O que a tarefa espera de fora: retorno de alguém, outras tarefas, chamados que a travam. */
 function esperasDaTarefa(t: Tarefa, tarefas: Tarefa[], links: LinkDoc[]) {
   const L: string[] = [];
-  const e = t.esperando;
-  if (e && (e.quem || e.oQue)) {
+  for (const e of esperasDe(t))
     L.push(`Esperando retorno${e.quem ? ` de ${e.quem}` : ""}${e.oQue ? `: ${e.oQue}` : ""} (desde ${formatarData(e.desde)}${e.cobradoEm ? `; última cobrança em ${formatarData(e.cobradoEm)}` : ""})`);
-  }
   const dep = dependenciasDe(t, tarefas);
   if (dep.abertas.length) L.push(`Depende de (ainda abertas): ${dep.abertas.map((d) => `"${d.titulo}" (${nomeStatus(d.status)})`).join("; ")}`);
   if (dep.fechadas.length) L.push(`Dependências já concluídas: ${dep.fechadas.map((d) => `"${d.titulo}"`).join("; ")}`);

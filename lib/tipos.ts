@@ -89,6 +89,8 @@ export interface Registro {
 
 /** De quem (e do quê) a tarefa está esperando retorno. Só faz sentido com status "aguardando". */
 export interface Espera {
+  /** "es..." (3.32): para mexer numa espera da lista sem mexer nas outras. A que veio sem id ganha um fixo na leitura. */
+  id?: string;
   quem: string;
   oQue: string;
   /** AAAA-MM-DD em que a espera começou. */
@@ -124,8 +126,16 @@ export interface Tarefa {
   focoEm?: string | null;
   /** Presa na barra lateral, para abrir com um clique. */
   fixada?: boolean;
-  /** Quem ficou de responder e o quê. Limpo quando a tarefa sai de "aguardando" (vira observação do marco). */
+  /**
+   * Quem ficou de responder e o quê. Limpo quando a tarefa sai de "aguardando" (vira observação do marco).
+   * Desde a 3.32 é sempre a primeira de `esperas`, para uma versão antiga do app ainda mostrar uma.
+   */
   esperando?: Espera | null;
+  /**
+   * Todas as esperas da tarefa (3.32): de mais de uma pessoa, cada uma sobre um assunto. Lida com
+   * `normalizarEsperas()`, que concilia com `esperando`; para mexer, use as funções de lib/acoes.ts.
+   */
+  esperas?: Espera[];
   /** Ids das tarefas de que esta depende (3.8). As contas (quem segura quem, o que destravou) estão em lib/dependencias.ts. */
   dependeDe?: string[];
   /** Checklist próprio da tarefa (3.17): o que ela precisa para ficar pronta. As mudanças passam por lib/checklist.ts. */
@@ -875,7 +885,7 @@ export function normalizarTarefa(t: Partial<Tarefa>): Tarefa {
     lembrarEm: typeof t.lembrarEm === "string" && t.lembrarEm ? t.lembrarEm : null,
     focoEm: typeof t.focoEm === "string" && t.focoEm ? t.focoEm : null,
     fixada: t.fixada === true,
-    esperando: normalizarEspera(t.esperando),
+    ...comEsperasNormalizadas(t),
     dependeDe: normalizarDependencias(t.dependeDe, typeof t.id === "string" ? t.id : undefined),
     checklist: normalizarChecklist(t.checklist),
   };
@@ -1003,6 +1013,51 @@ export function normalizarPanoramaDaTarefa(p: unknown): PanoramaDaTarefa | null 
 export function normalizarPanoramasAnteriores(v: unknown): PanoramaDaTarefa[] {
   if (!Array.isArray(v)) return [];
   return v.map(normalizarPanoramaDaTarefa).filter((p): p is PanoramaDaTarefa => !!p).slice(0, MAX_PANORAMAS_ANTERIORES);
+}
+
+export const MAX_ESPERAS = 20;
+
+/** As duas esperas dizem o mesmo (o id só conta quando as duas têm um). */
+export function mesmaEspera(a: Espera | null, b: Espera | null): boolean {
+  if (!a || !b) return !a && !b;
+  return a.quem === b.quem && a.oQue === b.oQue && a.desde === b.desde && (a.cobradoEm ?? null) === (b.cobradoEm ?? null) && (!a.id || !b.id || a.id === b.id);
+}
+
+/** Id fixo para a espera gravada sem id (antes da 3.32): o mesmo texto dá o mesmo id em toda leitura. */
+function idDaEspera(e: Espera, i: number): string {
+  let h = 2166136261;
+  for (const c of `${i}|${e.quem}|${e.oQue}|${e.desde}`) {
+    h ^= c.codePointAt(0) ?? 0;
+    h = Math.imul(h, 16777619);
+  }
+  return `es${(h >>> 0).toString(36)}`;
+}
+
+/**
+ * A lista de esperas da tarefa (3.32), conciliada com `esperando`, que uma versão antiga do app lê e grava:
+ * - sem `esperas` (dado de antes da 3.32): a lista é o `esperando`;
+ * - com os dois e a primeira diferente do `esperando`: uma versão antiga mexeu nela, e o que ela fez vale
+ *   (trocou ou cobrou a primeira, ou tirou: ela grava null ao limpar ou ao sair de "aguardando"). As outras ficam.
+ * Sem "quem" e sem "o quê" não entra; id que falta, é torto ou repete ganha outro; no máximo `MAX_ESPERAS`.
+ */
+export function normalizarEsperas(t: { esperas?: unknown; esperando?: unknown }): Espera[] {
+  const primeira = t.esperando === undefined ? undefined : normalizarEspera(t.esperando);
+  let lista: Espera[] = Array.isArray(t.esperas) ? t.esperas.map(normalizarEspera).filter((e): e is Espera => !!e) : primeira ? [primeira] : [];
+  if (Array.isArray(t.esperas) && primeira !== undefined && !mesmaEspera(primeira, lista[0] ?? null))
+    lista = primeira ? [{ ...primeira, id: primeira.id ?? lista[0]?.id }, ...lista.slice(1)] : lista.slice(1);
+  const vistos = new Set<string>();
+  return lista.slice(0, MAX_ESPERAS).map((e, i) => {
+    let id = typeof e.id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(e.id) ? e.id : idDaEspera(e, i);
+    for (let n = 2; vistos.has(id); n++) id = `${idDaEspera(e, i)}-${n}`;
+    vistos.add(id);
+    return { ...e, id };
+  });
+}
+
+/** `esperas` e `esperando` sempre juntos: o segundo é a primeira do primeiro. */
+function comEsperasNormalizadas(t: Partial<Tarefa>): { esperas: Espera[]; esperando: Espera | null } {
+  const esperas = normalizarEsperas(t);
+  return { esperas, esperando: esperas[0] ?? null };
 }
 
 /** Espera sem "quem" e sem "o quê" não diz nada: vira null. */

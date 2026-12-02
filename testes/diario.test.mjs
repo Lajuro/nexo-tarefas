@@ -155,10 +155,13 @@ teste("espera: normalizar aceita só o que faz sentido", () => {
 
 teste("espera: comEspera guarda desde quando e zera a cobrança se mudou o assunto", () => {
   let t = tarefa({ id: "t3", titulo: "X", status: "aguardando", esperando: { quem: "Marina", oQue: "o acesso", desde: "2026-11-01", cobradoEm: "2026-11-05" } });
+  // desde a 3.32 cada espera tem um id (para a lista); aqui só importa o resto
+  const semId = ({ id, ...e }) => (assert.match(id, /^es/), e);
   t = A.comEspera(t, { quem: "Marina", oQue: "o acesso" });
-  assert.deepEqual(t.esperando, { quem: "Marina", oQue: "o acesso", desde: "2026-11-01", cobradoEm: "2026-11-05" });
+  assert.deepEqual(semId(t.esperando), { quem: "Marina", oQue: "o acesso", desde: "2026-11-01", cobradoEm: "2026-11-05" });
   t = A.comEspera(t, { quem: "Bruno", oQue: "a correção" });
-  assert.deepEqual(t.esperando, { quem: "Bruno", oQue: "a correção", desde: "2026-11-01", cobradoEm: null });
+  assert.deepEqual(semId(t.esperando), { quem: "Bruno", oQue: "a correção", desde: "2026-11-01", cobradoEm: null });
+  assert.equal(t.esperas.length, 1, "trocar a primeira não cria outra");
   assert.equal(A.comEspera(t, { quem: " ", oQue: "" }).esperando, null);
   assert.equal(A.comEspera(t, null).esperando, null);
 });
@@ -197,7 +200,7 @@ teste("espera: mensagem de cobrança só usa o que o usuário escreveu", () => {
   assert.ok(m.startsWith("Oi, Marina! Tudo bem?"));
   assert.ok(m.includes("liberar o acesso") && m.includes('"Onboarding do squad"'));
   assert.ok(!m.includes("já falamos"));
-  assert.ok(E.mensagemCobranca({ ...t, esperando: { ...t.esperando, cobradoEm: hoje } }).includes("já falamos disso"));
+  assert.ok(E.mensagemCobranca(t, { ...t.esperando, cobradoEm: hoje }).includes("já falamos disso"));
   const semNome = E.mensagemCobranca(tarefa({ id: "t8", titulo: "Relatório", status: "aguardando" }));
   assert.ok(semNome.startsWith("Oi! Tudo bem?") && semNome.includes('"Relatório"'));
 });

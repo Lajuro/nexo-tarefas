@@ -2,13 +2,14 @@
 // Funções puras. A tela está em app/tarefas/[id]/reuniao/page.tsx e o que está sendo digitado fica no
 // navegador ("nexo:reuniao:<tarefaId>") até virar registro.
 
+import { esperasDe, resumoDaEspera } from "./espera";
 import { type PassoAberto, aberta, passosAbertosDe } from "./lembretes";
 import { acharPessoa, chavesDaPessoa, chaveNome } from "./pessoas";
 import { separarPassosNovos } from "./passos";
 import { type RespostaInterpretada, mesmoTexto } from "./prompts";
 import { assuntosCom, idsDeAssuntos } from "./assuntos";
 import { paraTextoPlano } from "./texto-rico";
-import { type AssuntoParaFalar, type Dados, type Pessoa, type Registro, type Tarefa, formatarData, hojeISO, normalizarRegistro, novoId, ordenarRegistros } from "./tipos";
+import { type AssuntoParaFalar, type Dados, type Espera, type Pessoa, type Registro, type Tarefa, formatarData, hojeISO, normalizarRegistro, novoId, ordenarRegistros } from "./tipos";
 
 export interface PassoNovo {
   id: string; texto: string; responsavel: string; prazo: string;
@@ -70,7 +71,7 @@ export interface Pauta {
   /** Passos em aberto desta tarefa (dá para marcar como resolvidos na reunião). */
   passosDaTarefa: PassoAberto[];
   /** Para cada participante: o que está com ele em OUTRAS tarefas, o que você espera dele e o que anotou para falar com ele. */
-  porPessoa: { nome: string; passos: PassoAberto[]; esperas: Tarefa[]; assuntos: AssuntoParaFalar[] }[];
+  porPessoa: { nome: string; passos: PassoAberto[]; esperas: { tarefa: Tarefa; espera: Espera }[]; assuntos: AssuntoParaFalar[] }[];
   /** As últimas decisões registradas nesta tarefa. */
   decisoes: { data: string; titulo: string; texto: string }[];
   /** O último registro (para lembrar onde a conversa parou). */
@@ -96,7 +97,10 @@ export function montarPauta(dados: Dados, tarefa: Tarefa, participantes: string[
       return [{
         nome,
         passos: todos.filter((x) => x.tarefa.id !== tarefa.id && ehEla(x.passo.responsavel)),
-        esperas: dados.tarefas.filter((t) => t.id !== tarefa.id && aberta(t) && t.status === "aguardando" && ehEla(t.esperando?.quem)),
+        // cada espera dela em outra tarefa (3.32: uma tarefa pode esperar várias pessoas, e a mesma pessoa por mais de uma coisa)
+        esperas: dados.tarefas
+          .filter((t) => t.id !== tarefa.id && aberta(t) && t.status === "aguardando")
+          .flatMap((t) => esperasDe(t).filter((e) => ehEla(e.quem)).map((espera) => ({ tarefa: t, espera }))),
         assuntos: assuntosCom(dados, nome),
       }];
     }),
@@ -112,14 +116,16 @@ const linhaDoPasso = (texto: string, responsavel?: string | null, prazo?: string
 export function textoDaPauta(tarefa: Tarefa, pauta: Pauta): string {
   const L = [`Pauta: ${tarefa.titulo}`, ""];
   if (pauta.passosDaTarefa.length) L.push("Pendências para revisar:", ...pauta.passosDaTarefa.map((x) => linhaDoPasso(x.passo.texto, x.passo.responsavel, x.passo.prazo)), "");
-  if (tarefa.esperando) L.push(`Aguardando ${[tarefa.esperando.quem, tarefa.esperando.oQue].filter(Boolean).join(": ")}`, "");
+  const esperas = tarefa.status === "aguardando" ? esperasDe(tarefa) : [];
+  if (esperas.length === 1) L.push(`Aguardando ${resumoDaEspera(esperas[0])}`, "");
+  else if (esperas.length) L.push("Aguardando:", ...esperas.map((e) => `- ${resumoDaEspera(e)}`), "");
   if (pauta.decisoes.length) L.push("Últimas decisões:", ...pauta.decisoes.map((d) => `- ${formatarData(d.data)}: ${paraTextoPlano(d.texto).replace(/\n/g, "; ")}`), "");
   for (const p of pauta.porPessoa) {
     if (p.assuntos.length) L.push(`Para falar com ${p.nome}:`, ...p.assuntos.map((a) => `- ${a.texto}`), "");
     if (!p.passos.length && !p.esperas.length) continue;
     L.push(`Com ${p.nome}, de outras frentes:`);
     L.push(...p.passos.map((x) => `${linhaDoPasso(x.passo.texto, null, x.passo.prazo)} [${x.tarefa.titulo}]`));
-    L.push(...p.esperas.map((t) => `- retorno pendente: ${t.esperando?.oQue || t.titulo} [${t.titulo}]`));
+    L.push(...p.esperas.map((x) => `- retorno pendente: ${x.espera.oQue || x.tarefa.titulo} [${x.tarefa.titulo}]`));
     L.push("");
   }
   return L.join("\n").trim() + "\n";

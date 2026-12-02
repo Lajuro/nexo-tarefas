@@ -6,7 +6,7 @@
 
 import { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, AlarmClockOff, ArrowUpRight, CalendarClock, CalendarX, FileText, MessagesSquare, Printer, Copy, Ellipsis, Gauge, Hourglass, LayoutTemplate, Merge, MessageSquareReply, Pin, PinOff, Presentation, Target, Timer, Trash2, Folder } from "lucide-react";
+import { AlarmClock, AlarmClockOff, ArrowUpRight, CalendarClock, CalendarX, FileText, MessagesSquare, Printer, Copy, Ellipsis, Gauge, Hourglass, LayoutTemplate, Merge, MessageSquareReply, Check, UserPlus, Pin, PinOff, Presentation, Target, Timer, Trash2, Folder } from "lucide-react";
 import { useNexo } from "./Provider";
 import { useConfirmar } from "./Raiz";
 import { pedirJuntarTarefa } from "./MoverEJuntar";
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import * as M from "@/components/ui/menu";
 import { somarDias } from "@/components/ui/data";
 import { aplicarStatus, comFixada, comFoco, comLembrete, ehFocoHoje } from "@/lib/acoes";
+import { esperasDe } from "@/lib/espera";
 import { aberta } from "@/lib/lembretes";
 import { STATUS, Status, Tarefa, dataCurta, hojeISO, nomeStatus } from "@/lib/tipos";
 import { toast as sonner } from "sonner";
@@ -36,7 +37,7 @@ export function useAcoesTarefa() {
       if (t.status === s) return null;
       const ok = await atualizarComVolta(t.id, (x) => aplicarStatus(x, s, x), `“${encurtar(t.titulo)}” foi para ${nomeStatus(s)}.`);
       // Foi para "aguardando" sem dizer de quem: é a hora em que isso está fresco na cabeça.
-      if (ok && s === "aguardando" && t.status !== "aguardando" && !t.esperando) pedirEspera(t.id);
+      if (ok && s === "aguardando" && t.status !== "aguardando" && !esperasDe(t).length) pedirEspera(t.id);
       return ok;
     },
     mudarPrioridade: (t: Tarefa, p: number) =>
@@ -97,6 +98,7 @@ const KIT_CONTEXTO = {
 function Itens({ t, k, semAbrir, aoExcluir }: { t: Tarefa; k: Kit; semAbrir?: boolean; aoExcluir?: () => void }) {
   const a = useAcoesTarefa();
   const cobranca = useCobranca();
+  const esperas = esperasDe(t);
   const { toast, dados, atualizarComVolta } = useNexo();
   const hoje = hojeISO();
   const foco = ehFocoHoje(t);
@@ -193,10 +195,29 @@ function Itens({ t, k, semAbrir, aoExcluir }: { t: Tarefa; k: Kit; semAbrir?: bo
       {t.status === "aguardando" && (
         <>
           <k.Item onSelect={() => pedirEspera(t.id)}>
-            <Hourglass /> {t.esperando ? "Esperando: alterar..." : "Esperando quem?..."}
+            <Hourglass /> {esperas.length ? "Esperando: alterar..." : "Esperando quem?..."}
           </k.Item>
-          {t.esperando && <k.Item onSelect={() => cobranca.copiar(t)}><Copy /> Copiar mensagem de cobrança</k.Item>}
-          {t.esperando && <k.Item onSelect={() => cobranca.cobrei(t)}><MessageSquareReply /> Cobrei hoje</k.Item>}
+          {esperas.length > 0 && <k.Item onSelect={() => pedirEspera(t.id, { mais: true })}><UserPlus /> Esperar mais alguém...</k.Item>}
+          {esperas.length === 1 && (
+            <>
+              <k.Item onSelect={() => cobranca.copiar(t, esperas[0])}><Copy /> Copiar mensagem de cobrança</k.Item>
+              <k.Item onSelect={() => cobranca.cobrei(t, esperas[0])}><MessageSquareReply /> Cobrei hoje</k.Item>
+              <k.Item onSelect={() => cobranca.recebi(t, esperas[0])}><Check /> Recebi o retorno</k.Item>
+            </>
+          )}
+          {/* mais de uma: cada pessoa num submenu, com as mesmas três ações (3.32) */}
+          {esperas.length > 1 && esperas.map((e) => (
+            <k.Sub key={e.id}>
+              <k.SubTrigger data-slot="menu-espera">
+                <MessageSquareReply /> <span className="max-w-56 truncate">{e.quem || "Retorno"}{e.oQue ? `: ${e.oQue}` : ""}</span>
+              </k.SubTrigger>
+              <k.SubContent>
+                <k.Item onSelect={() => cobranca.copiar(t, e)}><Copy /> Copiar mensagem de cobrança</k.Item>
+                <k.Item onSelect={() => cobranca.cobrei(t, e)}><MessageSquareReply /> Cobrei hoje</k.Item>
+                <k.Item onSelect={() => cobranca.recebi(t, e)}><Check /> Recebi o retorno</k.Item>
+              </k.SubContent>
+            </k.Sub>
+          ))}
         </>
       )}
       {aberta(t) && (

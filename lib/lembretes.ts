@@ -3,6 +3,7 @@
 // Nada aqui é gravado. "Adiar" um lembrete fica em localStorage (ver components/useLembretes.ts).
 
 import { type LinkDoc, type Modelo, type Passo, type Registro, STATUS_ABERTOS, type Tarefa, dataCurta, dataLocal, dataRelativa, diasAte, hojeISO, semAcento } from "./tipos";
+import { esperaMaisAntiga, esperasAtivas, nomesEsperados } from "./espera";
 import { DIAS_CHAMADO_PARADO, chamadoAberto, destravouPeloLink, diasNoEstado, nomeDoEstado, tarefasDoLink, travando } from "./links";
 import { recorrenciasDevidas, textoDaRepeticao } from "./recorrencia";
 
@@ -136,6 +137,20 @@ const DIAS_DESTRAVOU = 7;
  * Para elas não saem "parada" nem "sem próximo passo": o assunto tem data para andar, e cobrar movimento antes
  * da reunião só faria barulho.
  */
+/**
+ * O lembrete de quem não respondeu. Com mais de uma espera (3.32), o título fala da que está há mais tempo sem
+ * retorno e o detalhe diz quem mais falta, para o lembrete continuar sendo um só por tarefa.
+ */
+function textoDoAguardando(t: Tarefa, parado: number): { titulo: string; detalhe: string } {
+  const e = esperaMaisAntiga(t);
+  const outras = esperasAtivas(t).filter((x) => x !== e);
+  const tambem = outras.length ? ` Também espera ${nomesEsperados(outras) || (outras.length === 1 ? "mais um retorno" : `mais ${outras.length} retornos`)}.` : "";
+  return {
+    titulo: e?.quem ? `Sem retorno de ${e.quem} há ${dias(parado)}` : `Aguardando retorno há ${dias(parado)}`,
+    detalhe: e?.oQue ? `Esperando: ${e.oQue}.${tambem} Hora de cobrar.` : `Hora de cobrar quem ficou de responder.${tambem}`,
+  };
+}
+
 export function gerarLembretes(tarefas: Tarefa[], extras: { modelos?: Modelo[]; links?: LinkDoc[]; comReuniao?: ReadonlySet<string> } = {}): Lembrete[] {
   const out: Lembrete[] = [];
   const porId = new Map(tarefas.map((x) => [x.id, x]));
@@ -209,9 +224,7 @@ export function gerarLembretes(tarefas: Tarefa[], extras: { modelos?: Modelo[]; 
       out.push({ ...base, id: `bloqueada:${t.id}`, tipo: "bloqueada", gravidade: "atencao", dias: parado,
         titulo: `Bloqueada há ${dias(parado)} sem novidade`, detalhe: "Vale escalar ou procurar outro caminho." });
     else if (t.status === "aguardando" && parado >= LIMITES.aguardando)
-      out.push({ ...base, id: `aguardando:${t.id}`, tipo: "aguardando", gravidade: "atencao", dias: parado,
-        titulo: t.esperando?.quem ? `Sem retorno de ${t.esperando.quem} há ${dias(parado)}` : `Aguardando retorno há ${dias(parado)}`,
-        detalhe: t.esperando?.oQue ? `Esperando: ${t.esperando.oQue}. Hora de cobrar.` : "Hora de cobrar quem ficou de responder." });
+      out.push({ ...base, id: `aguardando:${t.id}`, tipo: "aguardando", gravidade: "atencao", dias: parado, ...textoDoAguardando(t, parado) });
     else if ((t.status === "a_fazer" || t.status === "em_andamento") && parado >= LIMITES.parada && !extras.comReuniao?.has(t.id))
       out.push({ ...base, id: `parada:${t.id}`, tipo: "parada", gravidade: "info", dias: parado,
         titulo: `Sem movimento há ${dias(parado)}`, detalhe: "Registre o que aconteceu ou reveja a prioridade." });

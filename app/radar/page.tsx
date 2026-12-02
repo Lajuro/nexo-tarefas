@@ -15,6 +15,7 @@ import { Estatistica, Pagina, PontoCor, Secao, Vazio, copiarTexto } from "@/comp
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/popover";
 import { itemLista, lista } from "@/lib/animacoes";
+import { esperasDe, nomesEsperados } from "@/lib/espera";
 import { dataRelativa } from "@/lib/lembretes";
 import { type Frente, type ItemPrazo, type Saude, colunaDoPrazo, montarRadar, nomeSaude, textoDaEspera, textoDoRadar } from "@/lib/radar";
 import { dataCurta } from "@/lib/tipos";
@@ -115,8 +116,8 @@ function CartaoFrente({ f, aoCopiar }: { f: Frente; aoCopiar: () => void }) {
             {f.proximoPrazo && (
               <div className="truncate"><Flag className="mr-1 inline size-3 align-[-2px]" />{dataCurta(f.proximoPrazo.data)} · {f.proximoPrazo.tarefa.titulo}</div>
             )}
-            {f.aguardando[0]?.esperando?.quem && (
-              <div className="truncate"><Hourglass className="mr-1 inline size-3 align-[-2px]" />esperando {f.aguardando[0].esperando.quem}</div>
+            {f.aguardando[0] && nomesEsperados(esperasDe(f.aguardando[0])) && (
+              <div className="truncate"><Hourglass className="mr-1 inline size-3 align-[-2px]" />esperando {nomesEsperados(esperasDe(f.aguardando[0]))}</div>
             )}
             <div className="truncate">{f.ultima ? `Último movimento ${dataRelativa(f.ultima)}` : "Sem movimento registrado"}</div>
           </div>

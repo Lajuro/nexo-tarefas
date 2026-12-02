@@ -25,6 +25,7 @@ import { SeletorData } from "@/components/ui/data";
 import { Input, Textarea } from "@/components/ui/input";
 import { Dica } from "@/components/ui/popover";
 import { itemRemovivel } from "@/lib/animacoes";
+import { esperasAtivas, resumoDaEspera } from "@/lib/espera";
 import { aberta } from "@/lib/lembretes";
 import { nomesConhecidos } from "@/lib/pessoas";
 import { promptPrepararReuniao } from "@/lib/prompts";
@@ -221,7 +222,7 @@ export default function PaginaReuniao() {
 
   const ultimo = pauta.ultimo;
   const trechoUltimo = ultimo ? paraTextoPlano(ultimo.resumoIA || ultimo.anotacoes || "").slice(0, 320) : "";
-  const pautaVazia = !pauta.passosDaTarefa.length && !tarefa.esperando && !pauta.decisoes.length && !ultimo && !pauta.porPessoa.some((p) => p.passos.length || p.esperas.length || p.assuntos.length);
+  const pautaVazia = !pauta.passosDaTarefa.length && !esperasAtivas(tarefa).length && !pauta.decisoes.length && !ultimo && !pauta.porPessoa.some((p) => p.passos.length || p.esperas.length || p.assuntos.length);
 
   return (
     <>
@@ -304,10 +305,15 @@ export default function PaginaReuniao() {
               </Painel>
             )}
 
-            {tarefa.esperando && (
-              <Painel titulo="Aguardando retorno" icone={<Hourglass />} corpoClassName="px-3.5 py-2.5 text-[13px] leading-snug">
-                <span className="font-medium">{tarefa.esperando.quem || "Alguém"}</span>
-                {tarefa.esperando.oQue && <span className="text-muted-foreground">: {tarefa.esperando.oQue}</span>}
+            {esperasAtivas(tarefa).length > 0 && (
+              <Painel titulo="Aguardando retorno" icone={<Hourglass />} contagem={esperasAtivas(tarefa).length > 1 ? esperasAtivas(tarefa).length : undefined}
+                corpoClassName="flex flex-col gap-1.5 px-3.5 py-2.5 text-[13px] leading-snug">
+                {esperasAtivas(tarefa).map((e) => (
+                  <p key={e.id ?? resumoDaEspera(e)} data-slot="espera-na-pauta">
+                    <span className="font-medium">{e.quem || "Alguém"}</span>
+                    {e.oQue && <span className="text-muted-foreground">: {e.oQue}</span>}
+                  </p>
+                ))}
               </Painel>
             )}
 
@@ -331,9 +337,9 @@ export default function PaginaReuniao() {
                     <span className="block text-xs text-muted-foreground">{x.tarefa.titulo}{x.passo.prazo ? ` · até ${dataCurta(x.passo.prazo)}` : ""}</span>
                   </Link>
                 ))}
-                {p.esperas.map((t) => (
-                  <Link key={t.id} href={`/tarefas/${t.id}`} className="group text-[13px] leading-snug">
-                    <span className="group-hover:underline">Retorno pendente: {t.esperando?.oQue || t.titulo}</span>
+                {p.esperas.map(({ tarefa: t, espera: e }) => (
+                  <Link key={`${t.id}:${e.id}`} href={`/tarefas/${t.id}`} className="group text-[13px] leading-snug">
+                    <span className="group-hover:underline">Retorno pendente: {e.oQue || t.titulo}</span>
                     <span className="block text-xs text-muted-foreground">{t.titulo}</span>
                   </Link>
                 ))}

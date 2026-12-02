@@ -1,4 +1,5 @@
 import { checklistEmMarkdown } from "./checklist";
+import { esperasDe, linhaDaEspera } from "./espera";
 import { type Tarefa, formatarData, nomeStatus, ordenarRegistros, tipoInfo } from "./tipos";
 
 /** No texto, a imagem anexada é "arquivos/AAAA/nome". O espelho mora em markdown/, então o caminho ganha "../". */
@@ -14,8 +15,10 @@ export function tarefaParaMarkdown(t: Tarefa, categoria?: string) {
   L.push(`- **Prioridade:** ${t.prioridade}`);
   if (t.prazo) L.push(`- **Prazo:** ${formatarData(t.prazo)}`);
   if (t.lembrarEm) L.push(`- **Lembrar de voltar em:** ${formatarData(t.lembrarEm)}`);
-  if (t.esperando)
-    L.push(`- **Esperando:** ${[t.esperando.quem, t.esperando.oQue].filter(Boolean).join(": ")} (desde ${formatarData(t.esperando.desde)}${t.esperando.cobradoEm ? `, cobrado em ${formatarData(t.esperando.cobradoEm)}` : ""})`);
+  // uma espera numa linha (como antes da 3.32); mais de uma, uma por linha embaixo
+  const esperas = esperasDe(t);
+  if (esperas.length === 1) L.push(`- **Esperando:** ${linhaDaEspera(esperas[0], true)}`);
+  else if (esperas.length) L.push(`- **Esperando:**`, ...esperas.map((e) => `  - ${linhaDaEspera(e, true)}`));
   if (t.tags.length) L.push(`- **Tags:** ${t.tags.join(", ")}`);
   L.push(`- **Criada em:** ${formatarData(t.criadaEm)}`);
   if (t.descricao) L.push("", t.descricao);

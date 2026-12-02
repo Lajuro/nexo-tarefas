@@ -3,23 +3,20 @@
 // Assim toda tela muda a tarefa do mesmo jeito (e os marcos da timeline nunca são esquecidos).
 
 import { comChecklistRecebido } from "./checklist";
-import { type Registro, type Status, type Tarefa, agoraISO, formatarData, hojeISO, nomeStatus, normalizarRegistro, normalizarTarefa, novoId } from "./tipos";
+import { diasDaEspera, esperasDe, notaDasEsperas } from "./espera";
+import { type Espera, MAX_ESPERAS, type Registro, type Status, type Tarefa, agoraISO, formatarData, hojeISO, nomeStatus, normalizarRegistro, normalizarTarefa, novoId } from "./tipos";
 
 /** Muda o status e registra um marco na timeline (o marco de "concluida" é o card verde do fim). */
 export function aplicarStatus(t: Tarefa, novo: Status, anterior: Tarefa = t, obs = ""): Tarefa {
   if (anterior.status === novo) return t;
   const fim = novo === "concluida" || novo === "cancelada";
   // Saiu de "aguardando": de quem se esperava deixa de valer, mas fica escrito no marco para a história não se perder.
-  const espera = novo !== "aguardando" ? t.esperando : null;
-  const notaDaEspera = espera
-    ? `Estava esperando ${[espera.quem, espera.oQue].filter(Boolean).join(": ")} (desde ${formatarData(espera.desde, false)}${espera.cobradoEm ? `, cobrado em ${formatarData(espera.cobradoEm, false)}` : ""}).`
-    : "";
+  const notaDaEspera = novo !== "aguardando" ? notaDasEsperas(esperasDe(t)) : "";
   return {
-    ...t,
+    ...comEsperas(t, novo === "aguardando" ? esperasDe(t) : []),
     status: novo,
     concluidaEm: fim ? agoraISO() : null,
     focoEm: fim ? null : t.focoEm,
-    esperando: novo === "aguardando" ? t.esperando ?? null : null,
     registros: [
       ...t.registros,
       normalizarRegistro({
@@ -33,26 +30,82 @@ export function aplicarStatus(t: Tarefa, novo: Status, anterior: Tarefa = t, obs
   };
 }
 
-/** Diz de quem (e do quê) a tarefa está esperando. Sem os dois, limpa. Mantém a data em que a espera começou. */
+/** Grava a lista de esperas e mantém `esperando` igual à primeira, que é o que uma versão antiga do app lê (3.32). */
+export function comEsperas(t: Tarefa, lista: Espera[]): Tarefa {
+  const esperas = lista.slice(0, MAX_ESPERAS);
+  return { ...t, esperas, esperando: esperas[0] ?? null };
+}
+
+/** Uma linha da janela "Esperando quem?": a espera que já existia (pelo id) ou uma nova. */
+export interface LinhaDeEspera {
+  id?: string;
+  quem: string;
+  oQue: string;
+}
+
+const chaveDaLinha = (quem: string, oQue: string) =>
+  `${quem}|${oQue}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * O que a janela "Esperando quem?" grava (3.32): uma linha por pessoa e assunto, na ordem da tela.
+ * Linha vazia sai; a mesma pessoa com o mesmo assunto duas vezes entra uma vez. Uma espera que já existia
+ * guarda desde quando; se mudou quem ou o quê, a cobrança antiga era de outra coisa e é zerada.
+ */
+export function comListaDeEsperas(t: Tarefa, linhas: LinhaDeEspera[]): Tarefa {
+  const antes = new Map(esperasDe(t).map((e) => [e.id, e]));
+  const vistas = new Set<string>();
+  const lista: Espera[] = [];
+  for (const l of linhas) {
+    const quem = l.quem.replace(/\s+/g, " ").trim().slice(0, 120);
+    const oQue = l.oQue.replace(/\s+/g, " ").trim().slice(0, 300);
+    const chave = chaveDaLinha(quem, oQue);
+    if ((!quem && !oQue) || vistas.has(chave)) continue;
+    vistas.add(chave);
+    const velha = l.id ? antes.get(l.id) : undefined;
+    const mesma = !!velha && velha.quem === quem && velha.oQue === oQue;
+    lista.push({ ...velha, id: velha?.id ?? novoId("es"), quem, oQue, desde: velha?.desde ?? hojeISO(), cobradoEm: mesma ? velha.cobradoEm ?? null : null });
+  }
+  return comEsperas(t, lista);
+}
+
+/** Troca a primeira espera (o jeito de antes da 3.32); as outras ficam. Sem quem e sem o quê, tira a primeira. */
 export function comEspera(t: Tarefa, espera: { quem: string; oQue: string } | null): Tarefa {
-  const quem = espera?.quem.trim() ?? "";
-  const oQue = espera?.oQue.trim() ?? "";
-  if (!quem && !oQue) return { ...t, esperando: null };
-  const mesma = t.esperando && t.esperando.quem === quem && t.esperando.oQue === oQue;
+  const [primeira, ...resto] = esperasDe(t);
+  return comListaDeEsperas(t, [...(espera ? [{ ...espera, id: primeira?.id }] : []), ...resto]);
+}
+
+/** A espera pelo id; sem id (ou id que não existe mais), a primeira. */
+function acharEspera(t: Tarefa, esperaId?: string | null): Espera | undefined {
+  const lista = esperasDe(t);
+  return (esperaId ? lista.find((e) => e.id === esperaId) : undefined) ?? (esperaId ? undefined : lista[0]);
+}
+
+/**
+ * Chegou o retorno de uma das esperas (3.32): ela sai da lista e fica um registro na linha do tempo com de quem,
+ * sobre o quê e quanto tempo levou. As outras continuam. A tarefa não muda de status sozinha: quem decide é o usuário.
+ */
+export function comRetornoRecebido(t: Tarefa, esperaId: string): Tarefa {
+  const e = esperasDe(t).find((x) => x.id === esperaId);
+  if (!e) return t;
+  const desde = diasDaEspera({ ...e, cobradoEm: null });
+  const quanto = desde === 0 ? "" : desde === 1 ? " (1 dia)" : ` (${desde} dias)`;
   return {
-    ...t,
-    esperando: {
-      ...t.esperando,
-      quem,
-      oQue,
-      desde: t.esperando?.desde ?? hojeISO(),
-      // mudou quem ou o quê: a cobrança antiga era de outra coisa
-      cobradoEm: mesma ? t.esperando?.cobradoEm ?? null : null,
-    },
+    ...comEsperas(t, esperasDe(t).filter((x) => x.id !== esperaId)),
+    registros: [
+      ...t.registros,
+      normalizarRegistro({
+        tipo: "atividade",
+        data: hojeISO(),
+        titulo: e.quem ? `Retorno de ${e.quem}` : "Chegou o retorno",
+        anotacoes: [
+          e.oQue ? `Sobre: ${e.oQue}` : "",
+          `Esperado desde ${formatarData(e.desde)}${quanto}${e.cobradoEm ? `, cobrado em ${formatarData(e.cobradoEm)}` : ""}.`,
+        ].filter(Boolean).join("\n"),
+      }),
+    ],
   };
 }
 
-/** "Cobrei hoje": anota na timeline e zera a contagem de dias sem retorno. */
 /**
  * Um link (em geral um chamado) passou a travar a tarefa (3.14): fica um registro de impedimento na linha
  * do tempo, com a data, para o histórico mostrar quando e por quê ela parou. Só usa o que o usuário escreveu.
@@ -73,11 +126,12 @@ export function comImpedimentoDoLink(t: Tarefa, titulo: string, endereco?: strin
   };
 }
 
-export function comCobranca(t: Tarefa): Tarefa {
-  const e = t.esperando;
+/** "Cobrei hoje": anota na timeline e zera a contagem de dias daquela espera (sem id, da primeira). */
+export function comCobranca(t: Tarefa, esperaId?: string | null): Tarefa {
+  const e = acharEspera(t, esperaId);
+  if (esperaId && !e) return t;
   return {
-    ...t,
-    esperando: e ? { ...e, cobradoEm: hojeISO() } : e,
+    ...comEsperas(t, esperasDe(t).map((x) => (x === e || (!!e?.id && x.id === e.id) ? { ...x, cobradoEm: hojeISO() } : x))),
     registros: [
       ...t.registros,
       normalizarRegistro({
@@ -211,16 +265,23 @@ export function comTarefaJuntada(destino: Tarefa, origem: Tarefa): Tarefa {
   const ja = new Set(destino.registros.map((r) => r.id));
   const vindos = origem.registros.filter((r) => r.tipo !== "marco" && !ja.has(r.id));
   const idMarco = `junta-${origem.id}`;
+  // as duas esperando alguém: as esperas da outra vêm para cá (3.32); senão, ficam escritas no marco
+  const daOutra = origem.status === "aguardando" ? esperasDe(origem) : [];
+  const juntarEsperas = destino.status === "aguardando" && daOutra.length > 0;
   const marco = ja.has(idMarco)
     ? []
     : [
         normalizarRegistro({
           id: idMarco, tipo: "marco", data: hojeISO(), titulo: `Juntou a tarefa “${origem.titulo}”`,
-          anotacoes: origem.descricao ? `Descrição que ela tinha: ${origem.descricao}` : "",
+          anotacoes: [origem.descricao ? `Descrição que ela tinha: ${origem.descricao}` : "", juntarEsperas ? "" : notaDasEsperas(daOutra)].filter(Boolean).join("\n"),
         }),
       ];
+  const daqui = esperasDe(destino);
+  const chaves = new Set(daqui.map((e) => chaveDaLinha(e.quem, e.oQue)));
+  const ids = new Set(daqui.map((e) => e.id));
+  const vindas = daOutra.filter((e) => !chaves.has(chaveDaLinha(e.quem, e.oQue))).map((e) => (e.id && !ids.has(e.id) ? e : { ...e, id: novoId("es") }));
   return {
-    ...destino,
+    ...(juntarEsperas ? comEsperas(destino, [...daqui, ...vindas]) : destino),
     registros: [...destino.registros, ...vindos, ...marco],
     tags: [...new Set([...destino.tags, ...origem.tags])],
     // o checklist da outra vem para o fim do daqui (3.17)

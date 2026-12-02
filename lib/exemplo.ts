@@ -150,7 +150,12 @@ export function gerarExemplo(hoje: string) {
     },
     {
       id: "tex3", titulo: "Correção da falha crítica na API de cadastro", categoriaId: "cexvul", status: "aguardando", prioridade: 10, prazo: dia(-2), tags: ["crítico"], lembrarEm: dia(0),
-      esperando: { quem: "Bruno Lima", oQue: "subir a correção para homologação", desde: dia(-8), cobradoEm: dia(-4) },
+      // duas esperas, cada uma sobre um assunto (3.32); esperando é a primeira, para uma versão antiga
+      esperas: [
+        { id: "esex1", quem: "Bruno Lima", oQue: "subir a correção para homologação", desde: dia(-8), cobradoEm: dia(-4) },
+        { id: "esex2", quem: "Marina Souza", oQue: "aprovar a janela de mudança", desde: dia(-3) },
+      ],
+      esperando: { id: "esex1", quem: "Bruno Lima", oQue: "subir a correção para homologação", desde: dia(-8), cobradoEm: dia(-4) },
       descricao: "Falha encontrada num teste. O squad precisa corrigir e eu valido.",
       registros: [
         criada(-14),

@@ -25,7 +25,7 @@
 // ritual "Planejar o dia", bloco de notas (escrever, prompt, JSON, prévia, aplicar), paleta Ctrl+K,
 // moldura (fixar tarefa na barra lateral, anotar rápido pelo atalho A, foco na barra superior,
 // painel Personalizar: cor de destaque, esconder item e ferramenta, separar as telas de acompanhar),
-// "Acompanhar" (item único no menu, abas em comum, última aba lembrada), menu "Mais", esperando quem (cobrança),
+// "Acompanhar" (item único no menu, abas em comum, última aba lembrada), menu "Mais", esperando quem (cobrança, várias pessoas),
 // modelos de tarefa, sessão de foco, diário, editor de texto rico (blocos, imagem colada que amplia num visor por cima do app, conteúdo
 // perigoso barrado), páginas de conhecimento (citar com @, quem aponta para cá), links e documentos como
 // material de trabalho (um link em várias tarefas, status de chamado, trava, página e folha ligadas à tarefa,
@@ -481,6 +481,58 @@ async function main() {
     await pg.goto(B + "/tarefas/" + idTarefa);
     await faixa.waitFor();
   });
+  await etapa("3.32: esperar mais de uma pessoa, cobrar e receber cada uma", async () => {
+    const faixa = pg.locator("[data-slot=faixa-espera]");
+    // "mais alguém" abre a janela com quem já estava e uma linha nova, com o foco nela
+    await faixa.locator("[data-slot=mais-espera]").click();
+    const form = pg.locator("[data-slot=form-espera]");
+    await form.waitFor();
+    await pg.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Quem ficou de responder (2)");
+    afirmar((await form.locator("[data-slot=linha-espera-form]").count()) === 2, "devia ter a linha da Marina e uma nova");
+    afirmar((await form.getByText("Esperando desde").count()) === 1, "a linha de quem já estava devia mostrar desde quando");
+    await pg.keyboard.type("Bruno");
+    await pg.getByLabel("O que você está esperando (2)").fill("revisar o laudo");
+    afirmar((await pg.locator("[data-slot=salvar-espera]").innerText()).includes("2 esperas"), "o botão devia dizer quantas esperas grava");
+    await pg.locator("[data-slot=salvar-espera]").click();
+    await form.waitFor({ state: "detached" });
+    await pg.locator("[data-slot=faixa-espera][data-esperas='2']").waitFor();
+    let t = (await dados()).tarefas.find((x) => x.id === idTarefa);
+    afirmar(t.esperas.length === 2 && t.esperas[1].quem === "Bruno" && t.esperas[1].oQue === "revisar o laudo", "a segunda espera não foi gravada");
+    afirmar(t.esperando.quem === "Marina" && t.esperando.id === t.esperas[0].id, "esperando devia continuar sendo a primeira (para versão antiga)");
+    afirmar(t.esperas.every((e) => /^es/.test(e.id)), "cada espera devia ter id");
+    // cada linha cobra a sua pessoa
+    const linhaBruno = faixa.locator("[data-slot=espera]", { hasText: "Bruno" });
+    await linhaBruno.locator("[data-slot=copiar-cobranca]").click();
+    const msg = await pg.evaluate(() => navigator.clipboard.readText());
+    afirmar(msg.startsWith("Oi, Bruno!") && msg.includes("revisar o laudo"), "a cobrança devia ser para o Bruno: " + msg);
+    await linhaBruno.locator("[data-slot=cobrei]").click();
+    await pg.locator("[data-slot=registro]", { hasText: "Cobrei Bruno" }).first().waitFor();
+    // na tela Hoje, a tarefa aparece uma vez com uma linha por pessoa
+    await pg.goto(B + "/");
+    const naHoje = pg.locator("[data-slot=linha-espera][data-esperas='2']");
+    await naHoje.waitFor();
+    afirmar((await naHoje.locator("[data-slot=espera-da-linha]").count()) === 2, "Hoje devia mostrar uma linha por pessoa");
+    await pg.goto(B + "/tarefas/" + idTarefa);
+    await faixa.waitFor();
+    // recebi o do Bruno: sai da lista, fica na linha do tempo; Desfazer devolve
+    await faixa.locator("[data-slot=espera]", { hasText: "Bruno" }).locator("[data-slot=recebi-retorno]").click();
+    await pg.locator("[data-slot=faixa-espera][data-esperas='1']").waitFor();
+    await pg.locator("[data-slot=registro]", { hasText: "Retorno de Bruno" }).first().waitFor();
+    await pg.locator("[data-sonner-toast]", { hasText: "Ainda falta Marina" }).locator("button", { hasText: "Desfazer" }).click();
+    await pg.locator("[data-slot=faixa-espera][data-esperas='2']").waitFor();
+    await faixa.locator("[data-slot=espera]", { hasText: "Bruno" }).locator("[data-slot=recebi-retorno]").click();
+    await pg.locator("[data-slot=faixa-espera][data-esperas='1']").waitFor();
+    t = (await dados()).tarefas.find((x) => x.id === idTarefa);
+    afirmar(t.esperas.length === 1 && t.esperando.quem === "Marina" && t.status === "aguardando", "devia sobrar a da Marina, com a tarefa ainda aguardando");
+    const retorno = t.registros.filter((r) => r.titulo === "Retorno de Bruno");
+    afirmar(retorno.length === 1 && retorno[0].anotacoes.startsWith("Sobre: revisar o laudo"), "o registro do retorno está errado");
+    // o menu da tarefa também tem "Recebi" e "Esperar mais alguém"
+    await pg.locator("button[aria-label='Mais ações da tarefa']").first().click();
+    await pg.getByRole("menuitem", { name: "Esperar mais alguém..." }).waitFor();
+    await pg.getByRole("menuitem", { name: "Recebi o retorno" }).waitFor();
+    await pg.keyboard.press("Escape");
+  });
+
   await etapa("concluir tarefa mostra card Concluída", async () => {
     await pg.locator("[data-slot=seletor-status]").first().click();
     await pg.getByRole("menuitemradio", { name: "Concluída" }).click();

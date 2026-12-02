@@ -3,6 +3,7 @@
 // é montado só com o que está registrado (sem IA), como a ata e o status do Radar.
 
 import { type EventoDiario, eventosDoDiario, tituloDoDia } from "./diario";
+import { esperasDe, resumoEspera } from "./espera";
 import { type PassoAberto, aberta, passoEhMeu, passosAbertosDe } from "./lembretes";
 import { paraTextoPlano } from "./texto-rico";
 import { type Dados, type Tarefa, ordenarRegistros, tipoInfo } from "./tipos";
@@ -61,7 +62,7 @@ function impedimentoDe(t: Tarefa): string | null {
     const ultimo = ordenarRegistros(t.registros, true).find((r) => r.impedimentos.trim() && !/^nenhum\.?$/i.test(r.impedimentos.trim()));
     return ultimo ? paraTextoPlano(ultimo.impedimentos).replace(/\s+/g, " ").trim().slice(0, 200) : "bloqueada";
   }
-  if (t.status === "aguardando" && t.esperando) return `aguardando ${[t.esperando.quem, t.esperando.oQue].filter(Boolean).join(": ")}`;
+  if (t.status === "aguardando" && esperasDe(t).length) return `aguardando ${resumoEspera(t)}`;
   return null;
 }
 

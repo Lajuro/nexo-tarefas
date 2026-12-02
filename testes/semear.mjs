@@ -179,7 +179,11 @@ const tarefas = [
   {
     id: "tdemo3", titulo: "Correção da vulnerabilidade crítica na API de cadastro", categoriaId: "cdemovuln", status: "aguardando",
     prioridade: 10, prazo: dia(-2), tags: ["crítico"], lembrarEm: dia(0),
-    esperando: { quem: "Bruno Lima", oQue: "subir a correção para homologação", desde: dia(-8), cobradoEm: dia(-4) },
+    esperas: [
+      { id: "esdemo1", quem: "Bruno Lima", oQue: "subir a correção para homologação", desde: dia(-8), cobradoEm: dia(-4) },
+      { id: "esdemo2", quem: "Camila Torres", oQue: "aprovar a janela de mudança", desde: dia(-3) },
+    ],
+    esperando: { id: "esdemo1", quem: "Bruno Lima", oQue: "subir a correção para homologação", desde: dia(-8), cobradoEm: dia(-4) },
     descricao: "Injeção encontrada no teste de intrusão. Squad de Cadastro precisa corrigir e eu valido.",
     registros: [
       criada(-14, "a_fazer"),

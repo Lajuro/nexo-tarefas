@@ -12,6 +12,7 @@ import { useNexo } from "./Provider";
 import { TextoRico } from "./tarefa/Texto";
 import { copiarTexto } from "./comum";
 import { checklistDe } from "@/lib/checklist";
+import { esperasDe, resumoEspera } from "@/lib/espera";
 import { aberta, dataLocal } from "@/lib/lembretes";
 import { tarefaParaMarkdown } from "@/lib/markdown";
 import { type Categoria, type Tarefa, formatarData, hojeISO, nomeStatus, ordenarRegistros, passosAbertos, tipoInfo } from "@/lib/tipos";
@@ -47,7 +48,7 @@ function FolhaDaTarefa({ t, cat }: { t: Tarefa; cat?: Categoria | null }) {
           <Linha rotulo="Status">{nomeStatus(t.status)}</Linha>
           <Linha rotulo="Prioridade">{t.prioridade} de 10</Linha>
           {t.prazo && <Linha rotulo="Prazo">{formatarData(t.prazo)}</Linha>}
-          {t.esperando && <Linha rotulo="Esperando">{[t.esperando.quem, t.esperando.oQue].filter(Boolean).join(": ")}</Linha>}
+          {esperasDe(t).length > 0 && <Linha rotulo="Esperando">{resumoEspera(t)}</Linha>}
           {t.tags.length > 0 && <Linha rotulo="Tags">{t.tags.join(", ")}</Linha>}
           <Linha rotulo="Criada em">{formatarData(t.criadaEm)}</Linha>
         </tbody>
@@ -119,7 +120,7 @@ function FolhaDaCategoria({ cat, tarefas }: { cat: Categoria; tarefas: Tarefa[] 
               <h3 className="text-[13px] font-semibold">{t.titulo}</h3>
               <p className="text-[12px]">
                 {nomeStatus(t.status)} · prioridade {t.prioridade}{t.prazo ? ` · prazo ${formatarData(t.prazo)}` : ""}
-                {t.esperando ? ` · esperando ${[t.esperando.quem, t.esperando.oQue].filter(Boolean).join(": ")}` : ""}
+                {esperasDe(t).length ? ` · esperando ${resumoEspera(t)}` : ""}
               </p>
               {prox && <p className="text-[12px]">Próximo passo: {prox}</p>}
             </div>

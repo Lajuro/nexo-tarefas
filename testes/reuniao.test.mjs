@@ -65,7 +65,7 @@ teste("pauta: passos da tarefa, últimas decisões, onde parou e o que está com
   // participante repetido entra uma vez; quem tem cadastro é reconhecido pelo apelido
   assert.deepEqual(p.porPessoa.map((x) => x.nome), ["Marina Souza", "Bruno"]);
   assert.deepEqual(p.porPessoa[0].passos.map((x) => x.passo.id), ["p4"]); // p1 é desta tarefa, p6 é de tarefa fechada
-  assert.deepEqual(p.porPessoa[0].esperas.map((t) => t.id), ["t3"]);
+  assert.deepEqual(p.porPessoa[0].esperas.map((x) => x.tarefa.id), ["t3"]);
   assert.deepEqual(p.porPessoa[1].passos.map((x) => x.passo.id), ["p5"]);
 });
 
