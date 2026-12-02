@@ -515,6 +515,7 @@ Pedido do dono: "tem tarefa que estou esperando uma pessoa sobre tal assunto e o
 - **Juntar tarefas**: se as duas estão aguardando, o destino fica com as esperas das duas (sem repetir); senão, as da origem viram observação do marco.
 - **Versão antiga do app** (que só conhece `esperando`) mexendo nos mesmos dados: o servidor mescla, então a lista fica guardada; na leitura, o que ela fez com `esperando` vale para a primeira da lista (cobrou, trocou, anotou ou limpou) e as outras continuam. Se ela tirar a tarefa de "aguardando", as outras ficam guardadas mas não aparecem (só valem em "aguardando"); voltar para "aguardando" pela versão nova as mostra de novo.
 - **Lista que abre de um campo segue o campo** (`Flutuante`, `components/ui/flutuante.tsx`): por 450 ms depois de abrir, a lista acompanha a posição do campo. Na janela, uma linha nova entra com animação e as sugestões de nome abriam no lugar onde o campo estava antes de assentar, por cima das outras linhas.
+- **Campo com sugestão (`CampoSugestoes`) abre a lista quando a pessoa pede**: clique no campo, digitação ou seta para baixo. Ganhar o foco sozinho (uma janela que abre com o foco nele, o Tab) não abre, para a lista não cobrir o formulário antes de alguém mexer.
 
 ## Pessoas e times
 - **Dois arquivos novos** na pasta de dados: `pessoas.json` (`{ rev, items: Pessoa[] }`) e `times.json` (`{ rev, items: Time[] }`). Se faltarem, valem como vazios (rev 0). Não houve migração: `SCHEMA_APP` continua 1, e uma versão antiga do app simplesmente ignora os dois arquivos.

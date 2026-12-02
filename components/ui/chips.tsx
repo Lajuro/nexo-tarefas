@@ -136,12 +136,16 @@ function CampoSugestoes({
   sugestoes: string[];
 }) {
   const [foco, setFoco] = React.useState(false);
+  // A lista só abre quando a pessoa pede (clica no campo, digita ou aperta a seta para baixo), não por o campo ganhar o
+  // foco sozinho: numa janela que abre com o foco aqui, ela cobria o resto do formulário antes de alguém mexer (3.32).
+  const [pediu, setPediu] = React.useState(false);
   const [indice, setIndice] = React.useState(-1);
   const filtradas = React.useMemo(() => {
     const q = limpar(valor.trim());
     return sugestoes.filter((s) => limpar(s) !== q && (!q || limpar(s).includes(q))).slice(0, 6);
   }, [sugestoes, valor]);
-  const mostrar = foco && filtradas.length > 0;
+  const mostrar = foco && pediu && filtradas.length > 0;
+  const fechar = () => { setPediu(false); setIndice(-1); };
   const campo = React.useRef<HTMLDivElement>(null);
   return (
     <div ref={campo} className={cn("relative", className)} data-slot="campo-sugestoes">
@@ -150,21 +154,25 @@ function CampoSugestoes({
         value={valor}
         autoComplete="off"
         className={cn(campoBase, "h-8 px-2.5")}
-        onChange={(e) => { aoMudar(e.target.value); setIndice(-1); }}
+        onChange={(e) => { aoMudar(e.target.value); setIndice(-1); setPediu(true); }}
+        onMouseDown={() => setPediu(true)}
         onFocus={() => setFoco(true)}
-        onBlur={() => setFoco(false)}
+        onBlur={() => { setFoco(false); fechar(); }}
         onKeyDown={(e) => {
-          if (!mostrar) return;
+          if (!mostrar) {
+            if ((e.key === "ArrowDown" || e.key === "ArrowUp") && foco && filtradas.length) { e.preventDefault(); setPediu(true); }
+            return;
+          }
           if (e.key === "ArrowDown") { e.preventDefault(); setIndice((i) => (i + 1) % filtradas.length); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setIndice((i) => (i <= 0 ? filtradas.length - 1 : i - 1)); }
-          else if (e.key === "Enter" && indice >= 0) { e.preventDefault(); aoMudar(filtradas[indice]); setFoco(false); }
-          else if (e.key === "Escape") { e.stopPropagation(); setFoco(false); }
+          else if (e.key === "Enter" && indice >= 0) { e.preventDefault(); aoMudar(filtradas[indice]); fechar(); }
+          else if (e.key === "Escape") { e.stopPropagation(); fechar(); }
         }}
       />
       <Flutuante aberto={mostrar} ancora={campo} alturaMaxima={192} role="listbox" aria-label="Sugestões">
         {filtradas.map((s, i) => (
           <div key={s} role="option" aria-selected={i === indice}
-            onMouseDown={(e) => { e.preventDefault(); aoMudar(s); setFoco(false); }}
+            onMouseDown={(e) => { e.preventDefault(); aoMudar(s); fechar(); }}
             onMouseEnter={() => setIndice(i)}
             className={cn("cursor-pointer rounded-md px-2 py-1.5 text-[13px] sem-selecao", i === indice && "bg-accent text-accent-foreground")}>
             {s}
