@@ -578,4 +578,4 @@ node testes/semear.mjs   # cenário de demonstração numa pasta de dados vazia 
 
 A interface usa Tailwind CSS v4, componentes no padrão Shadcn sobre Radix, motion para as animações e lucide para os ícones.
 
-Contexto completo para agentes e regras para evoluir o app sem perder dados: `AGENTS.md`.
+Contexto para agentes e regras para evoluir o app sem perder dados: `AGENTS.md`, com o detalhe de cada assunto em `docs/`.

@@ -1,0 +1,247 @@
+# Estrutura do código
+
+> Parte do contexto do projeto para agentes, tirada do `AGENTS.md` (na raiz) para ele caber na memória de quem trabalha. As regras gerais continuam lá: leia o `AGENTS.md` antes. Aqui, "seção N" quer dizer a seção N do `AGENTS.md`. Este repositório é público: nada de nome da empresa, de sistema interno, de pessoa real ou de dado de trabalho.
+
+Onde fica cada arquivo e o que ele tem. Arquivo novo entra aqui, na pasta dele.
+
+```
+app/
+  layout.tsx              Provider, Raiz e Shell em todas as páginas; injeta os scripts de tema e aparência no <head>
+  template.tsx            entrada animada de cada tela (o Next remonta o template a cada troca de rota)
+  globals.css             Tailwind, tokens de cor (claro e escuro), utilitários
+  icon.svg                ícone do app (aba e instalação)
+  manifest.ts             manifesto para instalar o Nexo pelo navegador
+  page.tsx                Hoje (página inicial)
+  tarefas/page.tsx        lista de tarefas (grade, lista e quadro)
+  tarefas/[id]/page.tsx   página da tarefa + timeline (CardRegistro)
+  tarefas/[id]/reuniao/page.tsx  modo reunião: pauta, captura e ata
+  categorias/             lista de categorias com a aba Tags (?aba=tags) e página de cada categoria ([id])
+  pendencias/page.tsx     passos em aberto
+  notas/page.tsx          bloco de notas (folhas abertas e arquivadas)
+  rotina/page.tsx         rotina: o dia em blocos, o ponto com a hora de sair e o banco de horas
+  diario/page.tsx         diário: o que aconteceu dia a dia, com mapa de atividade
+  conquistas/page.tsx     conquistas: nível, XP, meta do dia e conquistas (gamificação)
+  paginas/page.tsx        documentação: explorador em árvore, abas, página aberta e as visões Quadro e Lista
+  radar/page.tsx          radar das frentes: saúde de cada assunto, linha de prazos e status em texto
+  perguntar/page.tsx      perguntar ao Nexo: trechos do histórico, prompt com fontes e resposta com citações
+  pessoas/page.tsx        pessoas envolvidas e detalhe (?p=Nome)
+  links/page.tsx          banco de links e arquivos
+  revisao/page.tsx        revisão semanal guiada
+  relatorios/page.tsx     relatório do período: prompt para o Copilot, copiar resumo e preparar o 1:1 (sem IA)
+  decisoes/page.tsx       decisões de todas as tarefas, por mês (?cat=<id>)
+  busca/page.tsx          busca global (?q=)
+  configuracoes/page.tsx  dados, aparência, rotina, atalhos
+  api/
+    estado/      GET   estado do app (configurado? pasta, schema, somente leitura, erro)
+    config/      POST  { dataDir }  define a pasta de dados
+    dados/       GET   tudo: { tarefas, categorias, links, avisos }
+    tarefas/[id] PUT   { tarefa, revEsperada|null }   DELETE → lixeira
+    categorias/  PUT   { items, revEsperada }   (lista inteira; removidos vão pra lixeira)
+    links/       PUT   { items, revEsperada }
+    pessoas/     PUT   { items, revEsperada }   (ids validados por ID_VALIDO, sem repetição)
+    times/       PUT   { items, revEsperada }
+    notas/       PUT   { items, revEsperada }   (folhas do bloco de notas)
+    modelos/     PUT   { items, revEsperada }   (modelos de tarefa)
+    paginas/     PUT   { items, revEsperada }   (páginas de conhecimento; atualiza o espelho em markdown/paginas/)
+    paginas/historico/ GET ?id=<página> lista as versões guardadas; &v=<versão> devolve uma (só leitura)
+    jornada/     PUT   { items, revEsperada }   (rotina e ponto: cada id tem que ser uma data de verdade ou "config")
+    assuntos/    PUT   { items, revEsperada }   (falar com: assuntos para a próxima conversa com cada pessoa)
+    transcricoes/ GET  as transcrições das páginas de vídeo, para a busca e o Perguntar (só leitura)
+    midia/       POST  ?nome=<arquivo>, corpo cru → grava o vídeo em pedaços   GET ?p=<arquivo> ou ?pagina=<id> → toca, com Range
+    arquivos/    POST  multipart "arquivo" → { arquivo, nomeArquivo, tamanho }
+                 GET   ?p=<caminho relativo>[&baixar=1]  (inline com CSP sandbox; &ver=1 num PDF deixa o próprio app embuti-lo)
+    backup/      GET lista (ou ?nome=<backup>: prévia do que mudaria ao restaurar), POST backup manual
+    backup/restaurar/ POST { nome }  volta os dados àquele backup (foto do estado atual antes; o que não existia vai para a lixeira)
+    importar/    POST  corpo = texto de um nexo-export-*.json → prévia do que entra e do que conflita (só lê);
+                       ?aplicar=1&modo=manter|recente|arquivo importa (foto do estado atual antes; nada é apagado)
+    verificar/   GET   verificação de integridade dos dados e da pasta (só leitura)
+    marca/       GET   marca da pasta (nome, tamanho e data dos arquivos de dados): a interface relê ao voltar o foco se ela mudou (3.27)
+    copia-extra/ GET   estado da cópia extra   POST { acao: "definir", dir } | { acao: "agora" } | { acao: "tirar" } (3.27)
+    exportar/    GET   JSON completo para download
+    lixeira/     GET lista, POST { arquivo } restaura tarefa
+components/
+  Provider.tsx            estado global, fetch, fila de gravação, atualizarTarefa(id, fn), toasts
+  Raiz.tsx                provedores de interface: tema, confirmação, dicas, toasts, MotionConfig
+  Shell.tsx               moldura: barra lateral, barra superior, barra de status, atalhos
+  MenuTarefa.tsx          menu de ações da tarefa (botão direito e "...") e useAcoesTarefa()
+  MoverEJuntar.tsx        janelas de mover registro para outra tarefa e de juntar duas tarefas
+  Esperando.tsx           "Esperando quem?": janela, faixa de cobrança (FaixaEspera) e useCobranca()
+  Modelos.tsx             modelos de tarefa: janela (ModeloForm), painel de Configurações e pedirModelo()
+  Citacoes.tsx            "quem aponta para cá": useCitacoes() e PainelCitacoes
+  Criar.tsx               criar de qualquer tela: CriarAqui (montado no Shell), COISAS_PARA_CRIAR e ItensDeCriar (menu da barra lateral)
+  criar-evento.ts         pedirCriar(tipo): o pedido de criar, sem importar os formulários
+  tags/                   GerenciarTags (aba Tags de /categorias, useTrocarTag), useTags (vocabulário único e inventário) e FiltroDeTags (o botão Tags das listas e LinkDaTag)
+  links/                  IconeLink (ícone por tipo e endereço curto), EstadoLink (ícone, selo, seletor e menus do status de um link) e SeletorDeTarefas (as tarefas a que um link, página ou folha serve)
+  desfazer.ts             pilha do desfazer (aviso com "Desfazer" e Ctrl Z): oferecerDesfazer(), desfazerUltimo()
+  Assuntos.tsx            "falar com": pedirAssunto(), JanelaAssunto (montada no Shell) e PainelFalarCom (detalhe da pessoa)
+  AvisosDoSistema.tsx     lembretes críticos como aviso do Windows e o clique na notificação ("nexo:ir")
+  Impressao.tsx           folha de impressão da tarefa e da categoria (pedirImpressao) e copiarTarefaEmMarkdown
+  VisorDeImagem.tsx       visor de imagem por cima do app (montado no Shell): abrirImagem()
+  VisorDeArquivo.tsx      visor de arquivos por cima do app (montado no Shell): abrirArquivo(), aoClicarEmArquivo() e o desenho de cada tipo (PDF, planilha, Word, slides, texto, ZIP, mídia)
+  visor/                  TabelaDeDados (a grade da planilha e do CSV: cabeçalhos presos, filtro, célula inteira, copiar)
+  useTranscricoes.ts      transcrições dos vídeos pedidas a /api/transcricoes (busca e Perguntar)
+  reuniao/                TranscricaoDaReuniao (colar a transcrição, prompt por partes, trazer para a captura)
+  useGravacao.ts          gravação automática de título + texto (usada pelas páginas)
+  paginas/                documentação: Explorador (árvore, favoritas, busca, arrastar com três zonas e Alt+setas), Abas, EditorPagina (a página aberta e o sumário), QuadroPaginas, ListaPaginas, MapaDePaginas (quem cita quem), Historico (versões guardadas), MoverPagina (a janela "para dentro de outra página") e pecas (ações, menu com Mover, ícone, estado)
+  paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
+  jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (Anel, CartaoConquista, Confete)
+  jornada/                rotina e ponto: LinhaDoDia (linha do tempo com arrastar), Paineis (ponto, plano, semana, banco de horas), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
+                          Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje) e pecas (useJornada, usePonto, useMinuto, CampoHora)
+  editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança)
+  comum.tsx               peças de domínio: Pagina, Secao, StatusBadge, PrioBadge, Modal etc.
+  useLembretes.ts         lembretes ativos e adiar()
+  useHoje.ts              dia de hoje que se atualiza sozinho na virada do dia
+  TarefaForm.tsx          criar e editar tarefa, aplicarStatus() na tela
+  RegistroEditor.tsx      editor de registro com fluxo Copilot
+  PromptModal.tsx         copiar prompt / colar resposta genérico
+  LinkForm.tsx            link ou arquivo, hrefLink()
+  CategoriaForm.tsx       criar e editar categoria
+  CardTarefa.tsx          cartão de tarefa (grade, quadro e categorias)
+  ui/                     kit genérico no padrão Shadcn sobre Radix (seção 13)
+  shell/                  moldura: Novidades (o que há de novo), Lateral (navegação e seções), BarraSuperior, Ferramentas (agenda, foco, anotar rápido, menu Mais),
+                          Acompanhar (abas das telas de acompanhar, última aba, revisão atrasada),
+                          SessaoFoco (cronômetro e registro), Personalizar (painel), Aparencia (controles de tema, cor, cantos...),
+                          Paleta, Sino, Logo, Telas, navegacao
+  hoje/                   tela Hoje: captura rápida, foco de hoje, precisa de você, semana
+  rotina/                 ritual "Planejar o dia" em 3 etapas e FecharDia (o que saiu, o que fica, daily; useEncerrarDia)
+  tarefas/                lista de tarefas: filtros (e visões salvas), grade, lista, quadro (Kanban), ComboCategoria (campo e ListaDeCategorias, com "Criar"), criar (useCriarTarefa), Lote (seleção e ações em lote, com tags), Visoes
+  tarefa/                 página da tarefa: propriedades, timeline, passos, Copilot, lateral, Dependencias, Referencias (painel "Links e documentos", useTrava e FaixaTravas),
+                          Checklist (o checklist próprio da tarefa), ColarEmail (janela de colar um e-mail no registro) e Panorama (cartão da lateral, janela com as partes e gerar com prévia);
+                          Texto.tsx (TextoRico) desenha Markdown
+  pendencias/             tela de pendências: agrupamento e linhas
+  notas/                  bloco de notas: EditorNota (grava sozinho) e OrganizarNota (prompt, JSON, prévia, aplicar)
+  categorias/             cartões de categoria, emblema, ações e Escolher (useCriarCategoria, SeletorCategoria: escolher criando a que falta)
+  pessoas/                lista e detalhe de pessoas e times
+    AbasPessoas.tsx       alternância Pessoas | Times
+    ListaPessoas.tsx      aba Pessoas: cadastradas e nomes sem cadastro
+    ListaTimes.tsx        aba Times: cartões com cor, responsáveis e membros
+    DetalhePessoa.tsx     página da pessoa (?p=Nome): ajuda, times, passos, histórico
+    DetalheTime.tsx       página do time (?time=id): responsáveis, membros, tarefas
+    PessoaForm.tsx        cadastrar/editar pessoa
+    TimeForm.tsx          cadastrar/editar time
+    ImportarPessoas.tsx   assistente do Outlook (colar, CSV, vCard)
+    ListaPassos.tsx       passos em aberto com a pessoa ou o time, marcáveis
+    SeletorMultiplo.tsx   seleção múltipla com busca (chips + popover)
+    SeletorCor.tsx        bolinhas de cor do time
+    SemCadastro.tsx       "Sem cadastro: + Fulano" embaixo de um campo de participantes e useCadastrarPessoa()
+    pecas.tsx             links, etiquetas, avatares, ações e menus
+    dados.ts              reexporta lib/pessoas.ts com os nomes antigos
+  busca/                  campo de busca e filtro
+  revisao/                cartão da revisão semanal e contas do retrato
+  configuracoes/          painéis de dados (pasta, backups com restauração, saúde dos dados, lixeira), de preferências e Notificacoes (avisos do Windows)
+lib/
+  tipos.ts                tipos, normalização e helpers (servidor e cliente)
+  armazenamento.ts        TODO acesso a disco (só servidor)
+  migracoes.ts            SCHEMA_APP e MIGRACOES
+  acoes.ts                transformações puras da tarefa (aplicarStatus, comFoco, comLembrete...)
+  lembretes.ts            motor de lembretes (função pura sobre os dados)
+  preferencias.ts         usePref() e useRotina() (localStorage com prefixo nexo:)
+  aparencia.ts            aparência escolhida (cor de destaque da lista ou livre, tons neutros, escuro profundo, cantos, letra, movimento, lateral, fundo), temas prontos e o script do <head>
+  tela-hoje.ts            a tela Hoje sob medida: blocos escondidos, ordem dos painéis, o que vem primeiro e o nome da saudação (useTelaHoje)
+  personalizacao.ts       levar a personalização para outro computador: textoDaPersonalizacao e lerPersonalizacao (funções puras)
+  moldura.ts              barra lateral e barra superior do jeito do usuário: useMoldura(), useRecentes(), abrirPersonalizar()
+  prompts.ts              prompts do Copilot e parser da resposta
+  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e reunião em andamento (localStorage, só cliente)
+  paginas.ts              documentação: árvore de páginas, ordem de leitura, sumário, busca por seção, modelos de página (funções puras)
+  grafo.ts                mapa das páginas: montarGrafo (nós e ligações), disporGrafo (posições, determinístico) e vizinhosDe (funções puras)
+  fechamento.ts           fechamento do dia e daily: montarFechamento, dailyDoFechamento, dailyDaManha, proximoDiaDeTrabalho (funções puras)
+  dependencias.ts         dependências entre tarefas: dependenciasDe, quemDependeDe, criaCiclo, comDependencia, destravouEm (funções puras)
+  recorrencia.ts          tarefas que se repetem: ocorrenciaDevida, proximaOcorrencia, comOcorrenciaAtendida, textoDaRepeticao (funções puras)
+  assuntos.ts             falar com: assuntosCom, contagemPorPessoa, assuntoNovo, comAssuntoResolvido (funções puras)
+  diff.ts                 comparação de versões: diffDeTexto (linhas e palavras), comTrechosRecolhidos (função pura)
+  notificar.ts            avisos do Windows pelo navegador: preferência, permissão e notificar() (só cliente)
+  jornada.ts              rotina e ponto: contarPonto (hora de sair, trabalhado, saldo), resumoDoPlano (hora extra), blocoNoInstante, avisosDoMinuto, bancoDeHoras e as mudanças no dia (funções puras)
+  transcricao.ts          transcrição de vídeo: lerTranscricao (VTT, SRT, texto com tempos), falaNoInstante, emTrechos, busca e promptDoVideo (funções puras)
+  perguntar.ts            perguntar ao Nexo: buscarFontes, promptPergunta, ligarFontes, paginaDaResposta, normalizarConsulta (funções puras)
+  integridade.ts          verificação de integridade: verificarIntegridade(dados, inventário da pasta) (função pura)
+  radar.ts                radar das frentes: montarRadar (saúde, números, movimento, prazos, espera média) e textoDoRadar (função pura)
+  decisoes.ts             registro de decisões: decisoesDe, filtrarDecisoes, decisoesPorMes, textoDasDecisoes (funções puras)
+  copilot.ts              o limite do Copilot: partesDoPrompt (prompt em partes dentro do teto), tamanhoDaParte (transcrições) e os limites oferecidos (funções puras)
+  panorama.ts             panorama da tarefa: promptPanorama, lerPanorama (JSON, títulos, livre), panoramaEmMarkdown, textoDoPanorama, comPanorama, comPassoDoPanorama (funções puras)
+  tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
+  resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
+  reuniao.ts              modo reunião: montarPauta, normalizarReuniao, registroDaReuniao, comReuniao, textoDaPauta, textoDaAta (funções puras)
+  notas.ts                bloco de notas: promptNotas, interpretarNotas (leitor do JSON da IA) e aplicação das propostas
+  texto-rico.ts           Markdown → árvore saneada (analisarMarkdown), paraTextoPlano, regras de imagem, de link, de destaque e de anexo
+  realce.ts               cores do bloco de código na leitura (realce próprio, sem biblioteca)
+  ligacoes.ts             quem cita quem: índice de citações a partir dos links internos (função pura)
+  tags.ts                 tags: inventário das cinco coleções, troca em lote (planoDaTroca, comPlano), tags parecidas (funções puras)
+  checklist.ts            checklist próprio da tarefa: itensDoTexto, comItensNoChecklist, comItemAlternado, comItemEditado, comItemMovido, semItemDoChecklist, progresso e os textos para fora (funções puras)
+  email.ts                colar um e-mail num registro ou numa tarefa nova: lerEmail (cabeçalho do Outlook), dataDoEmail, pessoasDoCampo, textoComoMarkdown, comEmailNoRegistro, registroDoEmail, resumoDoEmail (funções puras)
+  importar-dados.ts       importar um arquivo exportado: lerExportacao, previaDaImportacao, planoDaImportacao, colecaoComPlano, os três modos de conflito (funções puras)
+  links.ts                links e documentos como material de trabalho: um link em várias tarefas, status, trava, páginas e folhas ligadas (funções puras)
+  visor.ts                visores: o que eles aceitam mostrar (só anexo do app), o jeito de ver cada tipo de arquivo (jeitoDeVer), tetos de tamanho, degraus do zoom (funções puras)
+  zip.ts                  leitor de ZIP feito em casa (índice, descompactação com teto) e o mínimo de XML para os arquivos do Office (funções puras)
+  planilha.ts             ler planilha para mostrar: lerXlsx, lerTabelaDeTexto (CSV e TSV), números e datas do Excel, busca e cópia (funções puras)
+  documento.ts            ler o texto de um .docx (blocos) e de um .pptx (slides) (funções puras)
+  jogo.ts                 gamificação: calcularJogo (XP, nível, meta do dia, conquistas), função pura sobre os dados
+  diario.ts               diário: eventos por dia, mapa de atividade, sequência e texto para copiar (função pura)
+  espera.ts               esperando quem: dias esperando, resumo e mensagem de cobrança
+  modelos.ts              modelos de tarefa: passosDoTexto, checklistDoTexto, modeloDaTarefa, registroDosPassos, checklistDoModelo
+  pessoas.ts              diretório unificado (cadastradas + nomes soltos), pessoasDaCategoria, nomesConhecidos
+  importar-pessoas.ts     importador do Outlook sem API (colagem, CSV, vCard, ANSI) e compararComCadastro
+  markdown.ts             espelho .md de cada tarefa
+  resposta.ts             tratar(): erro → 409 (conflito), 423 (somente leitura), 500
+  origem.ts               quem pode falar com o servidor (Host, Sec-Fetch-Site, Origin): a regra do proxy.ts e de recusaDaRota() nas rotas de envio
+  animacoes.ts            presets do motion (suave, mola, lista, subir...)
+  tema.ts                 script que aplica o tema antes da primeira pintura
+  utils.ts                cn() (junta classes do Tailwind)
+proxy.ts                  segurança das telas e da API, menos as três rotas de envio (ver seção 10)
+postcss.config.mjs        Tailwind CSS v4 via @tailwindcss/postcss
+components.json           configuração do kit Shadcn (estilo, aliases)
+next.config.ts            configuração do Next.js
+scripts/                  instalação/atualização sem git (seção 9)
+  baixar-nexo.sh          instalador do Git Bash pela rede (pacote, API ou lista embutida); os blocos COMUM e MANIFESTO são gerados
+  nexo-offline.sh         instalador do Git Bash sem rede, com o projeto embutido (gerado inteiro, não edite)
+  instalar-nexo.ps1       instalador do PowerShell
+  gerar-scripts-de-copia.sh  monta os dois scripts do Git Bash a partir do HEAD; --check confere, --commit faz o commit
+  copia/comum.sh          a parte de CLI comum aos dois instaladores do Git Bash (colada neles pelo gerador)
+  copia/offline.modelo.sh o modelo do nexo-offline.sh
+.githooks/pre-push        barra push para a main com os scripts de cópia velhos (ligar: git config core.hooksPath .githooks)
+testes/documentacao.test.mjs testes da documentação para agentes: o AGENTS.md abaixo do teto, o mapa apontando para arquivos e seções que existem, cada teste descrito aqui
+testes/rodar-testes.mjs   o "npm test": roda todos os testes/*.test.mjs (alguns ao mesmo tempo) e diz quais falharam; npm test -- <nome> roda só alguns
+testes/api.sh             testes de fumaça da API e da segurança
+testes/copia.test.sh      testes dos scripts de cópia sem git (bash testes/copia.test.sh, sem rede)
+testes/e2e.cjs            teste ponta a ponta da interface (Playwright para Node)
+testes/semear.mjs         cenário de demonstração numa pasta de dados vazia e descartável (--so-pessoas: só pessoas e times)
+testes/pessoas.test.mjs   testes das funções puras de pessoas e do importador (node testes/pessoas.test.mjs)
+testes/notas.test.mjs     testes do prompt e do leitor de JSON do bloco de notas (node testes/notas.test.mjs)
+testes/aparencia.test.mjs testes da personalização (cor livre, temas prontos, tela Hoje, código colado) e do script do <head> com valores hostis (node testes/aparencia.test.mjs)
+testes/diario.test.mjs    testes do Diário, de "esperando quem", dos modelos e da sessão de foco (node testes/diario.test.mjs)
+testes/texto-rico.test.mjs testes do leitor de Markdown: formatação, HTML, imagens de fora, links (node testes/texto-rico.test.mjs)
+testes/jogo.test.mjs      testes da gamificação: XP, níveis, meta do dia, conquistas (node testes/jogo.test.mjs)
+testes/ligacoes.test.mjs  testes dos links internos e das citações (node testes/ligacoes.test.mjs)
+testes/reuniao.test.mjs   testes do modo reunião (node testes/reuniao.test.mjs)
+testes/perguntar.test.mjs testes de "Perguntar ao Nexo" (node testes/perguntar.test.mjs)
+testes/radar.test.mjs     testes do Radar das frentes (node testes/radar.test.mjs)
+testes/integridade.test.mjs testes da verificação de integridade (node testes/integridade.test.mjs)
+testes/paginas.test.mjs   testes da árvore de páginas, do sumário, da busca e dos modelos (node testes/paginas.test.mjs)
+testes/grafo.test.mjs     testes do mapa das páginas (node testes/grafo.test.mjs)
+testes/jornada.test.mjs   testes da rotina, do ponto e do banco de horas (node testes/jornada.test.mjs)
+testes/lembretes.test.mjs testes do motor de lembretes e do agrupamento por tarefa (node testes/lembretes.test.mjs)
+testes/fechamento.test.mjs testes do fechamento do dia, da daily e da transcrição no modo reunião
+testes/dependencias.test.mjs testes de dependências, repetição de modelos e "falar com"
+testes/versoes.test.mjs   testes da comparação de versões, do vídeo no Perguntar e das preferências novas
+testes/links.test.mjs     testes dos links em várias tarefas (e do campo antigo), do status, da trava, dos lembretes de chamado, do link interno para folhas e da lista do "#"
+testes/visor.test.mjs     testes do visor de imagem (node testes/visor.test.mjs)
+testes/tags.test.mjs      testes das tags: inventário, renomear, juntar e tirar com a volta, parecidas (node testes/tags.test.mjs)
+testes/checklist.test.mjs testes do checklist da tarefa (node testes/checklist.test.mjs)
+testes/passos.test.mjs    testes dos passos sem repetição (node testes/passos.test.mjs)
+testes/perfis.test.mjs    testes dos perfis de uso (node testes/perfis.test.mjs)
+testes/proxima-acao.test.mjs testes da próxima ação (node testes/proxima-acao.test.mjs)
+testes/decisoes.test.mjs  testes do registro de decisões (node testes/decisoes.test.mjs)
+testes/tempo-status.test.mjs testes do tempo em cada status e da média de espera (node testes/tempo-status.test.mjs)
+testes/resumo-periodo.test.mjs testes do resumo do período e do roteiro do 1:1 (node testes/resumo-periodo.test.mjs)
+testes/panorama.test.mjs  testes do panorama da tarefa (node testes/panorama.test.mjs)
+testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
+testes/auditoria.cjs      auditoria visual das telas nos dois temas (NEXO_URL=... node testes/auditoria.cjs, servidor de teste com o cenário de semear.mjs)
+testes/exemplo.test.mjs   testes dos dados de exemplo (node testes/exemplo.test.mjs)
+testes/ajuda.test.mjs     testes da ajuda de cada tela e dos primeiros passos (node testes/ajuda.test.mjs)
+testes/email.test.mjs     testes de colar um e-mail num registro (node testes/email.test.mjs)
+testes/importar.test.mjs  testes de importar um arquivo exportado (node testes/importar.test.mjs)
+testes/arquivos.test.mjs  testes dos leitores de arquivo: ZIP (inclusive cortado e "zip bomba"), XLSX, CSV, DOCX, PPTX e o jeito de ver cada tipo
+testes/zip-de-teste.mjs   monta na memória ZIP, XLSX, DOCX, PPTX e PDF de exemplo para os testes (só para teste: o app nunca escreve ZIP)
+testes/transcricao.test.mjs testes da leitura de transcrições e do vídeo da página (node testes/transcricao.test.mjs)
+testes/carga.mjs          desempenho com um ano de dados simulados numa pasta vazia; sai com erro se algo passar do teto (--telas mede as telas com Playwright)
+Iniciar Nexo.cmd          abre o Nexo em janela própria (modo aplicativo do Edge) e roda npm start
+```
