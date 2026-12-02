@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { ReactNode } from "react";
 import {
-  ArrowRight, BellRing, CalendarCheck2, Keyboard, Palette, Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Sunrise, Trophy,
+  ArrowRight, BellRing, Bot, CalendarCheck2, Keyboard, Palette, Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Sunrise, Trophy,
   UserRound,
 } from "lucide-react";
 import pacote from "@/package.json";
@@ -16,6 +16,9 @@ import { abrirPlanejarDia } from "@/components/Shell";
 import { OpcoesAparencia } from "@/components/shell/Aparencia";
 import { ATALHOS } from "@/components/shell/navegacao";
 import { useLembretes } from "@/components/useLembretes";
+import { useLimiteDoCopilot } from "@/components/tarefa/CopiarPrompt";
+import { Seletor } from "@/components/ui/select";
+import { LIMITES_DO_COPILOT, nomeDoLimite, normalizarLimite } from "@/lib/copilot";
 import { Button } from "@/components/ui/button";
 import { useJogo } from "@/components/jogo/useJogo";
 import { CampoSwitch, Slider } from "@/components/ui/controles";
@@ -222,6 +225,27 @@ function LinhaRotina({
 
 // A lista oficial mora na moldura (components/shell/navegacao.ts), junto de quem implementa as teclas.
 // Atalhos que começam com G são em sequência: G e depois a letra.
+export function PainelCopilot() {
+  const [limite, mudar] = useLimiteDoCopilot();
+  return (
+    <Painel titulo="Copilot" icone={<Bot />}>
+      <p className="text-[13px] leading-snug text-muted-foreground">
+        O Copilot do navegador tem um teto de caracteres por mensagem e, acima dele, costuma cortar o fim sem avisar. Diga aqui quanto
+        o seu aceita: prompt maior que isso vai em partes, uma de cada vez, e só a última pede a resposta.
+      </p>
+      <div data-slot="limite-copilot-config" className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-[13px]">O seu Copilot aceita</span>
+        <Seletor aria-label="Quanto o seu Copilot aceita por mensagem" valor={String(limite)}
+          aoMudar={(v) => mudar(normalizarLimite(Number(v)))} className="w-auto"
+          opcoes={LIMITES_DO_COPILOT.map((l) => ({ valor: String(l), rotulo: nomeDoLimite(l) }))} />
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Não sabe? Deixe 10.000. Se o Copilot avisar que a mensagem é longa demais, escolha um número menor. Fica guardado só neste navegador.
+      </p>
+    </Painel>
+  );
+}
+
 export function PainelAtalhos() {
   return (
     <Painel titulo="Atalhos de teclado" icone={<Keyboard />} corpoClassName="@container">

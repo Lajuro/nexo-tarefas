@@ -29,6 +29,8 @@ import { mediaDeEspera } from "@/lib/tempo-status";
 import { paraTextoPlano } from "@/lib/texto-rico";
 import { Categoria, Registro, Tarefa, dataCurta, hojeISO } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
+import { CopiarPrompt, useLimiteDoCopilot } from "@/components/tarefa/CopiarPrompt";
+import { partesDoPrompt } from "@/lib/copilot";
 
 type Periodo = "7" | "15" | "30" | "mes" | "livre";
 type Agrupar = "dia" | "tarefa";
@@ -140,6 +142,8 @@ export default function Relatorios() {
     return () => clearTimeout(t);
   }, [copiado]);
 
+  const [limite] = useLimiteDoCopilot();
+  const emPartes = useMemo(() => partesDoPrompt(prompt, limite).length > 1, [prompt, limite]);
   if (!dados) return null;
 
   const mudarPeriodo = (v: Periodo) => {
@@ -244,7 +248,7 @@ export default function Relatorios() {
             <span className="ml-auto hidden text-xs text-muted-foreground xl:inline">
               Cole no Copilot do navegador. A resposta não fica salva no Nexo.
             </span>
-            <Button
+            {!emPartes && <Button
               data-slot="copiar-prompt"
               data-copiado={copiado || undefined}
               disabled={!itens.length}
@@ -267,8 +271,13 @@ export default function Relatorios() {
               <span className="rounded-full bg-black/20 px-1.5 text-xs leading-[18px] font-semibold tabular-nums">
                 {plural(itens.length, "registro", "registros")}
               </span>
-            </Button>
+            </Button>}
           </div>
+          {emPartes && itens.length > 0 && (
+            <div className="border-t px-4 py-3">
+              <CopiarPrompt prompt={prompt} slot="copiar-prompt" mostrarTamanho={false} />
+            </div>
+          )}
           <CollapsibleContent>
             <pre data-slot="previa-prompt" className="max-h-96 overflow-auto rounded-b-xl border-t bg-muted/20 p-4 font-mono text-xs leading-relaxed text-foreground/80 texto-pre">
               {prompt}

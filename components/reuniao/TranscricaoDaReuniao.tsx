@@ -8,35 +8,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, FileText, Paperclip } from "lucide-react";
-import { Modal, copiarTexto } from "@/components/comum";
+import { Modal } from "@/components/comum";
 import { useNexo } from "@/components/Provider";
 import { useFecharComCuidado } from "@/components/Raiz";
-import { BlocoCopilot, IconeCopiar, PassoCopilot, useCopiado } from "@/components/tarefa/Copilot";
+import { BlocoCopilot, PassoCopilot } from "@/components/tarefa/Copilot";
+import { ColarDoCopilot, CopiarPrompt, LimiteDoCopilot, useLimiteDoCopilot } from "@/components/tarefa/CopiarPrompt";
 import { Button } from "@/components/ui/button";
 import { AreaArquivo } from "@/components/ui/chips";
 import { Textarea } from "@/components/ui/input";
 import { promptTranscricao, interpretarResposta } from "@/lib/prompts";
 import { type Reuniao, comRespostaDaTranscricao } from "@/lib/reuniao";
 import type { PassoAberto } from "@/lib/lembretes";
+import { tamanhoDaParte } from "@/lib/copilot";
 import { lerTranscricao, partesDaTranscricao, quemFala } from "@/lib/transcricao";
 import { type Categoria, type Tarefa, hojeISO } from "@/lib/tipos";
 
-/** Cabe no Copilot do navegador com folga para o contexto da tarefa. */
-const TAMANHO_DA_PARTE = 11_000;
-
-function BotaoCopiarParte({ texto, aoCopiar, rotulo }: { texto: string; aoCopiar: () => void; rotulo: string }) {
-  const [copiado, marcar] = useCopiado();
-  const { toast } = useNexo();
-  return (
-    <Button variant="outline" size="sm" data-slot="copiar-parte"
-      onClick={async () => {
-        if (await copiarTexto(texto)) { marcar(); aoCopiar(); toast("Prompt copiado. Agora cole no Copilot."); }
-        else toast("Não consegui copiar automaticamente.", "erro");
-      }}>
-      <IconeCopiar copiado={copiado} /> {rotulo}
-    </Button>
-  );
-}
 
 export function TranscricaoDaReuniao({
   aberto, fechar, tarefa, categoria, reuniao, passosDaTarefa, aoAplicar,
@@ -56,14 +42,18 @@ export function TranscricaoDaReuniao({
     setBruto(""); setArquivo(null); setRespostas([]); setCopiadas([]); setAplicando(false);
   }, [aberto]);
 
+  const [limite] = useLimiteDoCopilot();
   const falas = useMemo(() => lerTranscricao(bruto), [bruto]);
-  const partes = useMemo(() => partesDaTranscricao(falas, TAMANHO_DA_PARTE), [falas]);
   const quem = useMemo(() => quemFala(falas).map((x) => x.quem), [falas]);
+  const participantes = useMemo(() => [...new Set([...reuniao.participantes, ...quem])], [reuniao.participantes, quem]);
+  // cada parte leva a transcrição que cabe no que o Copilot aceita, descontado o resto do prompt (3.28)
+  const partes = useMemo(() => {
+    const resto = promptTranscricao(tarefa, categoria, "", { titulo: reuniao.titulo, participantes, numero: 9, total: 9 }).length;
+    return partesDaTranscricao(falas, tamanhoDaParte(limite, resto));
+  }, [falas, limite, tarefa, categoria, reuniao.titulo, participantes]);
   const prompts = useMemo(
-    () => partes.map((p, i) => promptTranscricao(tarefa, categoria, p, {
-      titulo: reuniao.titulo, participantes: [...new Set([...reuniao.participantes, ...quem])], numero: i + 1, total: partes.length,
-    })),
-    [partes, tarefa, categoria, reuniao.titulo, reuniao.participantes, quem],
+    () => partes.map((p, i) => promptTranscricao(tarefa, categoria, p, { titulo: reuniao.titulo, participantes, numero: i + 1, total: partes.length })),
+    [partes, tarefa, categoria, reuniao.titulo, participantes],
   );
 
   const lerArquivo = async (f: File | null) => {
@@ -137,6 +127,7 @@ export function TranscricaoDaReuniao({
             <span className="inline-flex items-center gap-1"><FileText className="size-3.5" /> {falas.length} {falas.length === 1 ? "trecho" : "trechos"}</span>
             {quem.length > 0 && <span>Falaram: {quem.slice(0, 6).join(", ")}{quem.length > 6 ? ` e mais ${quem.length - 6}` : ""}</span>}
             {partes.length > 1 && <span className="text-alerta">Longa demais para um prompt só: vai em {partes.length} partes.</span>}
+            {partes.length > 1 && <LimiteDoCopilot />}
           </p>
         )}
 
@@ -144,13 +135,11 @@ export function TranscricaoDaReuniao({
           <BlocoCopilot titulo="Organizar com o Copilot" descricao="Para cada parte: copie o prompt, cole no Copilot e traga a resposta de volta.">
             {partes.map((_, i) => (
               <PassoCopilot key={i} n={i + 1} ultimo={i === partes.length - 1} feito={!!respostas[i]?.trim()}
-                titulo={partes.length > 1 ? `Parte ${i + 1} de ${partes.length}` : "Copie o prompt e cole a resposta"}>
+                titulo={partes.length > 1 ? `Parte ${i + 1} de ${partes.length}` : "Copie o prompt e cole a resposta"}
+                acao={<ColarDoCopilot prompt={prompts[i]} aoColar={(t) => setRespostas((rs) => { const n = [...rs]; n[i] = t; return n; })} />}>
                 <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <BotaoCopiarParte texto={prompts[i]} rotulo={copiadas.includes(i) ? "Copiar de novo" : "Copiar prompt"}
-                      aoCopiar={() => setCopiadas((c) => [...new Set([...c, i])])} />
-                    <span className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">{prompts[i].length.toLocaleString("pt-BR")} caracteres</span>
-                  </div>
+                  <CopiarPrompt prompt={prompts[i]} slot="copiar-parte" variante="outline" rotulo={copiadas.includes(i) ? "Copiar de novo" : "Copiar prompt"}
+                    aoCopiar={(p, n) => p === n - 1 && setCopiadas((c) => [...new Set([...c, i])])} />
                   <Textarea data-slot="resposta-transcricao" rows={4} className="max-h-[28vh] min-h-24"
                     value={respostas[i] ?? ""} aria-label={`Resposta do Copilot, parte ${i + 1}`}
                     placeholder="Cole aqui a resposta do Copilot..."

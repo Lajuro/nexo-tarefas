@@ -1,14 +1,15 @@
 "use client";
 
-import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, ClipboardPaste, History, ListChecks, Mail, PencilLine, RefreshCw, Undo2, WandSparkles, X } from "lucide-react";
 import { useNexo } from "./Provider";
 import { useConfirmar } from "./Raiz";
-import { Campo, ChipsInput, IconeTipo, LinhaCampos, Modal, SeletorPrioridade, copiarTexto, opcoesStatus } from "./comum";
+import { Campo, ChipsInput, IconeTipo, LinhaCampos, Modal, SeletorPrioridade, opcoesStatus } from "./comum";
 import { SemCadastro } from "./pessoas/SemCadastro";
 import { ColarEmail } from "./tarefa/ColarEmail";
-import { BlocoCopilot, IconeCopiar, PassoCopilot, useCopiado } from "./tarefa/Copilot";
+import { BlocoCopilot, PassoCopilot } from "./tarefa/Copilot";
+import { ColarDoCopilot, CopiarPrompt } from "./tarefa/CopiarPrompt";
 import { Button } from "@/components/ui/button";
 import { EditorRico } from "@/components/editor/EditorRico";
 import { Input, Textarea } from "@/components/ui/input";
@@ -123,7 +124,6 @@ export function RegistroEditor({
   const [verAtualizar, setVerAtualizar] = useState(false);
   const [colandoEmail, setColandoEmail] = useState(false);
   const campoResumo = useRef<HTMLTextAreaElement>(null);
-  const [copiado, marcarCopiado] = useCopiado();
   const inicial = useRef("");
   const relogioRealce = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Rascunho automático (lib/rascunhos.ts): o que foi digitado e ainda não foi salvo.
@@ -220,17 +220,9 @@ export function RegistroEditor({
   const mudou = aberto && atual !== inicial.current;
   const registroMudouDepois = !!registro && !!recuperado?.baseAtualizadoEm && recuperado.baseAtualizadoEm !== registro.atualizadoEm;
 
-  async function copiarPrompt() {
-    if (!r.anotacoes.trim()) toast("Dica: escreva suas anotações brutas antes, o prompt usa elas.", "info");
-    const ok = await copiarTexto(promptRegistro(tarefa, cat, r));
-    if (ok) {
-      // O retorno aparece no próprio passo (o aviso flutuante cobriria o botão de salvar).
-      marcarCopiado();
-      setJaCopiou(true);
-    } else {
-      toast("Não consegui copiar o prompt. Tente de novo.", "erro");
-    }
-  }
+  // O prompt acompanha o que está sendo digitado, sem pesar a digitação: é refeito com o valor adiado.
+  const rAdiado = useDeferredValue(r);
+  const prompt = useMemo(() => (aberto ? promptRegistro(tarefa, cat, rAdiado) : ""), [aberto, tarefa, cat, rAdiado]);
 
   function preencher() {
     const res = interpretarResposta(colado);
@@ -514,19 +506,23 @@ export function RegistroEditor({
         <div data-slot="editor-organizado" className="flex min-w-0 flex-col gap-3 border-t bg-muted/30 p-5 lg:min-h-0 lg:flex-1 lg:basis-0 lg:overflow-y-auto lg:border-t-0 lg:border-l">
           <BlocoCopilot descricao="Sem API: o Nexo monta o prompt, você cola no Copilot do navegador e traz a resposta.">
             <PassoCopilot n={1} titulo="Copiar o prompt com o contexto da tarefa" feito={jaCopiou}>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <Button data-slot="copiar-prompt-registro" onClick={copiarPrompt}>
-                  <IconeCopiar copiado={copiado} /> Copiar prompt para o Copilot
-                </Button>
-                {jaCopiou && (
+              <CopiarPrompt prompt={prompt} slot="copiar-prompt-registro" rotulo="Copiar prompt para o Copilot" mostrarTamanho={false}
+                // o retorno aparece no próprio passo (o aviso flutuante cobriria o botão de salvar)
+                avisar={false}
+                aoCopiar={(i, n) => {
+                  if (i === 0 && !r.anotacoes.trim()) toast("Dica: escreva suas anotações brutas antes, o prompt usa elas.", "info");
+                  if (i === n - 1) setJaCopiou(true);
+                }}
+                className="gap-x-3 gap-y-1.5"
+                extra={jaCopiou && (
                   <motion.span data-slot="retorno-copia" role="status" initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }}
                     className="text-xs text-sucesso">
                     Prompt copiado. Cole no Copilot e traga a resposta pra cá.
                   </motion.span>
-                )}
-              </div>
+                )} />
             </PassoCopilot>
-            <PassoCopilot n={2} titulo="Colar a resposta do Copilot" feito={temResposta}>
+            <PassoCopilot n={2} titulo="Colar a resposta do Copilot" feito={temResposta}
+              acao={<ColarDoCopilot prompt={prompt} aoColar={(t) => { setColado(t); setPreenchido(null); setJaAbertos([]); }} />}>
               <Textarea
                 rows={3}
                 value={colado}

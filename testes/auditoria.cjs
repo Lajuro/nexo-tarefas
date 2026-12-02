@@ -134,7 +134,7 @@ const AUDITORIA = () => {
     ["paginas", "/paginas"], ["perguntar", "/perguntar"], ["categorias", "/categorias"], ["tags", "/categorias?aba=tags"], ["categoria", `/categorias/${cat.id}`],
     ["pessoas", "/pessoas"], ...(pessoa ? [["pessoa", `/pessoas?p=${encodeURIComponent(pessoa.nome)}`]] : []), ["links", "/links"],
     ["radar", "/radar"], ["diario", "/diario"], ["decisoes", "/decisoes"], ["revisao", "/revisao"], ["relatorios", "/relatorios"], ["conquistas", "/conquistas"],
-    ["configuracoes", "/configuracoes"], ["busca", "/busca?q=scan"],
+    ["configuracoes", "/configuracoes"], ["configuracoes-trabalho", "/configuracoes?aba=trabalho"], ["configuracoes-aparencia", "/configuracoes?aba=aparencia"], ["busca", "/busca?q=scan"],
   ].filter(([nome]) => !filtro || nome.includes(filtro));
 
   const relatorio = [];

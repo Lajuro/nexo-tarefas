@@ -65,8 +65,8 @@ const comum = tarefa("com1", "Organizar a pasta", { prioridade: 3 });
 // ---------- a ordem ----------
 
 teste("nada aberto: não há próxima ação", () => {
-  assert.deepEqual(PA.proximaAcao(entrada([])), { agora: null, depois: [] });
-  assert.deepEqual(PA.proximaAcao(entrada([tarefa("f", "Fechada", { status: "concluida" })])), { agora: null, depois: [] });
+  assert.deepEqual(PA.proximaAcao(entrada([])), { agora: null, depois: [], pausa: null });
+  assert.deepEqual(PA.proximaAcao(entrada([tarefa("f", "Fechada", { status: "concluida" })])), { agora: null, depois: [], pausa: null });
 });
 
 teste("5. foco escolhido e nada estourado: o próximo passo seu no foco, com o botão de concluir", () => {
@@ -163,17 +163,48 @@ teste("3. o bloco de agora na rotina vale mais que os lembretes, e o que é crí
   assert.match(r.agora.motivo, /Próximo passo: Passo de Organizar a pasta/);
   assert.match(r.agora.motivo, /1 tarefa com prazo estourado espera/);
   assert.deepEqual(r.agora.comando, { tipo: "abrir_tarefa", tarefaId: "com1" });
+  // o passo citado no motivo se conclui pelo segundo botão, e a frase termina com ponto antes da próxima
+  assert.equal(r.agora.outro.rotulo, "Concluir o passo");
+  assert.equal(r.agora.outro.comando.tipo, "concluir_passo");
+  assert.match(r.agora.motivo, /Organizar a pasta\. 1 tarefa/);
+  // bloco da tarefa em foco: o passo dela não volta em "Depois disso"
+  const doFoco = PA.proximaAcao(entrada([emFoco], { blocos: [bloco("b5", "09:30", "11:00", "Relatório", { tipo: "tarefa", tarefaId: "foco1" })] }));
+  assert.equal(doFoco.agora.tipo, "bloco");
+  assert.ok(!doFoco.depois.some((a) => a.tipo === "passo" && a.tarefaId === "foco1"), "o passo do bloco apareceu de novo em depois");
+  // bloco de tarefa sem passo do usuário continua com "Ver a rotina"
+  const semPasso = PA.proximaAcao(entrada([tarefa("sp1", "Sem passo", { registros: [] })], { blocos: [bloco("b6", "09:30", "11:00", "Sem passo", { tipo: "tarefa", tarefaId: "sp1" })] }));
+  assert.equal(semPasso.agora.outro.rotulo, "Ver a rotina");
   // bloco sem tarefa leva à rotina; bloco marcado como feito ou fora do horário não conta
   assert.deepEqual(PA.proximaAcao(entrada([comum], { blocos: [bloco("b3", "09:00", "10:30", "Chamados")] })).agora.comando, { tipo: "rotina" });
   assert.notEqual(PA.proximaAcao(entrada([emFoco], { blocos: [bloco("b4", "09:00", "10:30", "Feito", { feito: true })] })).agora.tipo, "bloco");
   assert.notEqual(PA.proximaAcao(entrada([emFoco], { blocos, agoraMin: m("11:00") })).agora.tipo, "bloco");
 });
 
-teste("3. na pausa da rotina, a próxima ação é a pausa", () => {
+teste("3. na pausa da rotina, a pausa vem à parte e a próxima ação é o que fazer na volta (3.28)", () => {
   const r = PA.proximaAcao(entrada([emFoco, atrasada], { blocos: [bloco("alm", "09:45", "10:45", "Almoço", { tipo: "pausa" })] }));
-  assert.equal(r.agora.tipo, "pausa");
-  assert.equal(r.agora.titulo, "Almoço");
-  assert.equal(r.depois[0].tipo, "critico");
+  assert.deepEqual(r.pausa, { titulo: "Almoço", fim: "10:45", resta: "45 min" });
+  assert.notEqual(r.agora.tipo, "pausa");
+  assert.equal(r.agora.tipo, "critico");
+  assert.ok(![r.agora, ...r.depois].some((a) => a.tipo === "pausa"), "a pausa não pode ser uma ação");
+  // pausa e um bloco de trabalho ao mesmo tempo: o bloco é a ação, a pausa continua à parte
+  const junto = PA.proximaAcao(entrada([emFoco], { blocos: [bloco("alm", "09:45", "10:45", "Almoço", { tipo: "pausa" }), bloco("ch", "09:00", "11:00", "Chamados")] }));
+  assert.equal(junto.agora.tipo, "bloco");
+  assert.equal(junto.pausa.titulo, "Almoço");
+  // sem pausa: null
+  assert.equal(PA.proximaAcao(entrada([emFoco])).pausa, null);
+});
+
+teste("o lembrete que já está à vista logo abaixo não se repete em \"depois\" (3.28)", () => {
+  const outraAtrasada = { ...atrasada, id: "atr2", titulo: "Outra atrasada" };
+  const sem = PA.proximaAcao(entrada([emFoco, atrasada, outraAtrasada]));
+  const tarefasDosCriticos = sem.depois.filter((a) => a.tipo === "critico").map((a) => a.tarefaId);
+  assert.ok(tarefasDosCriticos.length >= 1, "o cenário precisa de um crítico em depois");
+  const com = PA.proximaAcao(entrada([emFoco, atrasada, outraAtrasada], { jaAVista: [sem.agora.tarefaId, ...tarefasDosCriticos] }));
+  assert.equal(com.agora.chave, sem.agora.chave, "a próxima ação não muda");
+  assert.ok(!com.depois.some((a) => a.tipo === "critico" && tarefasDosCriticos.includes(a.tarefaId)), "o crítico à vista se repetiu");
+  // o passo da tarefa em foco fica, mesmo que ela esteja à vista
+  const passo = PA.proximaAcao(entrada([emFoco, atrasada], { jaAVista: [emFoco.id, atrasada.id] }));
+  assert.ok([passo.agora, ...passo.depois].some((a) => a.tipo === "passo"), "o passo do foco sumiu");
 });
 
 teste("1 e 2. reunião acontecendo e reunião em até 15 minutos vêm antes de tudo", () => {

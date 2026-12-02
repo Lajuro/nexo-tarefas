@@ -1857,7 +1857,7 @@ async function main() {
     await pg.goto(B + "/");
     await pg.locator("[data-slot=meta-hoje]").waitFor();
     // desligar esconde tudo, sem tocar nos dados
-    await pg.goto(B + "/configuracoes");
+    await pg.goto(B + "/configuracoes?aba=aparencia");
     await pg.locator("[data-slot=painel-jogo]").getByRole("switch").first().click();
     await pg.locator("[data-slot=nivel-lateral]").waitFor({ state: "detached" });
     // com a gamificação desligada, a aba Conquistas some das abas de Acompanhar
@@ -2210,7 +2210,7 @@ async function main() {
     await pg.keyboard.press("Enter");
     await pg.getByText("criaria um ciclo").first().waitFor();
     // modelo que se repete todo dia: vira lembrete com "Criar agora" e "Pular esta vez"
-    await pg.goto(`${B}/configuracoes`);
+    await pg.goto(`${B}/configuracoes?aba=trabalho`);
     await pg.locator("[data-slot=novo-modelo]").click();
     await pg.getByLabel("Nome do modelo").fill("Conferir os alertas");
     await pg.getByLabel("Como o modelo se repete").click();
@@ -2829,7 +2829,7 @@ async function main() {
     };
 
     // ---- o modelo ganha um checklist: um item por linha, sem marca de lista e sem repetir ----
-    await pg.goto(`${B}/configuracoes`);
+    await pg.goto(`${B}/configuracoes?aba=trabalho`);
     await pg.locator("[data-slot=novo-modelo]").click();
     const fm = dialogo();
     await fm.getByLabel("Nome do modelo").fill("Modelo 318 com checklist");
@@ -3841,6 +3841,56 @@ async function main() {
     await pg.getByRole("button", { name: "Desligar", exact: true }).last().click();
     await pg.locator("[data-slot=copia-extra][data-ligada=nao]").waitFor();
     fs.rmSync(pasta, { recursive: true, force: true });
+  });
+
+  await etapa("3.28: Configurações em abas, prompt em partes no limite do Copilot e colar o que copiei", async () => {
+    // abas: cada painel na sua, e o endereço diz qual está aberta
+    await pg.goto(`${B}/configuracoes`);
+    await pg.locator("[data-slot=aba-configuracoes][data-aba=dados] [data-slot=copia-extra]").waitFor();
+    afirmar((await pg.locator("[data-slot=painel-jogo]").count()) === 0, "a aba Dados mostrou o painel das conquistas");
+    await pg.getByRole("radio", { name: "Trabalho" }).click();
+    await pg.waitForURL(/aba=trabalho/);
+    await pg.locator("[data-slot=aba-configuracoes][data-aba=trabalho] [data-slot=novo-modelo]").waitFor();
+    afirmar((await pg.locator("[data-slot=copia-extra]").count()) === 0, "a aba Trabalho mostrou a cópia extra");
+    // o limite do Copilot: 4.000 caracteres
+    await pg.locator("[data-slot=limite-copilot-config]").getByRole("combobox").click();
+    await pg.getByRole("option", { name: "4.000 caracteres" }).click();
+    afirmar((await pg.evaluate(() => localStorage.getItem("nexo:limiteCopilot"))) === "4000", "o limite do Copilot não foi guardado");
+    await pg.getByRole("radio", { name: "Aparência" }).click();
+    await pg.locator("[data-slot=aba-configuracoes][data-aba=aparencia] [data-slot=painel-jogo]").waitFor();
+
+    // o prompt do relatório passa do limite: vai em partes, cada uma dentro dele, e só a última pede a resposta
+    await pg.goto(`${B}/relatorios`);
+    const partes = pg.locator("[data-slot=prompt-em-partes]");
+    await partes.waitFor();
+    const n = Number(await partes.getAttribute("data-partes"));
+    afirmar(n >= 2, "o prompt grande devia ir em partes");
+    await partes.locator("[data-parte='1']").click();
+    const primeira = await pg.evaluate(() => navigator.clipboard.readText());
+    afirmar(primeira.startsWith(`Vou mandar um pedido em ${n} partes`) && primeira.length <= 4000, "a primeira parte não avisa ou passa do limite");
+    await partes.locator(`[data-parte='${n}']`).click();
+    const ultima = await pg.evaluate(() => navigator.clipboard.readText());
+    afirmar(ultima.startsWith(`Parte ${n} de ${n} (a última)`) && ultima.length <= 4000, "a última parte não pede a resposta ou passa do limite");
+
+    // colar o que copiei: com o prompt ainda copiado, recusa; com a resposta, traz para o campo
+    const t = (await dados()).tarefas.find((x) => x.status !== "concluida" && x.status !== "cancelada");
+    await pg.goto(`${B}/tarefas/${t.id}`);
+    await pg.locator("[data-slot=copilot-tarefa]").click();
+    await pg.getByRole("menuitem", { name: /Panorama da tarefa|Gerar o panorama de novo/ }).click();
+    const d = dialogo();
+    const campo = d.getByLabel("Resposta do Copilot");
+    await campo.waitFor();
+    await pg.evaluate(() => navigator.clipboard.writeText("Parte 1 de 3. Continue guardando, sem responder."));
+    await d.locator("[data-slot=colar-do-copilot]").click();
+    await pg.locator("[data-sonner-toast]", { hasText: "ainda é o prompt" }).first().waitFor();
+    afirmar((await campo.inputValue()) === "", "colou o próprio prompt no lugar da resposta");
+    await pg.evaluate(() => navigator.clipboard.writeText("## SITUAÇÃO ATUAL\nTudo andando.\n## MENSAGEM DE STATUS\nSegue."));
+    await d.locator("[data-slot=colar-do-copilot]").click();
+    await pg.waitForFunction(() => document.querySelector("[role=dialog] [aria-label='Resposta do Copilot']")?.value.includes("Tudo andando"));
+    await campo.fill("");
+    await d.getByRole("button", { name: "Fechar" }).first().click();
+    await d.waitFor({ state: "detached" });
+    await pg.evaluate(() => localStorage.removeItem("nexo:limiteCopilot"));
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

@@ -90,7 +90,7 @@ export function LinhaPendencia({
           compacto
           valor={passo.prazo ?? ""}
           aoMudar={(v) => aoMudarPrazo(p, v || null)}
-          placeholder="Prazo"
+          placeholder="Sem prazo"
           disabled={concluido}
           aria-label={passo.prazo ? `Prazo do passo: ${dataCurta(passo.prazo)}. Clique para mudar.` : "Definir prazo do passo"}
           className={cn(

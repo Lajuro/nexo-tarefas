@@ -31,6 +31,10 @@ import { type BlocoHoje, type LateralHoje, useTelaHoje } from "@/lib/tela-hoje";
 import { hojeISO } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
+// Os rituais do dia têm nome à vista quando o cabeçalho tem espaço (3.28); estreito, ficam só com o ícone e a dica.
+const ROTULO = "hidden @4xl/cabecalho:inline";
+const SO_ICONE = "@max-4xl/cabecalho:w-8 @max-4xl/cabecalho:px-0";
+
 export default function Hoje() {
   const { dados, toast } = useNexo();
   const agora = useAgora();
@@ -55,6 +59,7 @@ export default function Hoje() {
   // Conta por tarefa (uma tarefa atrasada, com passo vencido e sem retorno é uma coisa só): é o mesmo
   // número do sino e do menu.
   const { pedemAtencao } = lembretesDoDia;
+  const aVistaEmPrecisa = useMemo(() => lembretesDoDia.grupos.filter((g) => g.gravidade !== "info" && g.tarefaId).map((g) => g.tarefaId), [lembretesDoDia.grupos]);
   const temCritico = lembretesDoDia.criticos > 0;
   const fraseDoDia =
     pedemAtencao === 0 ? "Tudo em dia" : pedemAtencao === 1 ? "1 tarefa pede sua atenção hoje" : `${pedemAtencao} tarefas pedem sua atenção hoje`;
@@ -69,12 +74,12 @@ export default function Hoje() {
     <>
       {tarefas.length > 0 && (
         <Dica texto="Copia a daily: o que você fez no último dia de trabalho, o que vai fazer hoje e os impedimentos">
-          <Button variant="ghost" size="icon" aria-label="Copiar daily" data-acao="copiar-daily" onClick={copiarDaily}><ClipboardCopy /></Button>
+          <Button variant="ghost" aria-label="Copiar daily" data-acao="copiar-daily" onClick={copiarDaily} className={SO_ICONE}><ClipboardCopy /> <span className={ROTULO}>Copiar daily</span></Button>
         </Dica>
       )}
       {tarefas.length > 0 && (
         <Dica texto="Fechar o dia: o que saiu, o que fica para amanhã e a daily (Shift D)">
-          <Button variant="ghost" size="icon" aria-label="Fechar o dia" data-acao="fechar-o-dia" onClick={() => abrirFecharDia()}><MoonStar /></Button>
+          <Button variant="ghost" aria-label="Fechar o dia" data-acao="fechar-o-dia" onClick={() => abrirFecharDia()} className={SO_ICONE}><MoonStar /> <span className={ROTULO}>Fechar o dia</span></Button>
         </Dica>
       )}
       <Dica texto="Personalizar esta tela: o que aparece, a ordem e o seu nome na saudação">
@@ -142,7 +147,8 @@ export default function Hoje() {
         {/* uma coisa a fazer agora, com o motivo: é por onde o dia anda (3.21) */}
         {mostra("proxima") && (
           <motion.div variants={itemLista} data-bloco="proxima">
-            <ProximaAcao />
+            {/* o lembrete do que "Precisa de você" já mostra logo abaixo não se repete em "Depois disso" (3.28) */}
+            <ProximaAcao jaAVista={mostra("precisa") ? aVistaEmPrecisa : undefined} />
           </motion.div>
         )}
 

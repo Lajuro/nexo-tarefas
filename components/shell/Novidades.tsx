@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
 import {
-  ArrowRight, BookText, DatabaseBackup, CalendarClock, Check, ChevronDown, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, Waypoints, type LucideIcon, Tags } from "lucide-react";
+  ArrowRight, BookText, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, Waypoints, type LucideIcon, Tags } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.27";
+export const VERSAO_NOVIDADES = "3.28";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.28", icone: ClipboardPaste, titulo: "O Copilot sem cortar o fim, e menos coisa repetida na tela", texto: "Prompt maior do que o seu Copilot aceita vai em partes numeradas, e só a última pede a resposta. Todo lugar de colar a resposta tem o botão \"Colar o que copiei\". A tela Hoje deixou de repetir o que já está nela, e Configurações ficou em três abas.", href: "/configuracoes?aba=trabalho", rotulo: "Ver o limite do Copilot",
+    pontos: [
+      "O Copilot do navegador corta o fim de uma mensagem longa sem avisar. Em Configurações > Trabalho você diz quanto o seu aceita (o padrão é 10.000 caracteres) e o prompt que passa disso vai em partes, cada uma com o aviso de qual é.",
+      "\"Colar o que copiei\" ao lado de cada campo de resposta: traz o que você copiou no Copilot sem precisar clicar no campo. Se o que está copiado ainda é o prompt, ele avisa em vez de colar.",
+      "Transcrições de reunião e de vídeo são divididas no tamanho que o seu Copilot aceita, não mais num tamanho fixo.",
+      "Tela Hoje: a pausa em andamento aparece numa faixa própria, e a Próxima ação não repete o que já está em \"Precisa de você\". Copiar daily e Fechar o dia voltaram a ter nome.",
+      "Configurações em três abas: Dados, Trabalho e Aparência.",
+    ] },
   { versao: "3.27", icone: DatabaseBackup, titulo: "Seus dados mais protegidos", texto: "Duas abas gravando ao mesmo tempo não perdem mais uma das mudanças; uma mudança feita em outro lugar não faz mais você refazer o clique; voltar à janela do Nexo traz o que mudou no outro PC; e dá para guardar uma cópia extra dos dados fora do OneDrive.", href: "/configuracoes", rotulo: "Abrir Configurações",
     pontos: [
       "Corrigido: duas gravações da mesma tarefa ao mesmo tempo (o Nexo aberto em duas janelas, por exemplo) podiam passar as duas, e uma sumia sem aviso. Agora uma entra e a outra é avisada.",
@@ -111,7 +119,7 @@ const NOVIDADES: Novidade[] = [
       "Daqui para a frente: a resposta do Copilot no registro, as propostas do bloco de notas e o modo reunião não criam de novo um passo que já está em aberto na tarefa. A tela diz quantos ficaram de fora e deixa criar mesmo assim.",
       "Cobrança por pessoa: em Pendências, agrupado por pessoa, cada grupo tem \"Copiar mensagem\" com tudo o que está com ela, e \"Copiar todas\" junta uma mensagem por pessoa. \"Marina\" e \"Marina Souza\" viram um grupo só quando o cadastro diz que são a mesma pessoa.",
     ] },
-  { versao: "3.18", icone: SquarePen, titulo: "A tarefa nasce pronta: do modelo com checklist ou de um e-mail", texto: "O modelo de tarefa agora guarda também um checklist, e a tarefa criada por ele já nasce com a lista do que precisa para ficar pronta. E a nova tarefa pode partir de um e-mail colado: o assunto vira o título e o e-mail entra como o primeiro registro da linha do tempo, na data em que foi enviado.", href: "/configuracoes", rotulo: "Ver os modelos",
+  { versao: "3.18", icone: SquarePen, titulo: "A tarefa nasce pronta: do modelo com checklist ou de um e-mail", texto: "O modelo de tarefa agora guarda também um checklist, e a tarefa criada por ele já nasce com a lista do que precisa para ficar pronta. E a nova tarefa pode partir de um e-mail colado: o assunto vira o título e o e-mail entra como o primeiro registro da linha do tempo, na data em que foi enviado.", href: "/configuracoes?aba=trabalho", rotulo: "Ver os modelos",
     pontos: [
       "Modelo com checklist: ao editar um modelo, o campo \"Checklist de sempre\" recebe um item por linha. Salvar uma tarefa como modelo leva o checklist dela.",
       "Na nova tarefa, o checklist do modelo aparece para você desmarcar o que não vale desta vez, como já era com os passos.",
@@ -186,7 +194,7 @@ const NOVIDADES: Novidade[] = [
   { versao: "3.8", icone: ListChecks, titulo: "Várias tarefas de uma vez", texto: "Selecione com Ctrl + clique ou X e mude status, prioridade, categoria, prazo ou foco de todas juntas. Visões salvas guardam seus filtros, e J/K andam pela lista.", href: "/tarefas", rotulo: "Ir para Tarefas" },
   { versao: "3.8", icone: FileAudio, titulo: "Transcrição do Teams na reunião", texto: "Cole a transcrição no modo reunião: o Copilot organiza e decisões, passos e impedimentos já entram na captura. O texto original fica anexado.", href: "/tarefas", rotulo: "Abrir uma tarefa" },
   { versao: "3.8", icone: Link2, titulo: "Dependências, repetição e falar com", texto: "Ligue uma tarefa a outra e saiba quando ela destravou. Modelos que se repetem lembram de criar a tarefa. E anote o que levar para a próxima conversa com cada pessoa.", href: "/pessoas", rotulo: "Abrir Pessoas" },
-  { versao: "3.8", icone: Printer, titulo: "Imprimir, comparar e avisar", texto: "Tarefa e categoria em PDF para o gestor, comparação entre versões de uma página, busca dentro das transcrições e avisos do Windows (ligue em Configurações).", href: "/configuracoes", rotulo: "Abrir Configurações" },
+  { versao: "3.8", icone: Printer, titulo: "Imprimir, comparar e avisar", texto: "Tarefa e categoria em PDF para o gestor, comparação entre versões de uma página, busca dentro das transcrições e avisos do Windows (ligue em Configurações).", href: "/configuracoes?aba=trabalho", rotulo: "Abrir Configurações" },
   { versao: "3.7", icone: PanelTop, titulo: "Página da tarefa mais enxuta", texto: "A linha do tempo começa logo abaixo das propriedades. Panorama e Preparar próxima reunião estão no botão Copilot do cabeçalho. Categoria e tags agora mudam ali mesmo, e cada registro tem o botão \"...\" com todas as ações, também pelo teclado.", href: "/tarefas", rotulo: "Ir para Tarefas" },
   { versao: "3.6", icone: Sparkles, titulo: "Hoje mais direto e letras maiores", texto: "A tela Hoje abre com o que precisa de você, uma linha por tarefa com os motivos dentro, e o sino conta tarefas, não avisos. As letras miúdas cresceram, os prazos ficaram mais legíveis e cada coisa passou a ter um nome só: categoria, passo, lembrete de voltar.", href: "/", rotulo: "Abrir a tela Hoje" },
   { versao: "3.5", icone: CalendarClock, titulo: "Rotina: o dia em blocos e a hora de sair", texto: "Reserve horários para tarefas, chamados e pausas, e o app avisa o que é para fazer agora. Registre a entrada e ele diz a que horas você sai, com banco de horas da semana e do mês.", href: "/rotina", rotulo: "Abrir a Rotina" },
@@ -226,7 +234,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "Gravações ao mesmo tempo não se perdem mais, o clique não se perde num conflito e há uma cópia extra dos dados fora do OneDrive.",
+          description: "Prompt grande vai em partes no tamanho que o seu Copilot aceita, há um botão de colar a resposta e a tela Hoje repete menos.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

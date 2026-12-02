@@ -2,10 +2,10 @@
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { Modal, copiarTexto } from "./comum";
-import { useNexo } from "./Provider";
+import { Modal } from "./comum";
 import { useFecharComCuidado } from "./Raiz";
-import { BlocoCopilot, IconeCopiar, PassoCopilot, useCopiado } from "./tarefa/Copilot";
+import { BlocoCopilot, PassoCopilot } from "./tarefa/Copilot";
+import { ColarDoCopilot, CopiarPrompt } from "./tarefa/CopiarPrompt";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/diversos";
@@ -25,12 +25,10 @@ export function PromptModal({
   analisar?: (resposta: string) => { podeSalvar: boolean; conteudo: ReactNode };
   placeholder?: string; className?: string;
 }) {
-  const { toast } = useNexo();
   const [resposta, setResposta] = useState("");
   const [verPrompt, setVerPrompt] = useState(false);
   const [jaCopiou, setJaCopiou] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [copiado, marcarCopiado] = useCopiado();
   const analise = useMemo(() => (analisar && resposta.trim() ? analisar(resposta) : null), [analisar, resposta]);
   const podeSalvar = !!resposta.trim() && (analise ? analise.podeSalvar : true);
 
@@ -42,17 +40,6 @@ export function PromptModal({
       setSalvando(false);
     }
   }, [aberto]);
-
-  const copiar = async () => {
-    if (await copiarTexto(prompt)) {
-      marcarCopiado();
-      setJaCopiou(true);
-      toast("Prompt copiado. Agora cole no Copilot.");
-    } else {
-      setVerPrompt(true);
-      toast("Não consegui copiar automaticamente. Selecione o texto do prompt e copie.", "erro");
-    }
-  };
 
   const salvar = async () => {
     if (!aoSalvarResposta || !podeSalvar || salvando) return;
@@ -88,20 +75,15 @@ export function PromptModal({
       <BlocoCopilot titulo="Copilot" descricao="O Nexo monta o prompt com o contexto. Você só copia e cola.">
         <PassoCopilot n={1} titulo="Copie o prompt e cole no Copilot" feito={jaCopiou}>
           <Collapsible open={verPrompt} onOpenChange={setVerPrompt}>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={copiar}>
-                <IconeCopiar copiado={copiado} /> Copiar prompt
-              </Button>
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" className="group/ver">
-                  <ChevronRight className="transition-transform duration-200 group-data-[state=open]/ver:rotate-90" />
-                  {verPrompt ? "Esconder prompt" : "Ver prompt"}
-                </Button>
-              </CollapsibleTrigger>
-              <span data-slot="tamanho-prompt" className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">
-                {prompt.length.toLocaleString("pt-BR")} caracteres
-              </span>
-            </div>
+            <CopiarPrompt prompt={prompt} aoCopiar={(i, n) => i === n - 1 && setJaCopiou(true)} aoFalhar={() => setVerPrompt(true)}
+              extra={
+                <CollapsibleTrigger asChild>
+                  <Button variant="ghost" className="group/ver">
+                    <ChevronRight className="transition-transform duration-200 group-data-[state=open]/ver:rotate-90" />
+                    {verPrompt ? "Esconder prompt" : "Ver prompt"}
+                  </Button>
+                </CollapsibleTrigger>
+              } />
             <CollapsibleContent>
               <pre data-slot="previa-prompt" tabIndex={0}
                 className="mt-2.5 max-h-64 overflow-auto rounded-lg border bg-card p-3 font-mono text-[11.5px] leading-relaxed text-muted-foreground outline-none texto-pre focus-visible:ring-[3px] focus-visible:ring-ring/25 dark:bg-input/20">
@@ -112,7 +94,8 @@ export function PromptModal({
         </PassoCopilot>
 
         {aoSalvarResposta ? (
-          <PassoCopilot n={2} titulo="Cole aqui a resposta do Copilot" feito={!!resposta.trim()} ultimo>
+          <PassoCopilot n={2} titulo="Cole aqui a resposta do Copilot" feito={!!resposta.trim()} ultimo
+            acao={<ColarDoCopilot prompt={prompt} aoColar={setResposta} />}>
             <Textarea
               rows={9}
               value={resposta}

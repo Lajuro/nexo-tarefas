@@ -80,9 +80,9 @@ export function BlocoCopilot({
 
 /** Um passo numerado, ligado ao próximo por uma linha. `feito` troca o número por um visto. */
 export function PassoCopilot({
-  n, titulo, feito, ultimo, children,
+  n, titulo, feito, ultimo, acao, children,
 }: {
-  n: number; titulo: ReactNode; feito?: boolean; ultimo?: boolean; children?: ReactNode;
+  n: number; titulo: ReactNode; feito?: boolean; ultimo?: boolean; acao?: ReactNode; children?: ReactNode;
 }) {
   return (
     <li data-slot="passo-copilot" data-feito={feito || undefined} className="flex gap-3">
@@ -102,7 +102,10 @@ export function PassoCopilot({
         {!ultimo && <span aria-hidden className={cn("mt-1 w-px flex-1 transition-colors duration-200", feito ? "bg-sucesso/50" : "bg-primary/20")} />}
       </div>
       <div className={cn("min-w-0 flex-1", !ultimo && "pb-4")}>
-        <div className="flex min-h-6 items-center text-[13px] font-medium sem-selecao">{titulo}</div>
+        <div className="flex min-h-6 items-center gap-2 text-[13px] font-medium sem-selecao">
+          <span className="min-w-0">{titulo}</span>
+          {acao && <span className="ml-auto shrink-0">{acao}</span>}
+        </div>
         {children && <div className="mt-2">{children}</div>}
       </div>
     </li>

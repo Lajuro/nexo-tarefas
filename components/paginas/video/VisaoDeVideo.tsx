@@ -19,6 +19,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Dica } from "@/components/ui/popover";
 import { nomeDaPagina } from "@/lib/paginas";
 import { hrefDoTempo, urlDaImagem } from "@/lib/texto-rico";
+import { useLimiteDoCopilot } from "@/components/tarefa/CopiarPrompt";
+import { tamanhoDaParte } from "@/lib/copilot";
 import { type Fala, falaNoInstante, formatarTempo, lerTranscricao, partesDaTranscricao, promptDoVideo, temTempos, transcricaoEmTexto } from "@/lib/transcricao";
 import type { Pagina, VideoDaPagina } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
@@ -214,7 +216,13 @@ export function VisaoDeVideo({
     if (ok) await mudarVideo({ arquivo: undefined, nomeArquivo: undefined, tamanho: undefined, caminho: undefined, url: undefined, duracao: undefined });
   };
 
-  const partes = useMemo(() => (falas ? partesDaTranscricao(falas) : []), [falas]);
+  // cada parte é um prompt inteiro, do tamanho que o Copilot do usuário aceita (3.28)
+  const [limite] = useLimiteDoCopilot();
+  const nome = nomeDaPagina(pagina);
+  const partes = useMemo(
+    () => (falas ? partesDaTranscricao(falas, tamanhoDaParte(limite, promptDoVideo(nome, "", 9, 9).length)) : []),
+    [falas, limite, nome],
+  );
   const copiarPrompt = async (i: number) => {
     if (await copiarTexto(promptDoVideo(nomeDaPagina(pagina), partes[i], i + 1, partes.length))) toast(partes.length > 1 ? `Prompt da parte ${i + 1} de ${partes.length} copiado. Cole a resposta nas anotações.` : "Prompt copiado. Cole a resposta do Copilot nas anotações: os tempos viram botões.");
   };

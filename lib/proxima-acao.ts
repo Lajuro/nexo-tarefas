@@ -7,6 +7,7 @@
 //   1. reunião em andamento;
 //   2. reunião que começa em até 15 minutos (abrir a pauta);
 //   3. outro bloco da rotina em andamento (o plano do usuário vale mais que os lembretes; o que é crítico entra no motivo);
+//      a pausa (almoço, jantar) NÃO é uma ação (3.28): vem à parte, em `pausa`, e a próxima ação é o que fazer na volta;
 //   4. lembrete crítico (prazo vencido ou de hoje, passo atrasado), com as tarefas em foco primeiro;
 //   5. próximo passo do usuário numa tarefa em foco;
 //   6. sem foco: planejar o dia, ou a melhor sugestão de foco;
@@ -32,7 +33,10 @@ export type Comando =
   | { tipo: "planejar_dia" }
   | { tipo: "fechar_dia" };
 
-export type TipoDaAcao = "reuniao_agora" | "reuniao_em_breve" | "bloco" | "pausa" | "critico" | "passo" | "foco_sem_passo" | "planejar" | "sugestao" | "atencao" | "fechar";
+export type TipoDaAcao = "reuniao_agora" | "reuniao_em_breve" | "bloco" | "critico" | "passo" | "foco_sem_passo" | "planejar" | "sugestao" | "atencao" | "fechar";
+
+/** A pausa da rotina que está acontecendo agora (3.28): mostrada à parte, nunca como "a próxima ação". */
+export interface PausaDeAgora { titulo: string; fim: string; resta: string }
 
 export interface Acao {
   /** Estável durante o dia: é o que "Agora não" guarda. */
@@ -67,6 +71,12 @@ export interface EntradaDaProximaAcao {
   planejouHoje: boolean;
   /** Chaves das ações que o usuário dispensou hoje com "Agora não". */
   dispensadas?: readonly string[];
+  /**
+   * Tarefas que a tela já mostra logo abaixo (a lista "Precisa de você" da tela Hoje, 3.28): o lembrete delas
+   * (crítico ou atenção) fica fora de "depois", para o mesmo aviso não aparecer duas vezes seguidas. A próxima
+   * ação em si continua valendo, e um passo ou uma sugestão da mesma tarefa também.
+   */
+  jaAVista?: readonly string[];
 }
 
 export const MAX_DEPOIS = 3;
@@ -83,7 +93,7 @@ export function proximoPassoMeu(t: Tarefa): { registro: Registro; passo: Passo }
   return meus[0] ?? null;
 }
 
-export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depois: Acao[] } {
+export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depois: Acao[]; pausa: PausaDeAgora | null } {
   const candidatas: Acao[] = [];
   const porId = new Map(e.tarefas.map((t) => [t.id, t]));
   const abertas = e.tarefas.filter(aberta);
@@ -115,32 +125,38 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
   }
   candidatas.sort((a, b) => Number(b.tipo === "reuniao_agora") - Number(a.tipo === "reuniao_agora"));
 
-  // 3. o bloco de agora na rotina (se dois se sobrepõem, o que começou por último), sem contar o que é reunião
-  const blocoAgora = [...e.blocos]
+  // 3. o bloco de agora na rotina (se dois se sobrepõem, o que começou por último), sem contar o que é reunião.
+  // A pausa não é ação: "Almoço, abrir a rotina" no topo da tela não diz nada que o relógio já não diga.
+  const emAndamento = [...e.blocos]
     .filter((b) => !b.reuniao && !b.feito && emMinutos(b.inicio) <= e.agoraMin && e.agoraMin < emMinutos(b.fim))
-    .sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
+    .sort((a, b) => b.inicio.localeCompare(a.inicio));
+  const blocoDaPausa = emAndamento.find((b) => b.tipo === "pausa");
+  const pausa: PausaDeAgora | null = blocoDaPausa
+    ? { titulo: blocoDaPausa.titulo || "Pausa", fim: blocoDaPausa.fim, resta: duracao(emMinutos(blocoDaPausa.fim) - e.agoraMin) }
+    : null;
+  const blocoAgora = emAndamento.find((b) => b.tipo !== "pausa");
+  let jaTemDoBloco: string | null = null;
   if (blocoAgora) {
     const resta = duracao(emMinutos(blocoAgora.fim) - e.agoraMin);
-    if (blocoAgora.tipo === "pausa") {
-      candidatas.push({
-        chave: `bloco:${blocoAgora.id}`, tipo: "pausa", titulo: blocoAgora.titulo || "Pausa",
-        motivo: `É a pausa da sua rotina, até as ${blocoAgora.fim} (faltam ${resta}).`, comando: { tipo: "rotina" }, rotulo: "Abrir a rotina",
-      });
-    } else {
+    {
       const t = blocoAgora.tipo === "tarefa" && blocoAgora.tarefaId ? porId.get(blocoAgora.tarefaId) : undefined;
       const passo = t && aberta(t) ? proximoPassoMeu(t) : null;
       candidatas.push({
         chave: `bloco:${blocoAgora.id}`, tipo: "bloco", titulo: blocoAgora.titulo || t?.titulo || "Bloco da rotina",
-        motivo: `É o bloco de agora na sua rotina, até as ${blocoAgora.fim} (faltam ${resta}).${passo ? ` Próximo passo: ${passo.passo.texto}` : ""}${esperam}`,
+        motivo: `É o bloco de agora na sua rotina, até as ${blocoAgora.fim} (faltam ${resta}).${passo ? ` Próximo passo: ${passo.passo.texto.trim().replace(/[.!?;:]+$/, "")}.` : ""}${esperam}`,
         tarefaId: t?.id, tarefaTitulo: t?.titulo,
         comando: t ? abrir(t.id) : { tipo: "rotina" }, rotulo: t ? "Abrir a tarefa" : "Abrir a rotina",
-        outro: t ? { comando: { tipo: "rotina" }, rotulo: "Ver a rotina" } : undefined,
+        // o passo citado no motivo se conclui daqui, e por isso não volta em "Depois disso" (3.28)
+        outro: t && passo
+          ? { comando: { tipo: "concluir_passo", tarefaId: t.id, registroId: passo.registro.id, passoId: passo.passo.id }, rotulo: "Concluir o passo" }
+          : t ? { comando: { tipo: "rotina" }, rotulo: "Ver a rotina" } : undefined,
       });
+      if (t && passo) jaTemDoBloco = t.id;
     }
   }
 
   // 4. o que está estourado: as tarefas em foco primeiro
-  const jaTem = new Set<string>();
+  const jaTem = new Set<string>(jaTemDoBloco ? [jaTemDoBloco] : []);
   for (const g of [...criticos].sort((a, b) => Number(ehFoco(b.tarefaId)) - Number(ehFoco(a.tarefaId)))) {
     const principal = g.lembretes[0];
     const t = porId.get(g.tarefaId);
@@ -224,7 +240,12 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
   // só dados de verdade: campo sem valor não vai (o resultado pode ir para uma preferência ou para um teste sem surpresa)
   const limpa = (a: Acao) => Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) as unknown as Acao;
   const validas = candidatas.filter((a) => !fora.has(a.chave)).map(limpa);
-  return { agora: validas[0] ?? null, depois: validas.slice(1, 1 + MAX_DEPOIS) };
+  const aVista = new Set(e.jaAVista ?? []);
+  // só o lembrete repetido sai (crítico ou atenção da mesma tarefa que está logo abaixo); um passo, uma sugestão
+  // ou o planejar dizem outra coisa e ficam
+  const repetida = (a: Acao) => (a.tipo === "critico" || a.tipo === "atencao") && !!a.tarefaId && aVista.has(a.tarefaId);
+  const depois = validas.slice(1).filter((a) => !repetida(a)).slice(0, MAX_DEPOIS);
+  return { agora: validas[0] ?? null, depois, pausa };
 }
 
 /** A janela, em minutos, em que uma reunião conta como "em breve" (para a tela explicar o que vê). */

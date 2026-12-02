@@ -3,7 +3,7 @@
 // O placar sempre à vista, no pé da barra lateral: nível, XP e a meta do dia. Um clique leva às conquistas.
 
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, Trophy } from "lucide-react";
 import { NumeroAnimado } from "@/components/comum";
 import { Dica } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,10 @@ export function NivelLateral({ recolhida }: { recolhida: boolean }) {
   const { nivel, hoje } = estado;
   const anel = (
     <Anel parte={hoje.avancos / hoje.meta} tamanho={recolhida ? 30 : 34} espessura={3.5}>
-      {hoje.bateu ? <Check className="size-3.5 text-sucesso" strokeWidth={3} /> : <span className="text-[11px] font-semibold tabular-nums">{hoje.avancos}/{hoje.meta}</span>}
+      {/* aberta, o número fica escrito ao lado ("meta 0/3"): sozinho no anel, "0/3" se confundia com os passos do Foco (3.28) */}
+      {hoje.bateu ? <Check className="size-3.5 text-sucesso" strokeWidth={3} />
+        : recolhida ? <span className="text-[11px] font-semibold tabular-nums">{hoje.avancos}/{hoje.meta}</span>
+        : <Trophy className="size-3.5 text-muted-foreground" />}
     </Anel>
   );
   const dica = `Meta do dia: ${hoje.avancos} de ${hoje.meta} avanços. Nível ${nivel.n} (${nivel.nome}), ${estado.xp} XP: faltam ${nivel.falta} para o próximo.`;
@@ -39,8 +42,11 @@ export function NivelLateral({ recolhida }: { recolhida: boolean }) {
             <span className="truncate text-xs font-semibold text-foreground">Nível {nivel.n} <span className="font-normal text-muted-foreground">· {nivel.nome}</span></span>
             <span className="hidden shrink-0 text-[11px] text-muted-foreground tabular-nums @[17rem]/nivel:inline"><NumeroAnimado valor={estado.xp} /> XP</span>
           </span>
-          <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-foreground/10">
-            <span className={cn("block h-full rounded-full bg-primary transition-[width] duration-700 ease-out")} style={{ width: `${Math.max(3, nivel.parte * 100)}%` }} />
+          <span className="mt-1 flex items-center gap-2">
+            <span className="block h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/10">
+              <span className={cn("block h-full rounded-full bg-primary transition-[width] duration-700 ease-out")} style={{ width: `${Math.max(3, nivel.parte * 100)}%` }} />
+            </span>
+            <span data-slot="meta-lateral" className={cn("shrink-0 text-[11px] tabular-nums", hoje.bateu ? "text-sucesso" : "text-muted-foreground")}>meta {hoje.avancos}/{hoje.meta}</span>
           </span>
         </span>
       </Link>

@@ -26,6 +26,8 @@ import {
 import { usePref } from "@/lib/preferencias";
 import { agoraISO, dataCurta, normalizarPagina, novoId } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
+import { ColarDoCopilot, CopiarPrompt, useLimiteDoCopilot } from "@/components/tarefa/CopiarPrompt";
+import { partesDoPrompt } from "@/lib/copilot";
 
 const ICONE: Record<TipoFonte, LucideIcon> = { registro: MessageSquareText, tarefa: ListTodo, pagina: BookText, nota: NotebookPen, link: Link2, pessoa: User, video: Clapperboard };
 
@@ -71,6 +73,8 @@ function Conteudo() {
   const fora = useMemo(() => new Set(c.fora), [c.fora]);
   const escolhidas = useMemo(() => resultado.fontes.filter((f) => !fora.has(f.chave)), [resultado.fontes, fora]);
   const prompt = useMemo(() => (escolhidas.length ? promptPergunta(pergunta, escolhidas) : ""), [pergunta, escolhidas]);
+  const [limite] = useLimiteDoCopilot();
+  const emPartes = useMemo(() => partesDoPrompt(prompt, limite).length > 1, [prompt, limite]);
 
   const citaveis = useMemo(() => (dados ? citadasDaConsulta(c, dados) : []), [c, dados]);
   const respostaLigada = useMemo(() => ligarFontes(c.resposta, citaveis), [c.resposta, citaveis]);
@@ -83,12 +87,14 @@ function Conteudo() {
   const temPergunta = !!c.pergunta.trim();
   const mudouDepoisDeCopiar = !!c.perguntaCopiada && c.perguntaCopiada.trim() !== c.pergunta.trim();
 
-  const copiar = async () => {
-    if (!prompt || !(await copiarTexto(prompt))) return;
+  const lembrarCopia = () =>
     mudar({
       perguntaCopiada: c.pergunta,
       copiadas: escolhidas.map((f) => ({ rotulo: f.rotulo, chave: f.chave, titulo: f.titulo, contexto: f.contexto, data: f.data })),
     });
+  const copiar = async () => {
+    if (!prompt || !(await copiarTexto(prompt))) return;
+    lembrarCopia();
     setCopiado(true);
     setTimeout(() => setCopiado(false), 1800);
     toast("Prompt copiado. Cole no Copilot e traga a resposta de volta.");
@@ -166,12 +172,17 @@ function Conteudo() {
             icone={<Sparkles />}
             contagem={resultado.fontes.length}
             corpoClassName="p-0"
-            acoes={
+            acoes={!emPartes &&
               <Button data-slot="copiar-prompt-pergunta" size="sm" disabled={!prompt} onClick={copiar}>
                 {copiado ? <Check /> : <Copy />} {copiado ? "Copiado" : "Copiar prompt"}
               </Button>
             }
           >
+            {emPartes && (
+              <div className="border-b px-3.5 py-3">
+                <CopiarPrompt prompt={prompt} slot="copiar-prompt-pergunta" mostrarTamanho={false} aoCopiar={(i) => i === 0 && lembrarCopia()} />
+              </div>
+            )}
             {resultado.fontes.length === 0 ? (
               <Vazio compacto titulo={resultado.termos.length ? "Não achei nada sobre isso" : "Escreva um pouco mais"} icone={<SearchX />} className="m-3.5 border-0">
                 <p>
@@ -232,11 +243,11 @@ function Conteudo() {
         {/* 3. a resposta */}
         {(c.copiadas.length > 0 || c.resposta) && (
           <Painel titulo="3. Cole a resposta do Copilot" icone={<MessageSquareText />}
-            acoes={c.resposta.trim() && (
+            acoes={c.resposta.trim() ? (
               <Dica texto={estado?.somenteLeitura ? "O app está em somente leitura" : "Vira uma página de conhecimento, com as fontes ligadas"}>
                 <Button data-slot="guardar-resposta" size="sm" variant="outline" disabled={salvando || !!estado?.somenteLeitura} onClick={guardar}><Save /> Guardar como página</Button>
               </Dica>
-            )}>
+            ) : prompt ? <ColarDoCopilot prompt={prompt} aoColar={(t) => mudar({ resposta: t.slice(0, 100000) })} className="h-7" /> : null}>
             {mudouDepoisDeCopiar && (
               <p role="status" className="mb-2 rounded-lg border border-alerta/30 bg-alerta/10 px-3 py-2 text-xs leading-snug">
                 A pergunta mudou depois que o prompt foi copiado. A resposta abaixo vale para: “{c.perguntaCopiada.trim()}”. Para a pergunta nova, copie o prompt de novo.

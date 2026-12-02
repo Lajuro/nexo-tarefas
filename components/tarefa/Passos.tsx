@@ -46,7 +46,7 @@ export function PassoDaTarefa({
               compacto
               valor={passo.prazo ?? ""}
               aoMudar={(v) => atualizarTarefa(tarefaId, (t) => comPrazoDoPasso(t, registro.id, passo.id, v || null))}
-              placeholder="Prazo"
+              placeholder="Sem prazo"
               aria-label={passo.prazo ? `Prazo do passo: ${dataCurta(passo.prazo)}. Clique para mudar.` : "Definir prazo do passo"}
               className={cn("-mx-1 h-5 gap-1 px-1 text-xs [&_svg]:size-3", passo.prazo ? tomPrazo : "text-muted-foreground")}
             />

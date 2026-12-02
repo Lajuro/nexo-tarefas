@@ -259,16 +259,16 @@ export const AJUDA: AjudaDaTela[] = [
   {
     rota: "/conquistas", titulo: "Conquistas",
     paraQue: "O seu progresso: o nível e a meta do dia. É um incentivo, não uma cobrança.",
-    como: ["A meta do dia é quantos passos e registros você quer fechar.", "Dá para ajustar a meta ou desligar as comemorações em Configurações."],
+    como: ["A meta do dia é quantos passos e registros você quer fechar.", "Dá para ajustar a meta ou desligar as comemorações em Configurações, na aba Aparência."],
     mostrar: [],
     atalhos: [],
   },
   {
     rota: "/configuracoes", titulo: "Configurações",
-    paraQue: "Onde os dados moram, os backups, a lixeira, os modelos de tarefa, os lembretes e como você aparece nos passos.",
+    paraQue: "Três abas: Dados (a pasta, os backups, a cópia extra, a saúde dos dados e a lixeira), Trabalho (modelos de tarefa, rotina e lembretes, avisos do Windows, como você aparece nos passos e o tamanho que o seu Copilot aceita) e Aparência (aparência, conquistas e atalhos).",
     como: [
-      "A pasta de dados é sua: de preferência no OneDrive, para ter backup e histórico.",
-      "Em \"Como você aparece nos passos\", ponha os nomes pelos quais você é citado. É isso que faz \"só os meus\" funcionar.",
+      "A pasta de dados é sua: de preferência no OneDrive, para ter backup e histórico. Na mesma aba dá para guardar uma cópia extra fora dele.",
+      "Em Trabalho, \"Como você aparece nos passos\": ponha os nomes pelos quais você é citado. É isso que faz \"só os meus\" funcionar.",
       "Backups são diários e automáticos. Qualquer um pode ser restaurado, com prévia.",
       "Exportar gera um arquivo com tudo. Importar soma o que falta e nunca apaga.",
     ],

@@ -12,8 +12,9 @@ import { useEffect, useMemo, useState } from "react";
 import { CircleCheckBig, ListPlus, ScanText, TriangleAlert } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { useFecharComCuidado } from "@/components/Raiz";
-import { CatTag, Modal, PrazoTag, PrioBadge, TipoBadge, copiarTexto } from "@/components/comum";
-import { BlocoCopilot, IconeCopiar, PassoCopilot, useCopiado } from "@/components/tarefa/Copilot";
+import { CatTag, Modal, PrazoTag, PrioBadge, TipoBadge } from "@/components/comum";
+import { BlocoCopilot, PassoCopilot } from "@/components/tarefa/Copilot";
+import { ColarDoCopilot, CopiarPrompt } from "@/components/tarefa/CopiarPrompt";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/command";
 import { CampoSwitch, Checkbox } from "@/components/ui/controles";
@@ -66,7 +67,6 @@ export function OrganizarNota({ nota, fechar }: { nota: Nota | null; fechar: () 
   const [repetir, setRepetir] = useState(false);
   const [aplicando, setAplicando] = useState(false);
   const [jaCopiou, setJaCopiou] = useState(false);
-  const [copiado, marcarCopiado] = useCopiado();
 
   useEffect(() => {
     if (!nota) return;
@@ -98,13 +98,6 @@ export function OrganizarNota({ nota, fechar }: { nota: Nota | null; fechar: () 
   );
 
   const tentarFechar = useFecharComCuidado(!!nota && !aplicando && !!resposta.trim(), fechar);
-
-  async function copiar() {
-    if (await copiarTexto(prompt)) {
-      marcarCopiado();
-      setJaCopiou(true);
-    } else toast("Não consegui copiar o prompt. Tente de novo.", "erro");
-  }
 
   function ler() {
     const l = interpretarNotas(resposta, tarefas, categorias, nota?.texto ?? "");
@@ -251,14 +244,16 @@ export function OrganizarNota({ nota, fechar }: { nota: Nota | null; fechar: () 
       <div data-slot="organizar-nota" className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <BlocoCopilot descricao="Sem API: o Nexo monta o prompt, você cola no Copilot do navegador e traz o JSON de volta." className="self-start">
           <PassoCopilot n={1} titulo="Copiar o prompt com a folha e as tarefas abertas" feito={jaCopiou}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <Button onClick={copiar}><IconeCopiar copiado={copiado} /> Copiar prompt</Button>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {abertas.length} {abertas.length === 1 ? "tarefa aberta" : "tarefas abertas"} · {prompt.length.toLocaleString("pt-BR")} caracteres
-              </span>
-            </div>
+            <CopiarPrompt prompt={prompt} avisar={false} mostrarTamanho={false} aoCopiar={(i, n) => i === n - 1 && setJaCopiou(true)}
+              className="gap-x-3 gap-y-1.5"
+              extra={
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {abertas.length} {abertas.length === 1 ? "tarefa aberta" : "tarefas abertas"} · {prompt.length.toLocaleString("pt-BR")} caracteres
+                </span>
+              } />
           </PassoCopilot>
-          <PassoCopilot n={2} titulo="Colar a resposta (o JSON) do Copilot" feito={temResposta}>
+          <PassoCopilot n={2} titulo="Colar a resposta (o JSON) do Copilot" feito={temResposta}
+            acao={<ColarDoCopilot prompt={prompt} aoColar={(t) => { setResposta(t); setLeitura(null); }} />}>
             <Textarea rows={7} value={resposta} placeholder="Cole aqui o JSON que o Copilot devolveu..."
               aria-label="Resposta do Copilot" className="max-h-72 min-h-28 font-mono text-xs"
               onChange={(e) => { setResposta(e.target.value); setLeitura(null); }} />

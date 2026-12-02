@@ -45,7 +45,7 @@ Quando um registro explica como algo funciona (um processo, quem cuida do quê),
 
 ### Busca e "só os meus"
 
-A busca aceita várias palavras em qualquer ordem e abre a tarefa já no registro encontrado. Em **Configurações**, "Como você aparece nos passos" guarda o seu nome e apelidos: com isso, passos em que o Copilot escreveu o seu nome contam como seus, e os prompts passam a dizer ao Copilot quem é você.
+A busca aceita várias palavras em qualquer ordem e abre a tarefa já no registro encontrado. Em **Configurações > Trabalho**, "Como você aparece nos passos" guarda o seu nome e apelidos: com isso, passos em que o Copilot escreveu o seu nome contam como seus, e os prompts passam a dizer ao Copilot quem é você.
 
 ### Registrou no lugar errado?
 
@@ -82,12 +82,20 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.28: o Copilot sem cortar o fim
+
+- **Prompt grande vai em partes.** O Copilot do navegador corta o fim de uma mensagem longa sem avisar, e a resposta sai sobre metade do que você mandou. Em **Configurações > Trabalho** você diz quanto o seu aceita (o padrão é 10.000 caracteres). Prompt maior que isso aparece como uma parte por botão: cole uma de cada vez, na ordem, e espere o Copilot dizer que recebeu. Só a última pede a resposta.
+- **Colar o que copiei**: ao lado de cada campo de resposta do Copilot, traz o que você copiou sem precisar clicar no campo. Se o que está copiado ainda é o prompt, ele avisa em vez de colar.
+- **Transcrições** de reunião e de vídeo são divididas no tamanho que o seu Copilot aceita.
+- **Tela Hoje**: a pausa em andamento aparece numa faixa própria, e a Próxima ação não repete o que já está em "Precisa de você". **Copiar daily** e **Fechar o dia** voltaram a ter nome, e a barra lateral mostra a meta do dia ao lado do nível.
+- **Configurações em três abas**: Dados (pasta, backups, cópia extra, saúde e lixeira), Trabalho (modelos, rotina, avisos, seus nomes e o Copilot) e Aparência.
+
 ## 3.27: seus dados mais protegidos
 
 - **Corrigido: duas gravações ao mesmo tempo não se perdem mais.** Com o Nexo aberto em duas janelas (ou numa janela e numa aba), duas mudanças na mesma tarefa no mesmo instante podiam passar as duas, e uma sumia sem aviso. Agora uma entra e a outra é avisada.
 - **Mudou em outro lugar? Seu clique não se perde.** Se a tarefa ou a lista tinha mudado no outro PC ou noutra aba, a sua mudança é aplicada de novo sobre a versão mais nova, e um aviso diz isso. Antes ela era descartada e você tinha que refazer.
 - **Voltar à janela traz o que mudou.** Ao voltar para o Nexo, ele confere se a pasta mudou (pelo OneDrive, vindo do outro PC, ou por outra aba) e traz o que é novo, sem F5.
-- **Cópia extra fora do OneDrive** (Configurações > Proteção dos dados): os backups ficam dentro da pasta de dados e iriam junto se ela sumisse. Escolha uma pasta deste PC, no disco local e só para isso, e o Nexo copia para lá todo dia a foto dos dados e os anexos novos (vídeos ficam de fora), guardando os últimos 30 dias. **Copiar agora** faz na hora, e a tela mostra quando foi a última cópia. Para usar uma cópia, copie a pasta do dia de volta para a pasta de dados com o Nexo fechado.
+- **Cópia extra fora do OneDrive** (Configurações > Dados > Proteção dos dados): os backups ficam dentro da pasta de dados e iriam junto se ela sumisse. Escolha uma pasta deste PC, no disco local e só para isso, e o Nexo copia para lá todo dia a foto dos dados e os anexos novos (vídeos ficam de fora), guardando os últimos 30 dias. **Copiar agora** faz na hora, e a tela mostra quando foi a última cópia. Para usar uma cópia, copie a pasta do dia de volta para a pasta de dados com o Nexo fechado.
 
 ## 3.26: o panorama da tarefa, de verdade
 
@@ -193,7 +201,7 @@ O mesmo passo não aparece mais duas vezes na mesma tarefa. Nada muda no formato
 
 Duas melhorias para o começo de uma tarefa, sem mudar o formato dos dados.
 
-- **Modelo com checklist.** O modelo de tarefa agora guarda também um checklist. Em **Configurações > Modelos de tarefa**, ao criar ou editar um modelo, o campo **Checklist de sempre** recebe um item por linha. "Salvar como modelo", no menu de uma tarefa, já leva o checklist dela. Em **Nova tarefa**, ao escolher o modelo, o checklist aparece para você desmarcar o que não vale desta vez, como já era com os passos; a tarefa nasce com os itens marcados, todos em aberto.
+- **Modelo com checklist.** O modelo de tarefa agora guarda também um checklist. Em **Configurações > Trabalho > Modelos de tarefa**, ao criar ou editar um modelo, o campo **Checklist de sempre** recebe um item por linha. "Salvar como modelo", no menu de uma tarefa, já leva o checklist dela. Em **Nova tarefa**, ao escolher o modelo, o checklist aparece para você desmarcar o que não vale desta vez, como já era com os passos; a tarefa nasce com os itens marcados, todos em aberto.
 - **Tarefa a partir de um e-mail.** Em **Nova tarefa**, ao lado do título, **A partir de um e-mail** abre a janela de colar o e-mail (com o cabeçalho do Outlook: De, Enviada em, Para, Assunto). O assunto vira o título, se ele estiver vazio. Ao salvar, o e-mail vira o primeiro registro da tarefa: uma nota com a data e a hora em que foi enviado, as pessoas como participantes e o texto nas anotações. A linha do tempo passa a começar por onde a demanda chegou. Antes de salvar, o "x" ao lado do e-mail desiste dele.
 
 ## 3.17: checklist na tarefa, e-mail colado, filtro por tag e importação
@@ -346,7 +354,7 @@ Abra **Personalizar** (o botão ao lado de Configurações, no pé do menu, ou o
 - **Imprimir ou salvar em PDF** a tarefa ou a categoria inteira (menu "..."), e **Copiar em Markdown**.
 - **Comparar versões** de uma página: no histórico, "Comparar com agora" mostra o que entrou e o que saiu.
 - **Busca dentro dos vídeos**: a busca e o Perguntar agora acham o que foi dito nas transcrições, e o resultado leva ao instante da fala.
-- **Avisos do Windows** (opcional, em Configurações): com o Nexo em segundo plano, os avisos da rotina e os lembretes críticos chegam como notificação do sistema.
+- **Avisos do Windows** (opcional, em Configurações > Trabalho): com o Nexo em segundo plano, os avisos da rotina e os lembretes críticos chegam como notificação do sistema.
 
 ## Cada coisa com um nome só (3.6)
 
@@ -473,7 +481,7 @@ O Nexo agora reconhece o que você faz nele:
 - **Conquistas**: 25 marcos, do primeiro passo concluído a um mês de dias úteis seguidos. Em `G` depois `Q`, ou clicando no placar da barra lateral.
 - **Comemoração**: ao bater a meta, subir de nível ou ganhar uma conquista, aparece um aviso e cai confete.
 
-Nada disso é guardado à parte: o placar é calculado dos seus registros, então já começa contando tudo o que você fez antes. Em Configurações dá para mudar a meta, desligar o confete ou desligar tudo.
+Nada disso é guardado à parte: o placar é calculado dos seus registros, então já começa contando tudo o que você fez antes. Em Configurações > Aparência dá para mudar a meta, desligar o confete ou desligar tudo.
 
 ## Editor de texto (2.9)
 
@@ -491,7 +499,7 @@ Por segurança, o editor nunca carrega imagem de fora nem executa nada do que fo
 
 - **Diário** (`G` depois `D`): tudo o que aconteceu em todas as tarefas, dia a dia, com um mapa de atividade. Clique num dia do mapa para ver só ele. "Copiar o que está na tela" gera um texto simples, bom para colar num e-mail de acompanhamento.
 - **Esperando quem?**: quando uma tarefa vai para "Aguardando terceiros", o Nexo pergunta de quem você espera retorno e o quê. A partir daí ele conta os dias, mostra isso na tela Hoje e na página da pessoa, e ajuda a cobrar: **Copiar cobrança** deixa uma mensagem pronta para colar e **Cobrei hoje** anota a cobrança na linha do tempo.
-- **Modelos de tarefa**: para demandas que se repetem. No menu de uma tarefa, "Salvar como modelo...". Em "Nova tarefa", escolha o modelo e ela já nasce com título, categoria, prazo e os passos de sempre (dá para desmarcar os que não valem). Os modelos ficam em Configurações.
+- **Modelos de tarefa**: para demandas que se repetem. No menu de uma tarefa, "Salvar como modelo...". Em "Nova tarefa", escolha o modelo e ela já nasce com título, categoria, prazo e os passos de sempre (dá para desmarcar os que não valem). Os modelos ficam em Configurações > Trabalho.
 - **Sessão de foco**: no menu da tarefa ou no balão "Foco" da barra superior, comece um cronômetro de 15, 25 ou 50 minutos. Quando terminar, escreva uma frase sobre o que saiu e ela vira uma atividade na linha do tempo, com a duração.
 
 ## Deixe do seu jeito
