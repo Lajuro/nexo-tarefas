@@ -985,9 +985,9 @@ main() {
 }
 
 # >>> MANIFESTO
-MANIFEST_COMMIT="8858cf0"
+MANIFEST_COMMIT="75f0899"
 MANIFEST_VERSAO="3.28.0"
-MANIFEST_CONTEUDO="ee14fc7a0d81f5ed44b359d08ed0741b7e20394f"
+MANIFEST_CONTEUDO="2ab5ddc766973e9d4ae7f5ba51f131756bebb8f2"
 manifest() {
   cat <<'MANIFESTO'
 100755 ec44197cc92dfb24c38d88f7a17e02e26d461cf9 .githooks/pre-push
@@ -1284,7 +1284,7 @@ manifest() {
 100644 7527952be849b5f8aae421ce125081ba036c7eb5 testes/auditoria.cjs
 100644 b2a78363ee253bfeb06ccdcb2344248e1aa69563 testes/carga.mjs
 100644 d58480f07a0db2b74b3a3c9d37134ef8ec757efa testes/checklist.test.mjs
-100644 44c6b50981885f0795f9036a11cf67abf957da91 testes/copia.test.sh
+100644 9082d2d9a9e9814f1b61618b92a47c927d15fb0e testes/copia.test.sh
 100644 a6d72a0cbe2e1a6808aa847cf3ab55745737e90c testes/copilot.test.mjs
 100644 1f8bd4db1f1f83ef73754de8cd3b5768e2b95cfe testes/decisoes.test.mjs
 100644 a855dfcec14616ad1656d69562094dc969d34b2f testes/dependencias.test.mjs
