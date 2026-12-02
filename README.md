@@ -82,6 +82,13 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.30.1: baixar em PDF funciona em qualquer computador
+
+- **O PDF sai pela janela de imprimir do seu navegador.** Em **Baixar** (no topo da Documentação ou no menu "..." de uma página), escolha PDF; na janela de imprimir, em **Destino**, escolha **Salvar como PDF** (da próxima vez ele já vem escolhido). O nome do arquivo já vem com o nome da página.
+- **Antes**, o Nexo abria o Edge escondido para fazer o PDF, e em computador de empresa isso podia ser barrado: o Edge fechava sem gravar e aparecia "O navegador não conseguiu fazer o PDF". Agora o Nexo não abre programa nenhum: imprimir é a função comum do navegador.
+- **Cada folha leva o número da página** no canto de baixo ("Página 2 de 5"), sem a data e o endereço que o navegador costuma pôr nos cantos.
+- **Um PDF por página**: a janela de imprimir abre uma vez para cada página, a cada clique em **Salvar o PDF 2 de 5**. Para receber tudo num `.zip`, baixe em HTML.
+
 ## 3.30: Prompts virou um estúdio
 
 - **Campos de cada tipo.** O que muda a cada uso continua entre chaves duplas, como `{{nome do squad}}`, mas agora cada campo tem um tipo: **texto curto**, **texto longo** (uma caixa grande, com botão para colar), **escolha** (as opções em botões, ou numa lista quando são muitas), **várias opções**, **número**, **data**, **sim ou não** (liga ou desliga um trecho do prompt), **tarefa do Nexo** (entram o cabeçalho, os passos em aberto e os últimos registros da tarefa) e **página do Nexo** (entra o texto da página). Campo obrigatório não deixa copiar vazio.
@@ -96,7 +103,7 @@ O Nexo lembra você do que fazer:
 ## 3.29: baixar páginas, diagramas e biblioteca de prompts
 
 - **Baixar páginas em PDF ou HTML.** O botão **Baixar**, no topo da Documentação, abre a lista das páginas em árvore: marque uma página e as de dentro vêm junto, como numa pasta (a caixa fica pela metade quando só parte está marcada). Escolha **PDF** ou **HTML** e **Um arquivo** (com capa, índice e cada página numa folha nova) ou **Um por página** (um `.zip` com as pastas como na árvore). Imagens e diagramas vão dentro do arquivo, então ele abre em qualquer computador, sem o Nexo. Para uma página só, também dá pelo "..." da página > **Baixar**.
-- **O PDF é feito pelo Edge do seu computador**, sem nada sair dele. Se o Edge e o Chrome não forem achados, o PDF num arquivo só sai pela janela de imprimir do navegador: escolha "Salvar como PDF".
+- **O PDF sai pela janela de imprimir do navegador** (desde a 3.30.1): em Destino, escolha "Salvar como PDF".
 - **Diagramas a partir do código (Mermaid).** Um bloco de código com a linguagem `mermaid` vira desenho: fluxograma, sequência, cronograma, estados, mapa mental. No editor, a prévia aparece embaixo do código enquanto você escreve, e o menu "/" tem modelos prontos (procure por "Diagrama"). Na leitura, dá para ver o código, copiar e ampliar. Com erro no código, o app mostra o código e diz em que linha está o problema. O Copilot sabe escrever Mermaid: peça "um fluxograma em Mermaid de..." e cole a resposta num bloco.
 - **Prompts** (menu lateral): a biblioteca dos prompts que você usa sempre. Comece por um dos 14 modelos (resumir, e-mail, ata, preparar reunião, comparar opções, revisar código com olhos de AppSec, explicar uma vulnerabilidade para o squad, STRIDE, pedido de exceção, diagrama em Mermaid e outros) ou em branco.
 - **Partes que mudam a cada uso** vão entre chaves duplas, como `{{nome do squad}}`: o app pede o valor antes de copiar. `{{hoje}}` se preenche sozinha.

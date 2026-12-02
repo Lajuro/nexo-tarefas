@@ -3,15 +3,16 @@
 //
 // Aqui fica tudo o que é conta e texto, sem disco: que páginas entram e em que ordem, o HTML de cada uma (a partir
 // da mesma árvore que a tela desenha, lib/texto-rico.ts), o documento com capa e índice, os nomes dos arquivos e as
-// pastas dentro do .zip, os links entre as páginas baixadas. Quem lê a pasta de dados e quem chama o navegador para
-// fazer o PDF é o servidor (lib/armazenamento.ts e lib/pdf.ts).
+// pastas dentro do .zip, os links entre as páginas baixadas. Quem lê a pasta de dados é o servidor
+// (lib/armazenamento.ts). O PDF (desde a 3.30.1) é este mesmo HTML impresso pelo navegador do usuário, na janela de
+// imprimir ("Salvar como PDF"), num quadro isolado (components/paginas/baixar.ts): o app não chama programa nenhum.
 //
 // O HTML baixado é um arquivo só, que abre em qualquer navegador sem o Nexo: o estilo vai dentro dele, as imagens
 // anexadas e os diagramas vão como data: (imagem embutida). Segurança: o texto das páginas é entrada não confiável
 // e tudo o que vem dele passa por `esc()`; HTML escrito no texto continua texto (o leitor nunca o interpreta);
 // imagem só de anexo da pasta de dados; link só http, https e mailto (já filtrado pelo leitor). O documento leva uma
-// política de conteúdo (CSP) que não deixa rodar script nem buscar nada fora do próprio arquivo, nem no navegador
-// que faz o PDF.
+// política de conteúdo (CSP) que não deixa rodar script nem buscar nada fora do próprio arquivo, nem no quadro em
+// que o PDF é impresso.
 
 import { ehMermaid } from "./mermaid";
 import { type ItemDoSumario, emOrdemDeLeitura, montarArvore, nomeDaPagina, sumarioDosBlocos } from "./paginas";
@@ -376,9 +377,22 @@ function linhaDeDetalhes(p: Pagina, categorias: Categoria[]): string {
   return partes.length ? `<p class="detalhes">${partes.join(" &middot; ")}</p>` : "";
 }
 
-/** O estilo do arquivo baixado: claro (é papel), letra do sistema, nada de fora. */
+/**
+ * O estilo do arquivo baixado: claro (é papel), letra do sistema, nada de fora.
+ *
+ * As caixas da margem da folha (`@top-left`, `@bottom-right`, do Chrome e do Edge 131 em diante) fazem duas coisas:
+ * o número da página no rodapé e, por existirem, tiram o cabeçalho e o rodapé que o navegador põe por conta própria
+ * quando "Cabeçalhos e rodapés" está ligado (a data, o título e o endereço, que no PDF do Nexo seria "about:srcdoc").
+ * O navegador tira o dele de cada lado em que o documento define uma caixa, por isso o `@top-left` vazio (medido no
+ * Chromium 158 com `printToPDF`). Navegador mais antigo ignora as caixas e mostra os dele, se a opção estiver ligada.
+ * Nada do usuário entra aqui: o estilo é texto fixo.
+ */
 export const ESTILO_DO_DOCUMENTO = `
-@page { size: A4; margin: 18mm 16mm; }
+@page {
+  size: A4; margin: 18mm 16mm;
+  @top-left { content: ""; }
+  @bottom-right { content: "Página " counter(page) " de " counter(pages); font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; font-size: 8pt; color: #8c959f; }
+}
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -458,7 +472,7 @@ span.interno { color: #1f2328; }
 .rodape { margin-top: 48px; padding-top: 8px; border-top: 1px solid #e3e6ea; color: #8c959f; font-size: 8.5pt; }
 `;
 
-/** A política de conteúdo do arquivo baixado: nada de script, nada de fora (nem no navegador que faz o PDF). */
+/** A política de conteúdo do arquivo baixado: nada de script, nada de fora (nem no quadro em que o PDF é impresso). */
 export const POLITICA_DO_DOCUMENTO = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
 export interface OpcoesDoDocumento {

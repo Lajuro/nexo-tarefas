@@ -617,8 +617,7 @@ export async function caminhoArquivo(rel: string) {
 }
 
 // ---------- baixar páginas (3.29) ----------
-// Só lê. Quem monta o HTML é lib/exportar-paginas.ts; quem faz o PDF é lib/pdf.ts (que grava só em arquivos
-// temporários do sistema, nunca na pasta de dados).
+// Só lê. Quem monta o HTML é lib/exportar-paginas.ts; o PDF é esse HTML impresso pelo navegador do usuário.
 
 /** As páginas e as categorias, para montar o arquivo baixado. Recusa se paginas.json estiver ilegível. */
 export async function lerPaginasParaBaixar(): Promise<{ paginas: Pagina[]; categorias: Categoria[] }> {

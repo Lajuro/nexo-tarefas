@@ -4,15 +4,15 @@
 // dentro, como uma pasta), num arquivo só ou um arquivo por página dentro de um .zip.
 //
 // O navegador desenha os diagramas (o Mermaid precisa de uma tela) e manda só os ids, as opções e os desenhos;
-// o servidor lê as páginas, monta o HTML (lib/exportar-paginas.ts) e, para PDF, pede ao Edge ou ao Chrome do
-// computador (lib/pdf.ts). Sem nenhum dos dois, o PDF num arquivo só sai pela janela de imprimir do navegador
-// ("Salvar como PDF"), com o mesmo HTML.
+// o servidor lê as páginas e monta o HTML (lib/exportar-paginas.ts). O PDF (3.30.1) sai desse HTML pela janela de
+// imprimir do próprio navegador ("Salvar como PDF"), sem programa nenhum por fora. Um PDF por página vira uma fila:
+// a janela de imprimir abre uma vez para cada página, a cada clique (o navegador só abre a janela com um clique).
 //
 // Aberta por pedirBaixarPaginas(ids) (components/paginas/baixar.ts) de qualquer menu de página; baixar uma página
 // só não abre a janela (useBaixarPaginas).
 
 import { useEffect, useMemo, useState } from "react";
-import { CornerDownRight, Download, FileCode2, FileText, Loader2, Printer } from "lucide-react";
+import { ArrowLeft, Check, CornerDownRight, Download, FileCode2, FileText, Loader2, Printer } from "lucide-react";
 import { Modal } from "@/components/comum";
 import { useNexo } from "@/components/Provider";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { type FormatoDeExportacao, nomeDeArquivo, nomeDoZip, paginasParaBaixar, 
 import { diagramasDoMarkdown } from "@/lib/mermaid";
 import { descendentes, emOrdemDeLeitura, montarArvore, nomeDaPagina } from "@/lib/paginas";
 import { cn } from "@/lib/utils";
-import { baixarPaginas, podeFazerPdf } from "./baixar";
+import { baixarPaginas } from "./baixar";
 import { IconePagina } from "./pecas";
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -38,7 +38,9 @@ export function JanelaBaixarPaginas() {
   const [detalhes, setDetalhes] = useState(true);
   const [filtro, setFiltro] = useState("");
   const [baixando, setBaixando] = useState(false);
-  const [pdfAqui, setPdfAqui] = useState<boolean | null>(null);
+  // um PDF por página: as páginas da fila, na ordem, e as que já tiveram a janela de imprimir aberta
+  const [fila, setFila] = useState<string[] | null>(null);
+  const [feitos, setFeitos] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const abrir = (e: Event) => {
@@ -46,8 +48,9 @@ export function JanelaBaixarPaginas() {
       setPedidas(ids);
       setMarcadas(new Set(ids));
       setFiltro("");
+      setFila(null);
+      setFeitos(new Set());
       setAberta(true);
-      void podeFazerPdf().then(setPdfAqui);
     };
     window.addEventListener("nexo:baixar-paginas", abrir);
     return () => window.removeEventListener("nexo:baixar-paginas", abrir);
@@ -95,24 +98,45 @@ export function JanelaBaixarPaginas() {
   };
 
   const umSo = juntar || ids.length <= 1;
-  const semPdfSeparado = formato === "pdf" && pdfAqui === false && !umSo;
-  const vaiImprimir = formato === "pdf" && pdfAqui === false && umSo;
+  const pdf = formato === "pdf";
   const resultado = !ids.length
     ? "Marque as páginas que quer baixar."
     : umSo
       ? `Vai sair um arquivo: ${nomeDeArquivo(ids.length === 1 ? nomeDaPagina(lista[0]?.pagina ?? { titulo: "" }) : tituloDoConjunto(lista))}.${formato}`
-      : `Vai sair ${nomeDoZip(lista)}, com ${ids.length} arquivos .${formato} em pastas, como na árvore.`;
+      : pdf
+        ? `Vão sair ${ids.length} PDFs, um por página: a janela de imprimir abre uma vez para cada uma.`
+        : `Vai sair ${nomeDoZip(lista)}, com ${ids.length} arquivos .${formato} em pastas, como na árvore.`;
+  const nomeDe = (id: string) => { const p = visiveis.find((x) => x.id === id); return p ? nomeDaPagina(p) : "Página"; };
+  const proximo = fila?.find((id) => !feitos.has(id)) ?? null;
 
   const fechar = () => {
     if (!baixando) setAberta(false);
   };
   const baixar = async () => {
     if (!ids.length || baixando) return;
+    if (pdf && !umSo) {
+      setFila(ids);
+      setFeitos(new Set());
+      return;
+    }
     setBaixando(true);
     try {
       const r = await baixarPaginas({ ids, formato, juntar, indice, detalhes }, visiveis);
-      toast(r.como === "imprimiu" ? "Na janela de imprimir, escolha Salvar como PDF." : `Baixado: ${r.nome}`, r.como === "imprimiu" ? "info" : "ok");
+      if (r.como === "baixou") toast(`Baixado: ${r.nome}`, "ok");
       setAberta(false);
+    } catch (e) {
+      toast((e as Error).message, "erro");
+    } finally {
+      setBaixando(false);
+    }
+  };
+  /** Um PDF da fila: a janela de imprimir com essa página só. */
+  const salvarDaFila = async (id: string) => {
+    if (baixando) return;
+    setBaixando(true);
+    try {
+      await baixarPaginas({ ids: [id], formato: "pdf", juntar: true, indice: false, detalhes }, visiveis);
+      setFeitos((f) => new Set(f).add(id));
     } catch (e) {
       toast((e as Error).message, "erro");
     } finally {
@@ -128,16 +152,55 @@ export function JanelaBaixarPaginas() {
       fechar={fechar}
       largo
       rodape={
-        <>
-          <span data-slot="baixar-resumo" className="mr-auto min-w-0 truncate text-xs text-muted-foreground">{resultado}</span>
-          <Button variant="ghost" onClick={fechar} disabled={baixando}>Cancelar</Button>
-          <Button data-slot="baixar-paginas" onClick={() => void baixar()} disabled={!ids.length || baixando || semPdfSeparado}>
-            {baixando ? <Loader2 className="animate-spin" /> : vaiImprimir ? <Printer /> : <Download />}
-            {baixando ? "Preparando..." : vaiImprimir ? "Imprimir em PDF" : "Baixar"}
-          </Button>
-        </>
+        fila ? (
+          <>
+            <span data-slot="baixar-resumo" className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
+              {feitos.size === fila.length ? `Pronto: ${fila.length} PDFs.` : `${feitos.size} de ${fila.length} feitos`}
+            </span>
+            <Button variant="ghost" onClick={() => setFila(null)} disabled={baixando}><ArrowLeft /> Voltar</Button>
+            {proximo ? (
+              <Button data-slot="salvar-proximo-pdf" onClick={() => void salvarDaFila(proximo)} disabled={baixando}>
+                {baixando ? <Loader2 className="animate-spin" /> : <Printer />}
+                {baixando ? "Preparando..." : `Salvar o PDF ${fila.indexOf(proximo) + 1} de ${fila.length}`}
+              </Button>
+            ) : (
+              <Button data-slot="concluir-fila" onClick={() => setAberta(false)}><Check /> Concluir</Button>
+            )}
+          </>
+        ) : (
+          <>
+            <span data-slot="baixar-resumo" className="mr-auto min-w-0 truncate text-xs text-muted-foreground">{resultado}</span>
+            <Button variant="ghost" onClick={fechar} disabled={baixando}>Cancelar</Button>
+            <Button data-slot="baixar-paginas" onClick={() => void baixar()} disabled={!ids.length || baixando}>
+              {baixando ? <Loader2 className="animate-spin" /> : pdf ? <Printer /> : <Download />}
+              {baixando ? "Preparando..." : !pdf ? "Baixar" : umSo ? "Salvar em PDF" : `Salvar os ${ids.length} PDFs`}
+            </Button>
+          </>
+        )
       }
     >
+      {fila ? (
+        <div data-slot="fila-de-pdfs" className="flex flex-col gap-3">
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-snug text-muted-foreground">
+            A janela de imprimir abre uma vez para cada página. Em Destino, escolha <strong>Salvar como PDF</strong>: o nome do arquivo já vem com o nome da página.
+          </p>
+          <ol className="esmaece-fim-y max-h-[min(50vh,400px)] overflow-y-auto rounded-lg border p-1">
+            {fila.map((id, i) => {
+              const feito = feitos.has(id);
+              return (
+                <li key={id} data-pagina={id} data-feito={feito || undefined} className={cn("flex items-center gap-2 rounded-md py-1.5 pl-2 pr-1 text-[13px]", id === proximo && "bg-accent/60")}>
+                  <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{i + 1}.</span>
+                  <span className="min-w-0 flex-1 truncate">{nomeDe(id)}</span>
+                  {feito && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Check className="size-3.5" aria-hidden /> Feito</span>}
+                  <Button size="sm" variant="ghost" data-acao="salvar-pdf" onClick={() => void salvarDaFila(id)} disabled={baixando} aria-label={`${feito ? "Salvar de novo" : "Salvar"} o PDF de ${nomeDe(id)}`}>
+                    {feito ? "De novo" : "Salvar"}
+                  </Button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : (
       <div data-slot="janela-baixar" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_15rem]">
         <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2">
@@ -194,18 +257,14 @@ export function JanelaBaixarPaginas() {
             {ids.length > 1 && juntar && <CampoSwitch marcado={indice} aoMudar={setIndice}>Capa com o índice</CampoSwitch>}
             <CampoSwitch marcado={detalhes} aoMudar={setDetalhes}>Categoria, tags e data</CampoSwitch>
           </div>
-          {vaiImprimir && (
-            <p data-slot="baixar-sem-navegador" className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-snug text-muted-foreground">
-              Não achei o Edge nem o Chrome neste computador para fazer o PDF sozinho. Ao continuar, abre a janela de imprimir: escolha <strong>Salvar como PDF</strong>.
-            </p>
-          )}
-          {semPdfSeparado && (
-            <p data-slot="baixar-sem-navegador" className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-snug text-muted-foreground">
-              Um PDF por página precisa do Edge ou do Chrome neste computador. Junte num arquivo só ou baixe em HTML.
+          {pdf && (
+            <p data-slot="dica-do-pdf" className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-snug text-muted-foreground">
+              O PDF sai pela janela de imprimir do navegador: em Destino, escolha <strong>Salvar como PDF</strong>. Da próxima vez ele já vem escolhido.
             </p>
           )}
         </div>
       </div>
+      )}
     </Modal>
   );
 }

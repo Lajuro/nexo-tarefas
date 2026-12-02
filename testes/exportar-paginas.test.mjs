@@ -1,5 +1,6 @@
 // Testes de baixar páginas (3.29): lib/exportar-paginas.ts (o pedido, a ordem, os nomes, o HTML), o ZIP que o app
-// escreve (lib/zip.ts, conferido pelo leitor do próprio app) e os argumentos do navegador que faz o PDF (lib/pdf.ts).
+// escreve (lib/zip.ts, conferido pelo leitor do próprio app) e o estilo da folha impressa (o PDF, desde a 3.30.1, é
+// este HTML impresso pelo navegador do usuário).
 // Uso: node testes/exportar-paginas.test.mjs   (Node 22.18+ importa .ts direto)
 
 import assert from "node:assert/strict";
@@ -24,7 +25,6 @@ register(
 
 const E = await import("../lib/exportar-paginas.ts");
 const Z = await import("../lib/zip.ts");
-const PDF = await import("../lib/pdf.ts");
 
 let total = 0;
 let falhas = 0;
@@ -313,27 +313,24 @@ await teste("escreverZip: recusa nome vazio, absoluto, com .. e repetido", () =>
   assert.throws(() => Z.escreverZip([{ nome: "A.pdf", dados: d }, { nome: "a.PDF", dados: d }]));
 });
 
-// ---------- o navegador que faz o PDF ----------
+// ---------- a folha impressa (o PDF sai do navegador do usuário, 3.30.1) ----------
 
-await teste("pdf: os argumentos são fixos; o conteúdo só entra como endereço do arquivo temporário", () => {
-  const args = PDF.argumentosDoNavegador("/tmp/nexo-pdf-x/pagina.html", "/tmp/nexo-pdf-x/pagina.pdf", "/tmp/nexo-pdf-x/perfil", "linux");
-  assert.ok(args.includes("--headless"));
-  assert.ok(args.includes("--disable-extensions"));
-  assert.ok(args.includes("--disable-background-networking"));
-  assert.ok(args.includes("--user-data-dir=/tmp/nexo-pdf-x/perfil"), "perfil temporário, não o do usuário");
-  assert.ok(args.includes("--print-to-pdf=/tmp/nexo-pdf-x/pagina.pdf"));
-  assert.equal(args.at(-1), "file:///tmp/nexo-pdf-x/pagina.html");
-  const comEspaco = PDF.argumentosDoNavegador("/tmp/a b/p.html", "/tmp/a b/p.pdf", "/tmp/a b/perfil", "win32");
-  assert.ok(!comEspaco.includes("--no-sandbox"), "fora do Linux como administrador, a proteção do navegador continua ligada");
-  assert.equal(comEspaco.at(-1), "file:///tmp/a%20b/p.html");
+await teste("folha: número da página no rodapé e caixa vazia no topo, que tiram o cabeçalho e o rodapé do navegador", () => {
+  const css = E.ESTILO_DO_DOCUMENTO;
+  assert.match(css, /@page \{[^}]*size: A4/);
+  assert.match(css, /@top-left \{ content: ""; \}/, "sem a caixa do topo, a data e o título do navegador continuam no cabeçalho");
+  assert.match(css, /@bottom-right \{ content: "Página " counter\(page\) " de " counter\(pages\);[^}]*font-family:/, "o número da página tem a letra do documento");
+  assert.ok(!/<\/style/i.test(css), "o estilo não fecha a própria tag");
 });
 
-await teste("pdf: procura o Edge antes do Chrome no Windows, e NEXO_NAVEGADOR passa na frente", () => {
-  const win = PDF.candidatosANavegador({ ProgramFiles: "C:\\Program Files", "ProgramFiles(x86)": "C:\\Program Files (x86)", LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local" }, "win32");
-  assert.ok(win[0].endsWith("msedge.exe"));
-  assert.ok(win.findIndex((c) => c.endsWith("chrome.exe")) > win.findIndex((c) => c.endsWith("msedge.exe")));
-  assert.equal(PDF.candidatosANavegador({ NEXO_NAVEGADOR: "/opt/meu/chrome" }, "linux")[0], "/opt/meu/chrome");
-  assert.ok(PDF.candidatosANavegador({}, "darwin").some((c) => c.includes("Microsoft Edge.app")));
+await teste("folha: o PDF é o mesmo documento do HTML, com o nome em .pdf, a política sem nada de fora e sem script", () => {
+  const todas = [pagina("pg1", "Processos </title><script>alert(1)</script>", { texto: "Olá" })];
+  const [d] = montar(["pg1"], { formato: "pdf" }, { todas });
+  assert.match(d.arquivo, /\.pdf$/);
+  assert.ok(!/<script/i.test(d.html), "nenhum script no documento impresso");
+  assert.ok(d.html.includes("<title>Processos &lt;/title&gt;&lt;script&gt;"), "o título do usuário não fecha a tag do título");
+  assert.ok(d.html.includes(E.POLITICA_DO_DOCUMENTO));
+  assert.ok(d.html.includes("@bottom-right"));
 });
 
 console.log(`\n${total - falhas} de ${total} testes passaram.`);

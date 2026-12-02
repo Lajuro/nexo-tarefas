@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.30";
+export const VERSAO_NOVIDADES = "3.30.1";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,13 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.30.1", icone: Printer, titulo: "Baixar em PDF funciona em qualquer computador", texto: "O PDF das páginas agora sai pela janela de imprimir do seu próprio navegador: em Destino, escolha Salvar como PDF. Antes o Nexo abria o Edge escondido para fazer o PDF, e em computador de empresa isso podia ser barrado (o Edge fechava sem gravar e aparecia um erro).", href: "/paginas", rotulo: "Abrir Páginas",
+    pontos: [
+      "O nome do arquivo já vem com o nome da página, e cada folha leva o número da página no rodapé.",
+      "Sem a data e o endereço que o navegador costuma pôr nos cantos da folha.",
+      "Um PDF por página: a janela de imprimir abre uma vez para cada página, a cada clique em Salvar o próximo.",
+      "Nada de programa por fora: é a função de imprimir comum do navegador, a mesma de sempre.",
+    ] },
   { versao: "3.30", icone: FormInput, titulo: "Prompts virou um estúdio: campos de cada tipo, editor com destaque e o Copilot criando prompts", texto: "Cada parte que muda num prompt agora é um campo de verdade: texto longo para colar o material, escolha com as opções em botões, várias opções, data, número, sim ou não, e até uma tarefa ou uma página do Nexo, que entram inteiras no prompt. Usar mostra o formulário e como o prompt vai ficar; Escrever mostra o texto com os campos destacados.", href: "/prompts", rotulo: "Abrir Prompts",
     pontos: [
       "No Escrever, digite {{ e escolha um campo da lista. Inserir campo cria um com tipo e opções; Inserir bloco traz seções prontas (papel, contexto, formato, regras, material...).",

@@ -60,8 +60,7 @@ app/
     marca/       GET   marca da pasta (nome, tamanho e data dos arquivos de dados): a interface relê ao voltar o foco se ela mudou (3.27)
     copia-extra/ GET   estado da cópia extra   POST { acao: "definir", dir } | { acao: "agora" } | { acao: "tirar" } (3.27)
     exportar/    GET   JSON completo para download
-    exportar/paginas/ POST { ids, formato: pdf|html, juntar, indice, detalhes, diagramas } → HTML, PDF ou .zip (3.29, só lê)
-                 GET   ?verificar=pdf → { pdf }: este computador tem Edge ou Chrome para fazer o PDF?
+    exportar/paginas/ POST { ids, formato: pdf|html, juntar, indice, detalhes, diagramas } → HTML ou .zip (3.29, só lê); em pdf, o HTML para o navegador imprimir, um documento por pedido (3.30.1)
     lixeira/     GET lista, POST { arquivo } restaura tarefa
 components/
   Provider.tsx            estado global, fetch, fila de gravação, atualizarTarefa(id, fn), toasts
@@ -86,8 +85,8 @@ components/
   useTranscricoes.ts      transcrições dos vídeos pedidas a /api/transcricoes (busca e Perguntar)
   reuniao/                TranscricaoDaReuniao (colar a transcrição, prompt por partes, trazer para a captura)
   useGravacao.ts          gravação automática de título + texto (usada pelas páginas)
-  paginas/BaixarPaginas.tsx  janela de baixar páginas (árvore com caixas de pasta, PDF ou HTML, juntas ou separadas, 3.29)
-  paginas/baixar.ts       baixar sem tela: pedirBaixarPaginas(ids), useBaixarPaginas(), desenhar os diagramas, salvar ou imprimir
+  paginas/BaixarPaginas.tsx  janela de baixar páginas (árvore com caixas de pasta, PDF ou HTML, juntas ou separadas, 3.29; a fila de um PDF por página, 3.30.1)
+  paginas/baixar.ts       baixar sem tela: pedirBaixarPaginas(ids), useBaixarPaginas(), desenhar os diagramas, salvar (HTML) ou imprimirHtml() (PDF pela janela de imprimir, 3.30.1)
   paginas/                documentação: Explorador (árvore, favoritas, busca, arrastar com três zonas e Alt+setas), Abas, EditorPagina (a página aberta e o sumário), QuadroPaginas, ListaPaginas, MapaDePaginas (quem cita quem), Historico (versões guardadas), MoverPagina (a janela "para dentro de outra página") e pecas (ações, menu com Mover, ícone, estado)
   paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
   jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (Anel, CartaoConquista, Confete)
@@ -173,7 +172,6 @@ lib/
                           MODELOS_DE_PROMPT (funções puras)
   mermaid.ts              diagramas Mermaid: ehMermaid, diagramasDoMarkdown, svgAceitavel, svgComTamanho, mensagemDoErro, MODELOS_DE_DIAGRAMA (funções puras)
   exportar-paginas.ts     baixar páginas: lerPedidoDeExportacao, paginasParaBaixar, nomeDeArquivo, caminhosNoZip, documentoHtml, documentosDoPedido (funções puras)
-  pdf.ts                  PDF pelo Edge ou Chrome do computador, sem janela e numa pasta temporária (só servidor; acharNavegador, htmlParaPdf)
   perguntar.ts            perguntar ao Nexo: buscarFontes, promptPergunta, ligarFontes, paginaDaResposta, normalizarConsulta (funções puras)
   integridade.ts          verificação de integridade: verificarIntegridade(dados, inventário da pasta) (função pura)
   radar.ts                radar das frentes: montarRadar (saúde, números, movimento, prazos, espera média) e textoDoRadar (função pura)

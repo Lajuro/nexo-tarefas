@@ -3946,15 +3946,63 @@ async function main() {
     const zip = await lerDownload(dl);
     afirmar(zip.subarray(0, 2).toString("latin1") === "PK" && zip.includes(Buffer.from("Processo 3.29/Detalhe 3.29.html")), "o .zip não tem a filha dentro da pasta da mãe");
     await janela.waitFor({ state: "detached" });
-    // PDF pelo menu da página, quando o computador tem com que fazer
-    const temPdf = (await (await pg.request.get(`${B}/api/exportar/paginas?verificar=pdf`)).json()).pdf;
-    if (temPdf) {
-      await pg.locator(`[data-slot=editor-pagina][data-id="${mae.id}"]`).getByRole("button", { name: "Mais ações da página" }).first().click();
-      await pg.locator("[data-slot=menu-baixar-pagina]").hover();
-      [dl] = await Promise.all([pg.waitForEvent("download", { timeout: 60000 }), pg.locator("[data-acao=baixar-pdf]").click()]);
-      afirmar(dl.suggestedFilename() === "Processo 3.29.pdf", `nome do PDF: ${dl.suggestedFilename()}`);
-      afirmar((await lerDownload(dl)).subarray(0, 5).toString("latin1") === "%PDF-", "o arquivo baixado não é um PDF");
-    }
+    // PDF (3.30.1): sai pela janela de imprimir do próprio navegador, de um quadro isolado. Aqui a janela é de
+    // mentira: o print() do quadro anota o que seria impresso, o isolamento e o título da tela na hora (é dele que a
+    // janela de imprimir tira o nome do PDF), e avisa o fim como o navegador avisa.
+    await pg.evaluate(() => {
+      window.__impressoes = [];
+      const pegar = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow").get;
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
+        configurable: true,
+        get() {
+          const w = pegar.call(this);
+          if (w && this.dataset.slot === "quadro-de-impressao" && !w.__nexoTeste) {
+            w.__nexoTeste = true;
+            const quadro = this;
+            w.print = () => {
+              window.__impressoes.push({ titulo: document.title, html: quadro.srcdoc, sandbox: quadro.getAttribute("sandbox") });
+              w.dispatchEvent(new Event("afterprint"));
+            };
+          }
+          return w;
+        },
+      });
+    });
+    const impressoes = () => pg.evaluate(() => window.__impressoes);
+    const tituloDaTela = await pg.title();
+    // uma página pelo menu dela
+    await pg.locator(`[data-slot=editor-pagina][data-id="${mae.id}"]`).getByRole("button", { name: "Mais ações da página" }).first().click();
+    await pg.locator("[data-slot=menu-baixar-pagina]").hover();
+    await pg.locator("[data-acao=baixar-pdf]").click();
+    await pg.waitForFunction(() => window.__impressoes.length === 1, null, { timeout: 20000 });
+    let [imp] = await impressoes();
+    afirmar(imp.titulo === "Processo 3.29", `a janela de imprimir sugeriria outro nome: ${imp.titulo}`);
+    afirmar(imp.sandbox === "allow-same-origin allow-modals", `o quadro de imprimir tem que ficar isolado, sem scripts: ${imp.sandbox}`);
+    afirmar(imp.html.includes("<h1>Processo 3.29</h1>") && !imp.html.includes("<h1>Detalhe 3.29</h1>"), "o PDF de uma página levou outra junto");
+    afirmar(imp.html.includes("counter(pages)") && !/<script/i.test(imp.html), "a folha para imprimir veio sem o número da página ou com script");
+    await pg.locator("[data-slot=quadro-de-impressao]").waitFor({ state: "detached" });
+    afirmar((await pg.title()) === tituloDaTela, `o título da tela não voltou depois de imprimir: ${await pg.title()}`);
+    afirmar(!(await pg.request.get(`${B}/api/exportar/paginas?verificar=pdf`)).ok(), "a pergunta pelo navegador do servidor não devia existir mais");
+    // um por página: a fila abre a janela de imprimir uma vez para cada página, a cada clique
+    await pg.locator("[data-slot=baixar-paginas-topo]").click();
+    await janela.waitFor();
+    await janela.getByRole("radio", { name: "PDF" }).click();
+    await janela.locator("[data-slot=dica-do-pdf]").waitFor();
+    await janela.getByRole("radio", { name: "Um por página" }).click();
+    await pg.locator("[data-slot=baixar-paginas]").click();
+    const fila = pg.locator("[data-slot=fila-de-pdfs]");
+    await fila.waitFor();
+    afirmar((await fila.locator("li").count()) === 2, "a fila devia ter as duas páginas");
+    await pg.locator("[data-slot=salvar-proximo-pdf]").click();
+    await pg.waitForFunction(() => window.__impressoes.length === 2, null, { timeout: 20000 });
+    await fila.locator(`li[data-pagina="${mae.id}"][data-feito]`).waitFor();
+    await pg.locator("[data-slot=salvar-proximo-pdf]", { hasText: "2 de 2" }).click();
+    await pg.waitForFunction(() => window.__impressoes.length === 3, null, { timeout: 20000 });
+    const [, primeiro, segundo] = await impressoes();
+    afirmar(primeiro.titulo === "Processo 3.29" && segundo.titulo === "Detalhe 3.29", `nomes na fila: ${primeiro.titulo} / ${segundo.titulo}`);
+    afirmar(segundo.html.includes("<h1>Detalhe 3.29</h1>") && !segundo.html.includes("<h1>Processo 3.29</h1>"), "cada PDF da fila devia ter só a sua página");
+    await pg.locator("[data-slot=concluir-fila]").click();
+    await fila.waitFor({ state: "detached" });
 
     // ---- prompts (3.30, estúdio): um modelo pela galeria, os campos com tipo no Usar e copiar ----
     await pg.goto(`${B}/prompts`);

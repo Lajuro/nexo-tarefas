@@ -583,17 +583,19 @@ checa "baixar: página que não existe" '404' "$(printf '%s' '{"ids":["naoexiste
 checa "baixar: recusa pedido de outro site" '403' "$(printf '%s' '{"ids":["pgb1"],"formato":"html"}' | BAIXAR -H 'Sec-Fetch-Site: cross-site')"
 checa "baixar: recusa Origin de outro site" '403' "$(printf '%s' '{"ids":["pgb1"],"formato":"html"}' | BAIXAR -H 'Origin: https://evil.example')"
 checa "baixar: recusa Host estranho" '403' "$(printf '%s' '{"ids":["pgb1"],"formato":"html"}' | BAIXAR -H 'Host: evil.example')"
-TEM_PDF=$(curl -s "$B/api/exportar/paginas?verificar=pdf")
-checa "baixar: diz se dá para fazer PDF" '"pdf":' "$TEM_PDF"
-if [[ "$TEM_PDF" == *'"pdf":true'* ]]; then
-  checa "baixar: PDF de uma página" '200' "$(printf '%s' '{"ids":["pgb1"],"formato":"pdf"}' | BAIXAR)"
-  checa "baixar: o PDF é PDF" '%PDF-' "$(head -c 5 "$TMP/baixar.bin")"
-  checa "baixar: PDF separado vem num .zip com um PDF por página" 'Manual b x b/Acesso.pdf' "$(printf '%s' '{"ids":["pgb1","pgb2"],"formato":"pdf","juntar":false}' | BAIXAR >/dev/null; grep -ao 'Manual b x b/Acesso.pdf' "$TMP/baixar.bin" | head -1)"
-  checa "baixar: a pasta temporária do PDF é apagada" '' "$(ls -d "${TMPDIR:-/tmp}"/nexo-pdf-* 2>/dev/null || true)"
-else
-  echo "pulado PDF: este computador não tem Edge nem Chrome (a tela oferece imprimir pelo navegador)"
-  checa "baixar: sem navegador, o PDF é recusado com aviso" '422' "$(printf '%s' '{"ids":["pgb1"],"formato":"pdf"}' | BAIXAR)"
-fi
+# PDF (3.30.1): o servidor devolve o HTML para o navegador do usuário imprimir ("Salvar como PDF"), sem abrir
+# programa nenhum por fora
+checa "baixar: PDF de uma página vem como documento para imprimir" '200' "$(printf '%s' '{"ids":["pgb1"],"formato":"pdf"}' | BAIXAR)"
+checa "baixar: o documento para imprimir é HTML" 'content-type: text/html' "$(tr 'A-Z' 'a-z' <"$TMP/baixar.cab")"
+checa "baixar: o PDF já vem com o nome do arquivo" 'filename="Manual b x b.pdf"' "$(cat "$TMP/baixar.cab")"
+checa "baixar: a folha tem o número da página no rodapé" 'counter(pages)' "$(cat "$TMP/baixar.bin")"
+checa "baixar: nenhum script no documento para imprimir" 'ok' "$(grep -qi '<script' "$TMP/baixar.bin" && echo vazou || echo ok)"
+checa "baixar: o documento para imprimir não busca nada fora" "default-src 'none'; img-src data:" "$(cat "$TMP/baixar.bin")"
+checa "baixar: PDF de várias páginas juntas sai num documento só" '200' "$(printf '%s' '{"ids":["pgb1","pgb2"],"formato":"pdf"}' | BAIXAR)"
+checa "baixar: juntas, o PDF tem capa" 'class="capa"' "$(cat "$TMP/baixar.bin")"
+checa "baixar: PDF separado é pedido uma página por vez" '400' "$(printf '%s' '{"ids":["pgb1","pgb2"],"formato":"pdf","juntar":false}' | BAIXAR)"
+checa "baixar: o servidor não abre navegador nenhum" 'ok' "$(ls -d "${TMPDIR:-/tmp}"/nexo-pdf-* >/dev/null 2>&1 && echo abriu || echo ok)"
+checa "baixar: a pergunta antiga (verificar=pdf) não existe mais" '405' "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/exportar/paginas?verificar=pdf")"
 
 # ---------- 3.22: dados de exemplo numa pasta separada ----------
 # O exemplo depende do arquivo de configuração (sem NEXO_DATA_DIR), então este trecho sobe um segundo servidor com a
