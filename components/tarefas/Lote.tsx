@@ -95,7 +95,7 @@ function useAplicarEmLote() {
           const atual = dadosAtuais()?.tarefas.find((x) => x.id === g.id);
           const original = antes.get(g.id);
           if (!atual || !original || atual.rev !== g.rev) { puladas++; return; }
-          await atualizarTarefa(g.id, (x) => ({ ...original, rev: x.rev }));
+          await atualizarTarefa(g.id, (x) => ({ ...original, rev: x.rev }), { repetir: false });
         }));
         if (puladas) toast(`${puladas === 1 ? "Uma tarefa mudou" : `${puladas} tarefas mudaram`} depois disso e ficou como está.`, "info");
       }, { tipo: "info" });

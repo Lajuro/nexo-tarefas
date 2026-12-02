@@ -626,6 +626,8 @@ export interface Dados {
   /** Assuntos para falar com alguém (3.8). Ausente em dados lidos por código antigo: trate como vazio. */
   assuntos?: Colecao<AssuntoParaFalar>;
   avisos: string[];
+  /** Marca da pasta tirada antes desta leitura (3.27): ao voltar o foco, a interface relê só se ela mudou. */
+  marca?: string;
 }
 
 export interface EstadoApp {

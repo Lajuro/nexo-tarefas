@@ -130,9 +130,12 @@ async function main() {
   }, ROTINA_DESLIGADA);
   const pg = await ctx.newPage();
   pg.setDefaultTimeout(T);
+  let conflitoEsperado = false;
   pg.on("pageerror", (e) => erros.push(`[${passoAtual}] pageerror: ${e.message}`));
   pg.on("console", (m) => {
     const t = m.text();
+    // a etapa do conflito (3.27) provoca um 409 de propósito: o navegador registra a resposta como erro
+    if (conflitoEsperado && /status of 409/.test(t)) return;
     if (m.type() === "error" || (m.type() === "warning" && /react|key|hydrat|aria|DialogContent|Description/i.test(t)))
       erros.push(`[${passoAtual}] console.${m.type()}: ${t.slice(0, 400)}`);
   });
@@ -3774,6 +3777,70 @@ async function main() {
     await janela.locator("[data-secao=pendencias]").waitFor();
     await pg.keyboard.press("Escape");
     await janela.waitFor({ state: "detached" });
+  });
+
+  // ---------- conflito e volta do foco (3.27) ----------
+  await etapa("3.27: mudança feita em outro lugar não faz perder o clique, e a volta do foco traz o que mudou", async () => {
+    const J = { "Content-Type": "application/json" };
+    const ID = "te2econflito";
+    const agora = new Date().toISOString();
+    const nova = { id: ID, rev: 0, titulo: "Conflito no e2e", descricao: "", categoriaId: null, status: "a_fazer", prioridade: 5, prazo: null, tags: [], registros: [], criadaEm: agora, atualizadaEm: agora };
+    let r = await pg.request.put(`${B}/api/tarefas/${ID}`, { headers: J, data: { tarefa: nova, revEsperada: null } });
+    afirmar(r.ok(), "não consegui criar a tarefa da etapa");
+    await pg.goto(`${B}/tarefas/${ID}`);
+    await pg.getByRole("heading", { name: "Conflito no e2e" }).waitFor();
+
+    // "outra aba" grava uma tag: a tela continua com a revisão de antes
+    const outra = async (fn) => {
+      const t = (await dados()).tarefas.find((x) => x.id === ID);
+      const resp = await pg.request.put(`${B}/api/tarefas/${ID}`, { headers: J, data: { tarefa: fn(t), revEsperada: t.rev } });
+      afirmar(resp.ok(), "a gravação da outra aba falhou");
+    };
+    await outra((t) => ({ ...t, tags: ["de-outra-aba"] }));
+    conflitoEsperado = true;
+
+    // o clique aqui leva 409, mas é aplicado de novo sobre a versão nova: as duas mudanças ficam
+    await pg.locator("[data-slot=seletor-status]").first().click();
+    await pg.getByRole("menuitemradio", { name: "Em andamento" }).click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Sua mudança foi aplicada sobre a versão mais nova" }).waitFor();
+    await ateOsDados((d) => { const t = d.tarefas.find((x) => x.id === ID); return t.status === "em_andamento" && t.tags.includes("de-outra-aba"); }, "o status e a tag da outra aba não ficaram os dois");
+    await pg.locator("[data-slot=registro]", { hasText: "Em andamento" }).first().waitFor();
+    conflitoEsperado = false;
+
+    // voltar o foco sem nada mudado lá fora não relê a pasta
+    await pg.waitForTimeout(1500); // a marca da pasta é atualizada depois das gravações deste app
+    let leituras = 0;
+    const contar = (req) => { if (req.url().endsWith("/api/dados")) leituras++; };
+    pg.on("request", contar);
+    await pg.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await pg.waitForTimeout(800);
+    afirmar(leituras === 0, `voltar o foco sem mudança releu a pasta (${leituras} leituras)`);
+
+    // mudou lá fora: a volta do foco traz o título novo, sem F5
+    await outra((t) => ({ ...t, titulo: "Título vindo de outra aba" }));
+    await pg.waitForTimeout(5200); // uma conferência a cada 5 s, no máximo
+    await pg.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await pg.getByRole("heading", { name: "Título vindo de outra aba" }).waitFor();
+    pg.off("request", contar);
+    afirmar(leituras >= 1, "a volta do foco não releu a pasta");
+  });
+
+  await etapa("3.27: cópia extra fora do OneDrive em Configurações (escolher, copiar, desligar)", async () => {
+    const pasta = path.join(require("os").tmpdir(), `nexo-e2e-copia-${Date.now()}`);
+    await pg.goto(`${B}/configuracoes`);
+    const bloco = pg.locator("[data-slot=copia-extra]");
+    await bloco.waitFor();
+    afirmar((await bloco.getAttribute("data-ligada")) === "nao", "a cópia extra devia começar desligada");
+    await bloco.locator("[data-slot=caminho-copia-extra]").fill(pasta);
+    await bloco.locator("[data-slot=usar-copia-extra]").click();
+    await bloco.locator("[data-slot=ultima-copia-extra][data-ok=sim]").waitFor({ timeout: 20000 });
+    afirmar(fs.existsSync(path.join(pasta, "backups")), "a pasta da cópia extra não recebeu a foto dos dados");
+    await bloco.locator("[data-slot=copiar-agora]").click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Cópia extra feita" }).first().waitFor();
+    await bloco.getByRole("button", { name: "Desligar" }).click();
+    await pg.getByRole("button", { name: "Desligar", exact: true }).last().click();
+    await pg.locator("[data-slot=copia-extra][data-ligada=nao]").waitFor();
+    fs.rmSync(pasta, { recursive: true, force: true });
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

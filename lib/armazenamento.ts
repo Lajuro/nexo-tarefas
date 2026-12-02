@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import {
   AssuntoParaFalar, Categoria, Colecao, Dados, EstadoApp, ItemDaJornada, LinkDoc, Modelo, Nota, Pagina, Pessoa, Tarefa, Time, ID_VALIDO,
   agoraISO, hojeISO, slugify, normalizarCategoria, normalizarItemDaJornada, normalizarLink, normalizarModelo, normalizarNota, normalizarPagina, normalizarPessoa, normalizarTarefa,
@@ -55,7 +57,7 @@ export class ErroSomenteLeitura extends Error {}
 // ---------- configuração ----------
 
 /** O que fica em ~/.nexo/config.json. `exemplo` só existe enquanto o usuário está vendo os dados de exemplo (3.22). */
-interface Config { dataDir?: string; exemplo?: { dir?: string; desde?: string } | null; [k: string]: unknown }
+interface Config { dataDir?: string; exemplo?: { dir?: string; desde?: string } | null; copiaExtra?: { dir?: string } | null; [k: string]: unknown }
 
 async function lerConfig(): Promise<Config> {
   try {
@@ -90,7 +92,7 @@ export function sugestaoDataDir() {
   return path.join(base, "Nexo");
 }
 
-export async function definirDataDir(dirBruto: string) {
+async function definirDataDirSemFila(dirBruto: string) {
   const dir = path.resolve(dirBruto.trim().replace(/^["']|["']$/g, ""));
   // A pasta de dados nunca fica dentro da pasta do app: atualizar o app espelha essa pasta e apagaria os dados.
   const app = path.resolve(/*turbopackIgnore: true*/ process.cwd());
@@ -118,7 +120,7 @@ export async function definirDataDir(dirBruto: string) {
  * com o importador da 3.17, e o config passa a apontar para ela. A pasta de dados de verdade não é lida, escrita
  * nem movida: só o endereço dela continua guardado no config, para a volta.
  */
-export async function entrarNoExemplo() {
+async function entrarNoExemploSemFila() {
   if (process.env.NEXO_DATA_DIR) throw new Error("O exemplo não está disponível com a pasta fixada pela variável NEXO_DATA_DIR.");
   const cfg = await lerConfig();
   if (!cfg.dataDir) throw new Error("Escolha a pasta dos seus dados antes de abrir o exemplo.");
@@ -139,7 +141,7 @@ export async function entrarNoExemplo() {
 }
 
 /** Volta para os dados de verdade. A pasta do exemplo fica onde está: o app não apaga pasta nenhuma. */
-export async function sairDoExemplo() {
+async function sairDoExemploSemFila() {
   // com a pasta fixada por variável o exemplo nem abre: não há o que desfazer, e o config não é deste servidor
   if (process.env.NEXO_DATA_DIR) return;
   const cfg = await lerConfig();
@@ -149,13 +151,42 @@ export async function sairDoExemplo() {
   preparos.clear();
 }
 
+// ---------- fila de escrita ----------
+
+/*
+  Toda gravação na pasta de dados passa por esta fila, uma de cada vez, neste processo. Sem ela, dois pedidos
+  que chegam juntos (duas abas, ou a janela do app e uma aba) conferiam a revisão ao mesmo tempo, os dois
+  passavam, e um gravava por cima do outro sem aviso: medido na 3.27, 2 em 40 pares. Conferir a revisão e gravar
+  agora acontecem sem ninguém no meio. A fila é reentrante (uma gravação que chama outra, como entrar no exemplo,
+  que importa, não espera por si mesma). Envio de anexo e de vídeo fica fora: grava sempre um arquivo novo,
+  com "wx", e pode levar minutos.
+*/
+// Fica em globalThis porque o Next pode carregar este módulo mais de uma vez no mesmo processo (uma cópia por
+// rota): uma fila por cópia deixaria, por exemplo, restaurar um backup e gravar uma tarefa correrem juntos.
+const ESCRITA = ((globalThis as { __nexoEscrita?: { dentro: AsyncLocalStorage<true>; fila: Promise<unknown> } }).__nexoEscrita ??= {
+  dentro: new AsyncLocalStorage<true>(),
+  fila: Promise.resolve(),
+});
+
+export function emFila<T>(fn: () => Promise<T>): Promise<T> {
+  if (ESCRITA.dentro.getStore()) return fn();
+  const vez = ESCRITA.fila.then(() => ESCRITA.dentro.run(true, fn));
+  ESCRITA.fila = vez.catch(() => {});
+  return vez;
+}
+
+function naFila<A extends unknown[], R>(fn: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
+  return (...a: A) => emFila(() => fn(...a));
+}
+
 // ---------- escrita segura ----------
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function escreverAtomico(arquivo: string, conteudo: string | Buffer) {
   await fs.mkdir(path.dirname(arquivo), { recursive: true });
-  const tmp = `${arquivo}.${process.pid}.${Date.now()}.tmp`;
+  // o sufixo aleatório impede dois temporários com o mesmo nome no mesmo milissegundo
+  const tmp = `${arquivo}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   await fs.writeFile(tmp, conteudo);
   // OneDrive/antivírus às vezes seguram o arquivo por alguns ms: tenta de novo.
   for (let i = 0; i < 8; i++) {
@@ -273,11 +304,24 @@ async function snapshot(dir: string, nome: string) {
 }
 
 let ultimoDiaBackup = "";
-async function backupDiario(dir: string) {
-  const hoje = hojeISO();
-  const chave = `${dir}|${hoje}`;
-  if (ultimoDiaBackup === chave) return;
+// O envio de anexos fica fora da fila de escrita: duas primeiras gravações do dia ao mesmo tempo esperam a mesma foto.
+const fotosDoDia = ((globalThis as { __nexoFotos?: Map<string, Promise<void>> }).__nexoFotos ??= new Map<string, Promise<void>>());
+function backupDiario(dir: string): Promise<void> {
+  const chave = `${dir}|${hojeISO()}`;
+  if (ultimoDiaBackup === chave) return Promise.resolve();
+  let p = fotosDoDia.get(chave);
+  if (!p) {
+    p = fazerBackupDiario(dir, chave).finally(() => fotosDoDia.delete(chave));
+    fotosDoDia.set(chave, p);
+  }
+  return p;
+}
+
+async function fazerBackupDiario(dir: string, chave: string) {
+  const hoje = chave.slice(chave.lastIndexOf("|") + 1);
   await snapshot(dir, hoje);
+  // a cópia extra (fora do OneDrive) vai junto, sem segurar a gravação que disparou o backup
+  void fazerCopiaExtra().catch(() => {});
   ultimoDiaBackup = chave;
   // poda só os backups diários antigos (manuais e pré-migração ficam para sempre)
   const pasta = path.join(dir, "_backups");
@@ -287,7 +331,7 @@ async function backupDiario(dir: string) {
   }
 }
 
-export async function backupManual() {
+async function backupManualSemFila() {
   const p = await pastaPronta();
   return snapshot(p.dir, `manual-${carimbo()}`);
 }
@@ -368,6 +412,30 @@ export async function lerTudo(): Promise<Dados> {
   return { tarefas, categorias, links, pessoas, times, notas, modelos, paginas, jornada, assuntos, avisos };
 }
 
+/**
+ * Marca da pasta: um resumo de nome, tamanho e data de cada arquivo de dados (tarefas e coleções), sem ler o
+ * conteúdo. Muda quando algo é gravado, por este app, por outra aba ou pelo OneDrive trazendo o que foi feito
+ * em outro PC. A interface compara a marca ao voltar o foco e relê a pasta só quando ela mudou (3.27).
+ */
+export async function marcaDaPasta(): Promise<string> {
+  const { dir } = await pastaPronta();
+  const partes: string[] = [];
+  const pastaTarefas = path.join(dir, "tarefas");
+  const nomes = existsSync(pastaTarefas) ? (await fs.readdir(pastaTarefas)).filter((n) => n.endsWith(".json")).sort() : [];
+  const arquivos = [...COLECOES.map((c) => `${c}.json`), "nexo.json", ...nomes.map((n) => `tarefas/${n}`)];
+  await Promise.all(
+    arquivos.map(async (rel, i) => {
+      try {
+        const st = await fs.stat(path.join(dir, rel));
+        partes[i] = `${rel}|${st.size}|${Math.round(st.mtimeMs)}`;
+      } catch {
+        partes[i] = `${rel}|-`;
+      }
+    }),
+  );
+  return createHash("sha1").update(partes.join("\n")).digest("hex").slice(0, 16);
+}
+
 async function lerColecao<T>(
   dir: string,
   nome: string,
@@ -386,17 +454,17 @@ async function lerColecao<T>(
 
 // ---------- escrita: tarefas ----------
 
-export async function salvarTarefa(recebida: Partial<Tarefa>, revEsperada: number | null): Promise<Tarefa> {
+async function salvarTarefaSemFila(recebida: Partial<Tarefa>, revEsperada: number | null): Promise<Tarefa> {
   const dir = await paraEscrita();
   if (!recebida.id || !ID_VALIDO.test(recebida.id)) throw new Error("ID de tarefa inválido.");
   const arq = path.join(dir, "tarefas", `${recebida.id}.json`);
   const existente = await lerJson<Partial<Tarefa> | null>(arq, null);
   const revAtual = existente ? Number(existente.rev) || 0 : 0;
   if (existente && revEsperada !== revAtual) {
-    throw new ErroConflito("Esta tarefa foi alterada em outro lugar (outra aba ou outro PC). Recarregue.");
+    throw new ErroConflito("Esta tarefa foi alterada em outro lugar (outra aba ou outro PC).");
   }
   if (!existente && revEsperada) {
-    throw new ErroConflito("Esta tarefa não existe mais na pasta. Recarregue.");
+    throw new ErroConflito("Esta tarefa não existe mais na pasta (foi excluída em outro lugar).");
   }
   // mescla: campos que esta versão do app não conhece são preservados
   const nova = normalizarTarefa({
@@ -410,7 +478,7 @@ export async function salvarTarefa(recebida: Partial<Tarefa>, revEsperada: numbe
   return nova;
 }
 
-export async function moverTarefaParaLixeira(id: string) {
+async function moverTarefaParaLixeiraSemFila(id: string) {
   const dir = await paraEscrita();
   if (!ID_VALIDO.test(id)) throw new Error("ID inválido.");
   const origem = path.join(dir, "tarefas", `${id}.json`);
@@ -445,7 +513,7 @@ export async function listarLixeira() {
   return out;
 }
 
-export async function restaurarDaLixeira(arquivo: string) {
+async function restaurarDaLixeiraSemFila(arquivo: string) {
   const dir = await paraEscrita();
   if (!/^tarefa-[a-zA-Z0-9_-]+\.json$/.test(arquivo)) throw new Error("Só tarefas podem ser restauradas por aqui.");
   const origem = path.join(dir, "_lixeira", arquivo);
@@ -460,7 +528,7 @@ export async function restaurarDaLixeira(arquivo: string) {
 
 // ---------- escrita: coleções (categorias, links, pessoas, times) ----------
 
-export async function salvarColecao<T extends { id: string }>(
+async function salvarColecaoSemFila<T extends { id: string }>(
   nome: NomeColecao,
   items: Partial<T>[],
   revEsperada: number,
@@ -481,7 +549,7 @@ export async function salvarColecao<T extends { id: string }>(
   const atual = await lerJson<Colecao<Partial<T>>>(arq, { rev: 0, items: [] });
   const revAtual = Number(atual.rev) || 0;
   if (revEsperada !== revAtual) {
-    throw new ErroConflito(`A lista de ${nome} mudou em outro lugar. Recarregue.`);
+    throw new ErroConflito(`A lista de ${nome} mudou em outro lugar (outra aba ou outro PC).`);
   }
   const porId = new Map((atual.items || []).map((i) => [i.id as string, i]));
   const novos = items.map((i) => norm({ ...(porId.get(i.id as string) || {}), ...i }));
@@ -503,7 +571,7 @@ export async function salvarColecao<T extends { id: string }>(
  * continuam legíveis no Windows. Só regrava o arquivo cujo conteúdo mudou e apaga o espelho de página removida.
  * Falha aqui nunca derruba a gravação (o dado de verdade já está em paginas.json).
  */
-export async function espelharPaginas(paginas: Pagina[]) {
+async function espelharPaginasSemFila(paginas: Pagina[]) {
   try {
     const { dir } = await pastaPronta();
     const pasta = path.join(dir, "markdown", "paginas");
@@ -693,7 +761,7 @@ export async function previaDoBackup(nome: string): Promise<PreviaDoBackup> {
  *   em vez de gravar por cima do que foi restaurado.
  * - Anexos (arquivos/) não entram em backup e nunca são apagados: os links continuam valendo.
  */
-export async function restaurarBackup(nome: string) {
+async function restaurarBackupSemFila(nome: string) {
   const dir = await paraEscrita();
   const pasta = await pastaDoBackup(dir, nome);
   const backup = await lerBackup(pasta);
@@ -845,7 +913,7 @@ export async function previaDeImportar(texto: string): Promise<PreviaDeImportar>
  * - A revisão do que é gravado sobe além da atual, para uma aba aberta com dados velhos receber 409.
  * - Anexos (arquivos/) não fazem parte do export: os links continuam apontando para o caminho de sempre.
  */
-export async function importarExportacao(texto: string, modo: ModoDeImportacao) {
+async function importarExportacaoSemFila(texto: string, modo: ModoDeImportacao) {
   const dir = await paraEscrita();
   const arquivo = lerExportacao(texto);
   const aqui = await lerDaqui(dir);
@@ -1040,7 +1108,7 @@ const corteGrande = (antigo: string, novo: string) => antigo.length - novo.lengt
 const dataDaVersao = (v: string) => new Date(`${v.slice(0, 10)}T${v.slice(11).replace(/-/g, ":")}Z`).getTime();
 
 /** Chamada antes de gravar as páginas: guarda como estava cada página que vai mudar. Nunca impede a gravação. */
-export async function guardarVersoesDasPaginas(novas: Partial<Pagina>[]) {
+async function guardarVersoesDasPaginasSemFila(novas: Partial<Pagina>[]) {
   try {
     const { dir } = await pastaPronta();
     const atual = await lerJson<Colecao<Partial<Pagina>>>(path.join(dir, "paginas.json"), { rev: 0, items: [] });
@@ -1101,3 +1169,166 @@ export async function lerVersao(paginaId: string, versao: string) {
   if (!v) throw new Error("Esta versão não existe mais.");
   return { versao, titulo: str(v.titulo), texto: str(v.texto), guardadaEm: str(v.guardadaEm) };
 }
+
+// ---------- cópia extra, fora da pasta de dados (3.27) ----------
+
+/*
+  Os backups diários moram dentro da pasta de dados, que normalmente está no OneDrive: se a pasta for apagada ou a
+  sincronização estragar algo, eles vão junto. A cópia extra é uma pasta escolhida em cada PC (de preferência no
+  disco local, fora do OneDrive) que recebe, uma vez por dia, a foto dos dados e os anexos que ainda não tem.
+  Regras: (1) a pasta fica no config deste PC, não nos dados; (2) dentro dela o app só escreve em backups/ e
+  arquivos/, e só apaga as fotos diárias mais antigas de backups/ (nomes AAAA-MM-DD); (3) a foto do dia é montada
+  numa pasta temporária e só depois troca a de mesmo dia; (4) vídeos e áudios ficam de fora (são grandes, e o
+  original costuma estar com você); (5) o exemplo nunca é copiado; (6) falhar aqui nunca impede uma gravação.
+*/
+const ESTADO_DA_COPIA = path.join(CONFIG_DIR, "copia-extra.json");
+const COPIAS_EXTRAS_MANTIDAS = 30;
+
+export interface UltimaCopiaExtra { em: string; ok: boolean; erro?: string; dir?: string; tarefas?: number; anexos?: number; anexosNovos?: number }
+export interface EstadoDaCopiaExtra { dir: string | null; pareceOneDrive: boolean; ultima: UltimaCopiaExtra | null; disponivel: boolean }
+
+/** A pasta escolhida, conferida: nunca a pasta de dados, nada dentro dela, nem dentro da pasta do app. */
+function conferirPastaExtra(bruta: string, dados: string | null): string {
+  const dir = path.resolve(bruta.trim().replace(/^["']|["']$/g, ""));
+  if (!bruta.trim()) throw new Error("Escreva o caminho da pasta.");
+  const dentro = (a: string, b: string) => a === b || a.startsWith(b + path.sep);
+  if (dados && (dentro(dir, path.resolve(dados)) || dentro(path.resolve(dados), dir)))
+    throw new Error("A cópia extra precisa ficar fora da pasta de dados (e a pasta de dados fora dela): senão ela some junto com os dados.");
+  const app = path.resolve(/*turbopackIgnore: true*/ process.cwd());
+  if (dentro(dir, app)) throw new Error("A cópia extra não pode ficar dentro da pasta do app: uma atualização do Nexo a apagaria.");
+  if (dentro(dir, path.resolve(CONFIG_DIR))) throw new Error("Escolha uma pasta fora da configuração do Nexo.");
+  return dir;
+}
+
+function pareceOneDrive(dir: string) {
+  const bases = [process.env.OneDrive, process.env.OneDriveCommercial, process.env.OneDriveConsumer].filter(Boolean) as string[];
+  return /onedrive/i.test(dir) || bases.some((b) => path.resolve(dir).toLowerCase().startsWith(path.resolve(b).toLowerCase()));
+}
+
+async function lerUltimaCopia(): Promise<UltimaCopiaExtra | null> {
+  try {
+    const j = JSON.parse(await fs.readFile(ESTADO_DA_COPIA, "utf8"));
+    return j && typeof j === "object" && typeof j.em === "string" ? (j as UltimaCopiaExtra) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function estadoDaCopiaExtra(): Promise<EstadoDaCopiaExtra> {
+  const cfg = await lerConfig();
+  const dir = cfg.copiaExtra && typeof cfg.copiaExtra.dir === "string" && cfg.copiaExtra.dir ? cfg.copiaExtra.dir : null;
+  const { dir: dados } = await obterDataDir();
+  return { dir, pareceOneDrive: dir ? pareceOneDrive(dir) : false, ultima: await lerUltimaCopia(), disponivel: !!dados && !(dados && pastaDoExemplo(cfg) === dados) };
+}
+
+/** Escolhe (ou tira, com null) a pasta da cópia extra deste PC. Confere que dá para escrever lá antes de guardar. */
+async function definirCopiaExtraSemFila(bruta: string | null) {
+  const cfg = await lerConfig();
+  await fs.mkdir(CONFIG_DIR, { recursive: true });
+  if (bruta === null) {
+    const { copiaExtra: _c, ...resto } = cfg;
+    await escreverAtomico(CONFIG_FILE, JSON.stringify(resto, null, 2));
+    return estadoDaCopiaExtra();
+  }
+  const { dir: dados } = await obterDataDir();
+  const dir = conferirPastaExtra(bruta, dados);
+  await fs.mkdir(dir, { recursive: true });
+  const teste = path.join(dir, `.teste-escrita-${process.pid}`);
+  await fs.writeFile(teste, "ok");
+  await fs.unlink(teste);
+  await escreverAtomico(CONFIG_FILE, JSON.stringify({ ...cfg, copiaExtra: { dir } }, null, 2));
+  return estadoDaCopiaExtra();
+}
+
+const COPIA_EM_ANDAMENTO = ((globalThis as { __nexoCopiaExtra?: { atual: Promise<UltimaCopiaExtra | null> | null } }).__nexoCopiaExtra ??= { atual: null });
+
+/** Faz a cópia extra agora (a do dia é trocada). Sem pasta escolhida, ou vendo o exemplo, não faz nada e devolve null. */
+export function fazerCopiaExtra(): Promise<UltimaCopiaExtra | null> {
+  if (COPIA_EM_ANDAMENTO.atual) return COPIA_EM_ANDAMENTO.atual;
+  const p = copiarParaFora().finally(() => { COPIA_EM_ANDAMENTO.atual = null; });
+  COPIA_EM_ANDAMENTO.atual = p;
+  return p;
+}
+
+async function copiarParaFora(): Promise<UltimaCopiaExtra | null> {
+  const cfg = await lerConfig();
+  const escolhida = cfg.copiaExtra && typeof cfg.copiaExtra.dir === "string" ? cfg.copiaExtra.dir : "";
+  if (!escolhida) return null;
+  const { dir: dados } = await obterDataDir();
+  if (!dados || pastaDoExemplo(cfg) === dados) return null;
+  let ultima: UltimaCopiaExtra;
+  try {
+    const extra = conferirPastaExtra(escolhida, dados);
+    const pastaFotos = path.join(extra, "backups");
+    await fs.mkdir(pastaFotos, { recursive: true });
+    // 1. a foto do dia, montada ao lado e trocada no fim
+    const hoje = hojeISO();
+    const parcial = path.join(pastaFotos, `.${hoje}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.parcial`);
+    await fs.mkdir(parcial, { recursive: true });
+    for (const f of ["nexo.json", ...COLECOES.map((c) => `${c}.json`)]) {
+      if (existsSync(path.join(dados, f))) await fs.copyFile(path.join(dados, f), path.join(parcial, f));
+    }
+    let tarefas = 0;
+    if (existsSync(path.join(dados, "tarefas"))) {
+      await fs.mkdir(path.join(parcial, "tarefas"), { recursive: true });
+      for (const n of await fs.readdir(path.join(dados, "tarefas"))) {
+        if (!n.endsWith(".json")) continue;
+        await fs.copyFile(path.join(dados, "tarefas", n), path.join(parcial, "tarefas", n));
+        tarefas++;
+      }
+    }
+    const final = path.join(pastaFotos, hoje);
+    await fs.rm(final, { recursive: true, force: true });
+    await fs.rename(parcial, final);
+    // sobras de uma cópia interrompida
+    for (const n of await fs.readdir(pastaFotos)) if (n.endsWith(".parcial")) await fs.rm(path.join(pastaFotos, n), { recursive: true, force: true }).catch(() => {});
+    // 2. poda: só as fotos diárias, as mais antigas
+    const fotos = (await fs.readdir(pastaFotos)).filter((n) => /^\d{4}-\d{2}-\d{2}$/.test(n)).sort();
+    for (const velha of fotos.slice(0, Math.max(0, fotos.length - COPIAS_EXTRAS_MANTIDAS))) await fs.rm(path.join(pastaFotos, velha), { recursive: true, force: true });
+    // 3. os anexos que a cópia ainda não tem (anexo nunca muda: o nome é único e a gravação é "wx")
+    let anexos = 0;
+    let anexosNovos = 0;
+    const origemAnexos = path.join(dados, "arquivos");
+    const percorrer = async (rel: string) => {
+      const aqui = path.join(origemAnexos, rel);
+      for (const e of await fs.readdir(aqui, { withFileTypes: true })) {
+        const r = path.join(rel, e.name);
+        if (e.isDirectory()) { await percorrer(r); continue; }
+        if (!e.isFile() || e.name.endsWith(".tmp") || tipoDeMidia(e.name)) continue;
+        anexos++;
+        const destino = path.join(extra, "arquivos", r);
+        const st = await fs.stat(path.join(origemAnexos, r));
+        const ja = await fs.stat(destino).catch(() => null);
+        if (ja && ja.size === st.size) continue;
+        await fs.mkdir(path.dirname(destino), { recursive: true });
+        const tmp = `${destino}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+        await fs.copyFile(path.join(origemAnexos, r), tmp);
+        await fs.rename(tmp, destino);
+        anexosNovos++;
+      }
+    };
+    if (existsSync(origemAnexos)) await percorrer("");
+    ultima = { em: agoraISO(), ok: true, dir: extra, tarefas, anexos, anexosNovos };
+  } catch (e) {
+    ultima = { em: agoraISO(), ok: false, dir: escolhida, erro: (e as Error).message };
+  }
+  await fs.mkdir(CONFIG_DIR, { recursive: true }).catch(() => {});
+  await escreverAtomico(ESTADO_DA_COPIA, JSON.stringify(ultima, null, 2)).catch(() => {});
+  return ultima;
+}
+
+// ---------- o que grava, sempre pela fila ----------
+
+export const definirDataDir = naFila(definirDataDirSemFila);
+export const entrarNoExemplo = naFila(entrarNoExemploSemFila);
+export const sairDoExemplo = naFila(sairDoExemploSemFila);
+export const backupManual = naFila(backupManualSemFila);
+export const salvarTarefa = naFila(salvarTarefaSemFila);
+export const moverTarefaParaLixeira = naFila(moverTarefaParaLixeiraSemFila);
+export const restaurarDaLixeira = naFila(restaurarDaLixeiraSemFila);
+export const salvarColecao = naFila(salvarColecaoSemFila);
+export const espelharPaginas = naFila(espelharPaginasSemFila);
+export const restaurarBackup = naFila(restaurarBackupSemFila);
+export const importarExportacao = naFila(importarExportacaoSemFila);
+export const guardarVersoesDasPaginas = naFila(guardarVersoesDasPaginasSemFila);
+export const definirCopiaExtra = naFila(definirCopiaExtraSemFila);

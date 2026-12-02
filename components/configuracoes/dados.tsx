@@ -5,7 +5,7 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import {
   ArchiveRestore, ChevronRight, CircleAlert, CircleCheckBig, Copy, DatabaseBackup, Download, FileJson, FileText, FileUp, FolderOpen, History, Info, LoaderCircle,
-  Lock, RefreshCw, RotateCcw, ShieldCheck, Stethoscope, Trash2, TriangleAlert,
+  HardDrive, Lock, RefreshCw, RotateCcw, ShieldCheck, Stethoscope, Trash2, TriangleAlert,
 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { useConfirmar } from "@/components/Raiz";
@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Badge, Collapsible, CollapsibleContent, CollapsibleTrigger, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/diversos";
 import { AreaArquivo } from "@/components/ui/chips";
 import { Segmentado } from "@/components/ui/controles";
-import type { PreviaDeImportar, PreviaDoBackup } from "@/lib/armazenamento";
+import type { EstadoDaCopiaExtra, PreviaDeImportar, PreviaDoBackup } from "@/lib/armazenamento";
 import { type GrupoImportavel, MAX_BYTES_DA_IMPORTACAO, type ModoDeImportacao, trocasNoResumo } from "@/lib/importar-dados";
 import type { Achado, Verificacao } from "@/lib/integridade";
 import { dataRelativa } from "@/lib/lembretes";
@@ -550,6 +550,8 @@ export function PainelProtecao({
         </Button>
       </div>
 
+      <CopiaExtra />
+
       {backups && backups.length > 0 && (
         <Collapsible open={aberto} onOpenChange={setAberto} className="mt-2.5">
           <CollapsibleTrigger asChild>
@@ -590,6 +592,96 @@ export function PainelProtecao({
       {/* depois de importar, a lista de backups ganha a foto "pre-importacao": aoRestaurar relê a lista */}
       <ImportarExportacao aberto={importando} fechar={() => setImportando(false)} aoImportar={aoRestaurar} />
     </Painel>
+  );
+}
+
+// ---------- Cópia extra fora do OneDrive (3.27) ----------
+
+/** Uma pasta deste PC, fora do OneDrive, que recebe todo dia a foto dos dados e os anexos novos. */
+function CopiaExtra() {
+  const { toast } = useNexo();
+  const confirmar = useConfirmar();
+  const [estado, setEstado] = useState<EstadoDaCopiaExtra | null>(null);
+  const [dir, setDir] = useState("");
+  const [fazendo, setFazendo] = useState<"definir" | "agora" | "tirar" | null>(null);
+  useEffect(() => {
+    pedir<EstadoDaCopiaExtra>("/api/copia-extra").then((e) => { setEstado(e); setDir(e.dir ?? ""); }).catch(() => {});
+  }, []);
+
+  const acao = async (qual: "definir" | "agora" | "tirar") => {
+    setFazendo(qual);
+    try {
+      const e = await pedir<EstadoDaCopiaExtra>("/api/copia-extra", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(qual === "definir" ? { acao: qual, dir: dir.trim() } : { acao: qual }),
+      });
+      setEstado(e);
+      setDir(e.dir ?? "");
+      if (qual === "tirar") toast("A cópia extra foi desligada. O que já foi copiado continua na pasta.", "info");
+      else if (e.ultima && !e.ultima.ok) toast(`A cópia extra falhou: ${e.ultima.erro}`, "erro");
+      else toast("Cópia extra feita.");
+    } catch (err) {
+      toast((err as Error).message, "erro");
+    }
+    setFazendo(null);
+  };
+
+  if (!estado) return null;
+  const mudou = Boolean(dir.trim()) && dir.trim() !== (estado.dir ?? "");
+  const u = estado.ultima;
+  const quando = u ? `${dataRelativa(u.em.slice(0, 10)) || dataCurta(u.em.slice(0, 10))}, ${formatarDataHora(u.em).split(" ")[1] ?? ""}` : "";
+  return (
+    <div data-slot="copia-extra" data-ligada={estado.dir ? "sim" : "nao"} className="mt-3.5 flex flex-col gap-2.5 rounded-lg border bg-muted/30 px-3 py-3">
+      <div className="flex items-start gap-2.5">
+        <HardDrive className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium">Cópia extra fora do OneDrive</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Os backups do Nexo ficam dentro da pasta de dados: se ela sumir, eles vão junto. Escolha uma pasta deste PC (no disco local, só para isso) e o Nexo copia para lá, todo dia, a foto dos dados e os anexos novos. Vídeos ficam de fora. São guardados os últimos 30 dias.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          aria-label="Pasta da cópia extra"
+          data-slot="caminho-copia-extra"
+          className="min-w-0 flex-1 basis-64 font-mono text-xs"
+          value={dir}
+          onChange={(e) => setDir(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && mudou && acao("definir")}
+          disabled={!estado.disponivel || !!fazendo}
+          placeholder="C:\Nexo-copia"
+        />
+        <Button variant={mudou ? "default" : "outline"} data-slot="usar-copia-extra" disabled={!mudou || !estado.disponivel || !!fazendo} onClick={() => acao("definir")}>
+          {fazendo === "definir" ? <LoaderCircle className="animate-spin" /> : <HardDrive />} Usar esta pasta
+        </Button>
+        {estado.dir && (
+          <>
+            <Button variant="outline" data-slot="copiar-agora" disabled={!!fazendo || !estado.disponivel} onClick={() => acao("agora")}>
+              {fazendo === "agora" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />} Copiar agora
+            </Button>
+            <Button variant="ghost" disabled={!!fazendo} onClick={async () => {
+              if (await confirmar({ titulo: "Desligar a cópia extra?", descricao: "O que já foi copiado continua na pasta. O Nexo só para de copiar.", confirmar: "Desligar" })) acao("tirar");
+            }}>Desligar</Button>
+          </>
+        )}
+      </div>
+      {!estado.disponivel && <p className="text-xs text-muted-foreground">Com os dados de exemplo abertos, nada é copiado.</p>}
+      {estado.dir && estado.pareceOneDrive && (
+        <p data-slot="copia-no-onedrive" className="flex items-center gap-1.5 text-xs text-alerta">
+          <TriangleAlert className="size-3.5 shrink-0" /> Esta pasta parece estar no OneDrive. A ideia é uma pasta fora dele, para a cópia não depender da mesma sincronização.
+        </p>
+      )}
+      {estado.dir && u && (
+        <p data-slot="ultima-copia-extra" data-ok={u.ok ? "sim" : "nao"} className={cn("flex items-center gap-1.5 text-xs", u.ok ? "text-muted-foreground" : "text-destructive")}>
+          {u.ok ? <CircleCheckBig className="size-3.5 shrink-0 text-sucesso" /> : <CircleAlert className="size-3.5 shrink-0" />}
+          {u.ok
+            ? `Última cópia: ${quando}. ${plural(u.tarefas ?? 0, "tarefa", "tarefas")}, ${plural(u.anexos ?? 0, "anexo", "anexos")}${u.anexosNovos ? ` (${u.anexosNovos} ${u.anexosNovos === 1 ? "novo" : "novos"})` : ""}.`
+            : `A última cópia falhou (${quando}): ${u.erro}`}
+        </p>
+      )}
+    </div>
   );
 }
 

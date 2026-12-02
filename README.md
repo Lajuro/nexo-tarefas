@@ -82,6 +82,13 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.27: seus dados mais protegidos
+
+- **Corrigido: duas gravações ao mesmo tempo não se perdem mais.** Com o Nexo aberto em duas janelas (ou numa janela e numa aba), duas mudanças na mesma tarefa no mesmo instante podiam passar as duas, e uma sumia sem aviso. Agora uma entra e a outra é avisada.
+- **Mudou em outro lugar? Seu clique não se perde.** Se a tarefa ou a lista tinha mudado no outro PC ou noutra aba, a sua mudança é aplicada de novo sobre a versão mais nova, e um aviso diz isso. Antes ela era descartada e você tinha que refazer.
+- **Voltar à janela traz o que mudou.** Ao voltar para o Nexo, ele confere se a pasta mudou (pelo OneDrive, vindo do outro PC, ou por outra aba) e traz o que é novo, sem F5.
+- **Cópia extra fora do OneDrive** (Configurações > Proteção dos dados): os backups ficam dentro da pasta de dados e iriam junto se ela sumisse. Escolha uma pasta deste PC, no disco local e só para isso, e o Nexo copia para lá todo dia a foto dos dados e os anexos novos (vídeos ficam de fora), guardando os últimos 30 dias. **Copiar agora** faz na hora, e a tela mostra quando foi a última cópia. Para usar uma cópia, copie a pasta do dia de volta para a pasta de dados com o Nexo fechado.
+
 ## 3.26: o panorama da tarefa, de verdade
 
 - **No topo da lateral da tarefa**: a saúde (Em dia, Pede atenção, Em risco), a situação de agora e quantas pendências, riscos e sugestões o panorama tem. Sem panorama, uma linha com **Gerar**.

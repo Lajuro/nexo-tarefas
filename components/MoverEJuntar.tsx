@@ -110,7 +110,7 @@ export function MoverEJuntar() {
       const desfazerJunto = async () => {
         // o destino volta a ser como era, se ninguém mexeu nele depois; os links voltam para a origem
         const atual = dadosAtuais()?.tarefas.find((t) => t.id === destinoAntes.id);
-        if (atual && atual.rev === recebeu.rev) await atualizarTarefa(destinoAntes.id, (x) => ({ ...destinoAntes, rev: x.rev }));
+        if (atual && atual.rev === recebeu.rev) await atualizarTarefa(destinoAntes.id, (x) => ({ ...destinoAntes, rev: x.rev }), { repetir: false });
         else toast("A tarefa de destino mudou depois da junção: os registros copiados para ela ficaram lá.", "info");
         // os vínculos voltam a ser os de antes da junção (só os campos de vínculo: o resto do item pode ter mudado depois)
         const l0 = new Map(linksAntes.map((x) => [x.id, x])), p0 = new Map(paginasAntes.map((x) => [x.id, x])), n0 = new Map(notasAntes.map((x) => [x.id, x]));

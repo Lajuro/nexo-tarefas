@@ -16,7 +16,12 @@ interface Ctx {
   erro: string | null;
   recarregar: () => Promise<void>;
   criarTarefa: (t: Tarefa) => Promise<Tarefa | null>;
-  atualizarTarefa: (id: string, fn: (t: Tarefa) => Tarefa) => Promise<Tarefa | null>;
+  /**
+   * Grava a tarefa aplicando `fn` sobre a versão mais recente. Se ela mudou em outro lugar (409), relê a pasta e
+   * aplica `fn` de novo, uma vez, sobre a versão nova: o clique não se perde. `repetir: false` é para quem devolve
+   * uma foto antiga (o desfazer), que por cima da versão nova apagaria a mudança de outro lugar.
+   */
+  atualizarTarefa: (id: string, fn: (t: Tarefa) => Tarefa, opcoes?: { repetir?: boolean }) => Promise<Tarefa | null>;
   /**
    * Igual a atualizarTarefa, mas avisa com "Desfazer" (e Ctrl Z): a volta devolve a tarefa como estava,
    * desde que ninguém tenha mexido nela depois. Use nas ações rápidas (status, prioridade, foco, mover).
@@ -59,6 +64,8 @@ interface Ctx {
 
 const Contexto = createContext<Ctx | null>(null);
 
+const AVISO_REAPLICADO = "Isto tinha mudado em outro lugar (outra aba ou outro PC). Sua mudança foi aplicada sobre a versão mais nova.";
+
 export function useNexo() {
   const c = useContext(Contexto);
   if (!c) throw new Error("useNexo fora do Provider");
@@ -85,6 +92,11 @@ export function Provider({ children }: { children: ReactNode }) {
   const ref = useRef<Dados | null>(null);
   const filas = useRef(new Map<string, Promise<unknown>>());
   ref.current = dados;
+  // Marca da pasta da última leitura (ou da última gravação deste app): ao voltar o foco, relê só se mudou (3.27).
+  const marca = useRef<string | null>(null);
+  const pendentes = useRef(0);
+  const relogioDaMarca = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ultimaConferencia = useRef(0);
 
   // Avisos passam pelo Sonner (o <Toaster/> fica em components/Raiz.tsx).
   const toast = useCallback((texto: string, tipo: Toast["tipo"] = "ok") => {
@@ -101,6 +113,7 @@ export function Provider({ children }: { children: ReactNode }) {
         const d = await req<Dados>("/api/dados");
         setDados(d);
         ref.current = d;
+        marca.current = d.marca ?? null;
       }
       setErro(e.erro);
     } catch (e) {
@@ -135,10 +148,26 @@ export function Provider({ children }: { children: ReactNode }) {
     recarregar();
   }, [hoje, recarregar]);
 
+  // Depois que as gravações deste app param, a marca da pasta passa a ser a de agora: o que ele mesmo gravou
+  // não conta como "mudou em outro lugar" na próxima volta do foco.
+  const atualizarMarca = useCallback(() => {
+    if (relogioDaMarca.current) clearTimeout(relogioDaMarca.current);
+    relogioDaMarca.current = setTimeout(async () => {
+      relogioDaMarca.current = null;
+      if (pendentes.current > 0) return;
+      try {
+        marca.current = (await req<{ marca: string }>("/api/marca")).marca;
+      } catch {
+        // sem a marca nova, a próxima volta do foco só relê a pasta à toa
+      }
+    }, 800);
+  }, []);
+
   // Enfileira gravações do mesmo recurso para nunca disputarem a mesma revisão.
   const enfileirar = useCallback(<T,>(chave: string, fn: () => Promise<T>): Promise<T> => {
     const anterior = filas.current.get(chave) || Promise.resolve();
     setGravando((n) => n + 1);
+    pendentes.current++;
     const prox = anterior.catch(() => {}).then(fn);
     filas.current.set(chave, prox);
     prox.then(
@@ -146,17 +175,55 @@ export function Provider({ children }: { children: ReactNode }) {
         if (r) setUltimaGravacao(new Date().toISOString());
       },
       () => {},
-    ).finally(() => setGravando((n) => Math.max(0, n - 1)));
+    ).finally(() => {
+      setGravando((n) => Math.max(0, n - 1));
+      pendentes.current = Math.max(0, pendentes.current - 1);
+      atualizarMarca();
+    });
     return prox;
-  }, []);
+  }, [atualizarMarca]);
+
+  // A janela voltou a ter foco (o Nexo fica aberto por dias, e você pode ter mexido no outro PC ou noutra aba):
+  // confere a marca da pasta e relê tudo só se ela mudou. Sem isso, a tela mostrava o que estava no disco quando
+  // foi aberta, e a primeira mudança depois de usar o outro PC sempre dava conflito.
+  useEffect(() => {
+    const conferir = async () => {
+      if (document.visibilityState !== "visible" || !ref.current || !marca.current) return;
+      if (pendentes.current > 0 || relogioDaMarca.current) return;
+      if (Date.now() - ultimaConferencia.current < 5000) return;
+      ultimaConferencia.current = Date.now();
+      try {
+        const agora = (await req<{ marca: string }>("/api/marca")).marca;
+        if (agora && agora !== marca.current && pendentes.current === 0) await recarregar();
+      } catch {
+        // pasta fora do ar (OneDrive desconectado, por exemplo): fica com o que está na tela
+      }
+    };
+    document.addEventListener("visibilitychange", conferir);
+    window.addEventListener("focus", conferir);
+    return () => {
+      document.removeEventListener("visibilitychange", conferir);
+      window.removeEventListener("focus", conferir);
+    };
+  }, [recarregar]);
 
   const falha = useCallback(
     async (e: unknown) => {
       const err = e as Error & { status?: number };
-      toast(err.message, "erro");
+      toast(err.status === 409 ? `${err.message} Os dados foram relidos da pasta: confira e faça de novo.` : err.message, "erro");
       if (err.status === 409) await recarregar();
     },
     [recarregar, toast],
+  );
+
+  /** Conflito (409): relê a pasta e devolve true para quem vai tentar de novo sobre a versão nova. */
+  const releuDepoisDoConflito = useCallback(
+    async (e: unknown) => {
+      if ((e as { status?: number }).status !== 409) return false;
+      await recarregar();
+      return true;
+    },
+    [recarregar],
   );
 
   const gravarTarefa = useCallback(async (t: Tarefa, revEsperada: number | null) => {
@@ -190,18 +257,33 @@ export function Provider({ children }: { children: ReactNode }) {
   );
 
   const atualizarTarefa = useCallback(
-    (id: string, fn: (t: Tarefa) => Tarefa) =>
+    (id: string, fn: (t: Tarefa) => Tarefa, opcoes?: { repetir?: boolean }) =>
       enfileirar(`t:${id}`, async () => {
         const atual = ref.current?.tarefas.find((x) => x.id === id);
         if (!atual) return null;
         try {
           return await gravarTarefa(fn(structuredClone(atual)), atual.rev);
         } catch (e) {
+          if (opcoes?.repetir === false || !(await releuDepoisDoConflito(e))) {
+            await falha(e);
+            return null;
+          }
+        }
+        const nova = ref.current?.tarefas.find((x) => x.id === id);
+        if (!nova) {
+          toast("Esta tarefa não está mais na pasta (foi excluída em outro lugar).", "erro");
+          return null;
+        }
+        try {
+          const salva = await gravarTarefa(fn(structuredClone(nova)), nova.rev);
+          toast(AVISO_REAPLICADO, "info");
+          return salva;
+        } catch (e) {
           await falha(e);
           return null;
         }
       }),
-    [enfileirar, falha, gravarTarefa],
+    [enfileirar, falha, gravarTarefa, releuDepoisDoConflito, toast],
   );
 
   const atualizarComVolta = useCallback(
@@ -221,7 +303,7 @@ export function Provider({ children }: { children: ReactNode }) {
           toast("A tarefa mudou depois disso. Desfaça à mão para não perder a mudança mais nova.", "erro");
           return false;
         }
-        return !!(await atualizarTarefa(id, (x) => ({ ...copia, rev: x.rev })));
+        return !!(await atualizarTarefa(id, (x) => ({ ...copia, rev: x.rev }), { repetir: false }));
       }, { tipo: "info" });
       return depois;
     },
@@ -240,13 +322,14 @@ export function Provider({ children }: { children: ReactNode }) {
         });
         setDados((d) => (d ? { ...d, tarefas: [...d.tarefas.filter((t) => t.id !== volta.id), volta] } : d));
         if (ref.current) ref.current = { ...ref.current, tarefas: [...ref.current.tarefas.filter((t) => t.id !== volta.id), volta] };
+        atualizarMarca();
         return volta;
       } catch (e) {
         await falha(e);
         return null;
       }
     },
-    [falha],
+    [falha, atualizarMarca],
   );
 
   const excluirTarefa = useCallback(
@@ -255,6 +338,7 @@ export function Provider({ children }: { children: ReactNode }) {
         const r = await req<{ arquivo?: string | null }>(`/api/tarefas/${id}`, { method: "DELETE" });
         setDados((d) => (d ? { ...d, tarefas: d.tarefas.filter((t) => t.id !== id) } : d));
         if (ref.current) ref.current = { ...ref.current, tarefas: ref.current.tarefas.filter((t) => t.id !== id) };
+        atualizarMarca();
         if (extra?.semAviso) return r.arquivo || true;
         if (r.arquivo) {
           const arquivo = r.arquivo;
@@ -272,36 +356,44 @@ export function Provider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [falha, toast, restaurarTarefa],
+    [falha, toast, restaurarTarefa, atualizarMarca],
   );
 
   const salvarColecao = useCallback(
     <T,>(nome: "categorias" | "links" | "pessoas" | "times" | "notas" | "modelos" | "paginas" | "jornada" | "assuntos", fn: (items: T[]) => T[]) =>
       enfileirar(nome, async () => {
-        const d = ref.current;
-        if (!d) return false;
-        // coleção que o servidor ainda não mandou (dados lidos antes de ela existir) vale como vazia
-        const col = (d[nome] ?? { rev: 0, items: [] }) as unknown as { rev: number; items: T[] };
-        if (col.rev < 0) {
-          toast(`O arquivo ${nome}.json não pôde ser lido. Corrija antes de editar.`, "erro");
-          return false;
+        // Duas voltas no máximo: se a lista mudou em outro lugar (409), relê a pasta e aplica `fn` de novo sobre a
+        // versão nova. As funções de mudança das coleções partem sempre da lista que recebem, então isso é seguro.
+        for (let volta = 0; volta < 2; volta++) {
+          const d = ref.current;
+          if (!d) return false;
+          // coleção que o servidor ainda não mandou (dados lidos antes de ela existir) vale como vazia
+          const col = (d[nome] ?? { rev: 0, items: [] }) as unknown as { rev: number; items: T[] };
+          if (col.rev < 0) {
+            toast(`O arquivo ${nome}.json não pôde ser lido. Corrija antes de editar.`, "erro");
+            return false;
+          }
+          try {
+            const nova = await req<{ rev: number; items: T[] }>(`/api/${nome}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ items: fn(structuredClone(col.items)), revEsperada: col.rev }),
+            });
+            // Mesma razão da tarefa: a rev nova tem que valer para a próxima gravação da fila.
+            if (ref.current) ref.current = { ...ref.current, [nome]: nova } as Dados;
+            setDados((dd) => (dd ? ({ ...dd, [nome]: nova } as Dados) : dd));
+            if (volta > 0) toast(AVISO_REAPLICADO, "info");
+            return true;
+          } catch (e) {
+            if (volta > 0 || !(await releuDepoisDoConflito(e))) {
+              await falha(e);
+              return false;
+            }
+          }
         }
-        try {
-          const nova = await req<{ rev: number; items: T[] }>(`/api/${nome}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ items: fn(structuredClone(col.items)), revEsperada: col.rev }),
-          });
-          // Mesma razão da tarefa: a rev nova tem que valer para a próxima gravação da fila.
-          if (ref.current) ref.current = { ...ref.current, [nome]: nova } as Dados;
-          setDados((dd) => (dd ? ({ ...dd, [nome]: nova } as Dados) : dd));
-          return true;
-        } catch (e) {
-          await falha(e);
-          return false;
-        }
+        return false;
       }),
-    [enfileirar, falha, toast],
+    [enfileirar, falha, releuDepoisDoConflito, toast],
   );
 
   const salvarCategorias = useCallback(

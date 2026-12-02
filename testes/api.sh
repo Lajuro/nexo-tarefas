@@ -478,6 +478,59 @@ checa "importar: export de versão mais nova é recusado" 'versão mais nova' "$
 checa "importar: export recusado não grava nada" 'ok' "$([ -e "$TMP/dados/tarefas/futuro1.json" ] && echo gravou || echo ok)"
 checa "importar: CSRF, recusa pedido vindo de outro site" '403' "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$B/api/importar?aplicar=1&modo=arquivo" -H 'Origin: https://evil.example' --data-binary "@$TMP/novo.json")"
 
+# ---------- cópia extra fora da pasta de dados (3.27) ----------
+copia() { curl -s -X POST $B/api/copia-extra -H "$J" --data-binary @-; }
+checa "cópia extra: começa desligada" '"dir":null' "$(curl -s $B/api/copia-extra)"
+checa "cópia extra: recusa pasta dentro da pasta de dados" 'fora da pasta de dados' "$(printf '{"acao":"definir","dir":"%s"}' "$TMPN/dados/sub" | copia)"
+checa "cópia extra: recusa a própria pasta de dados" 'fora da pasta de dados' "$(printf '{"acao":"definir","dir":"%s"}' "$TMPN/dados" | copia)"
+checa "cópia extra: recusa pasta que contém a pasta de dados" 'fora da pasta de dados' "$(printf '{"acao":"definir","dir":"%s"}' "$TMPN" | copia)"
+checa "cópia extra: ação desconhecida é recusada" 'Ação desconhecida' "$(echo '{"acao":"apagar"}' | copia)"
+mkdir -p "$TMP/dados/arquivos/2026"; echo "anexo" >"$TMP/dados/arquivos/2026/abc-laudo.txt"; echo "video" >"$TMP/dados/arquivos/2026/abc-aula.mp4"
+R=$(printf '{"acao":"definir","dir":"%s"}' "$TMPN/extra" | copia)
+checa "cópia extra: escolher a pasta já faz a primeira cópia" '"ok":true' "$R"
+HOJE=$(date +%F)
+checa "cópia extra: a foto do dia tem as tarefas" '.json' "$(ls "$TMP/extra/backups/$HOJE/tarefas" 2>/dev/null)"
+checa "cópia extra: a foto do dia tem as coleções" 'paginas.json' "$(ls "$TMP/extra/backups/$HOJE" 2>/dev/null)"
+checa "cópia extra: copia os anexos" 'anexo' "$(cat "$TMP/extra/arquivos/2026/abc-laudo.txt" 2>/dev/null)"
+checa "cópia extra: vídeo fica de fora" 'ok' "$([ -e "$TMP/extra/arquivos/2026/abc-aula.mp4" ] && echo copiou || echo ok)"
+mkdir -p "$TMP/extra/backups/2020-01-01" "$TMP/extra/outra-coisa"; for d in $(seq -w 1 31); do mkdir -p "$TMP/extra/backups/2021-01-$d"; done
+R=$(echo '{"acao":"agora"}' | copia)
+checa "cópia extra: copiar de novo não copia anexo que já está lá" '"anexosNovos":0' "$R"
+checa "cópia extra: guarda só as 30 fotos mais recentes" '30' "$(ls "$TMP/extra/backups" | grep -cE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')"
+checa "cópia extra: não mexe no que não é dela" 'outra-coisa' "$(ls "$TMP/extra")"
+checa "cópia extra: sem sobra de cópia pela metade" '' "$(ls -a "$TMP/extra/backups" | grep parcial || true)"
+checa "cópia extra: CSRF, recusa pedido vindo de outro site" '403' "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/api/copia-extra -H "$J" -H 'Origin: https://evil.example' -d '{"acao":"agora"}')"
+R=$(echo '{"acao":"tirar"}' | copia)
+checa "cópia extra: desligar tira a pasta" '"dir":null' "$R"
+checa "cópia extra: desligar não apaga o que foi copiado" 'anexo' "$(cat "$TMP/extra/arquivos/2026/abc-laudo.txt" 2>/dev/null)"
+
+# ---------- gravações ao mesmo tempo (3.27) ----------
+# Duas gravações da mesma coisa ao mesmo tempo (duas abas): uma entra e a outra recebe 409. Até a 3.26 as duas
+# passavam pela conferência da revisão, uma sumia sem aviso, e às vezes a outra dava erro 500 depois de 3 s.
+CORRIDA=$(B="$B" node -e '
+const B = process.env.B, H = { "Content-Type": "application/json" };
+const put = (url, corpo) => fetch(B + url, { method: "PUT", headers: H, body: JSON.stringify(corpo) }).then(async (r) => ({ s: r.status, j: await r.json().catch(() => ({})) }));
+(async () => {
+  let t = (await put("/api/tarefas/tcorr", { tarefa: { id: "tcorr", titulo: "Corrida" }, revEsperada: null })).j;
+  let col = (await (await fetch(B + "/api/dados")).json()).times, ruins = 0, lentos = 0;
+  for (let i = 0; i < 15; i++) {
+    const t0 = Date.now();
+    const [a, b] = await Promise.all([put("/api/tarefas/tcorr", { tarefa: { ...t, titulo: "A" + i }, revEsperada: t.rev }), put("/api/tarefas/tcorr", { tarefa: { ...t, titulo: "B" + i }, revEsperada: t.rev })]);
+    const [c, d] = await Promise.all([put("/api/times", { items: [{ id: "tiA" + i, nome: "A" }], revEsperada: col.rev }), put("/api/times", { items: [{ id: "tiB" + i, nome: "B" }], revEsperada: col.rev })]);
+    if (Date.now() - t0 > 1500) lentos++;
+    const ok = [a, b].filter((x) => x.s === 200), okc = [c, d].filter((x) => x.s === 200);
+    if (ok.length !== 1 || [a, b].some((x) => x.s !== 200 && x.s !== 409) || okc.length !== 1 || [c, d].some((x) => x.s !== 200 && x.s !== 409)) ruins++;
+    if (ok[0]) t = ok[0].j;
+    if (okc[0]) col = okc[0].j;
+  }
+  const disco = await (await fetch(B + "/api/dados")).json();
+  const igual = disco.tarefas.find((x) => x.id === "tcorr").titulo === t.titulo && disco.times.items[0].id === col.items[0].id;
+  console.log(`ruins=${ruins} lentos=${lentos} disco=${igual ? "igual" : "diferente"}`);
+})();
+' 2>&1)
+checa "gravações simultâneas: uma entra, a outra recebe 409, e o disco tem a que entrou" 'ruins=0 lentos=0 disco=igual' "$CORRIDA"
+checa "gravações simultâneas: nenhum arquivo temporário sobrou" '' "$(ls "$TMP/dados/tarefas" "$TMP/dados" | grep '\.tmp$' || true)"
+
 # ---------- 3.22: dados de exemplo numa pasta separada ----------
 # O exemplo depende do arquivo de configuração (sem NEXO_DATA_DIR), então este trecho sobe um segundo servidor com a
 # pasta do usuário trocada por uma temporária (HOME no Linux e no Mac, USERPROFILE no Windows). Se o servidor não
