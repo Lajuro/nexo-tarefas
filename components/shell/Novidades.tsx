@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.28";
+export const VERSAO_NOVIDADES = "3.28.1";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.28.1", icone: ListChecks, titulo: "Listas de escolher sempre inteiras, também dentro das janelas", texto: "As sugestões de um campo (tags, participantes, área) e o menu \"/\" do editor ficavam presos dentro da janela do formulário e eram cortados pela borda dela. Agora abrem por cima de tudo, para cima quando embaixo não cabe. Menus compridos, como o \"...\" da tarefa, rolam em vez de sair da tela, e o Esc com sugestões abertas fecha só a lista.", href: "/tarefas", rotulo: "Abrir Tarefas",
+    pontos: [
+      "Sugestões de tag, de participante e de campo com sugestão (área, quem ficou de responder) abrem por cima da janela, sem ficar atrás do rodapé dela. Perto do pé da tela, abrem para cima.",
+      "O menu \"/\" do editor (e o @, o # e o [[) também: na página e nos formulários, ele não passa mais por baixo da barra de status nem da borda da janela.",
+      "Menu comprido, como o \"...\" de uma tarefa no meio da tela, para na borda e rola. Antes os primeiros itens ficavam fora da tela, sem como chegar neles.",
+      "Esc com as sugestões abertas fecha só a lista. Antes fechava a janela inteira (no registro, o que estava escrito ficava no rascunho, mas o formulário sumia).",
+      "Dentro das janelas, as listas rolam com a roda do mouse.",
+    ] },
   { versao: "3.28", icone: ClipboardPaste, titulo: "O Copilot sem cortar o fim, e menos coisa repetida na tela", texto: "Prompt maior do que o seu Copilot aceita vai em partes numeradas, e só a última pede a resposta. Todo lugar de colar a resposta tem o botão \"Colar o que copiei\". A tela Hoje deixou de repetir o que já está nela, e Configurações ficou em três abas.", href: "/configuracoes?aba=trabalho", rotulo: "Ver o limite do Copilot",
     pontos: [
       "O Copilot do navegador corta o fim de uma mensagem longa sem avisar. Em Configurações > Trabalho você diz quanto o seu aceita (o padrão é 10.000 caracteres) e o prompt que passa disso vai em partes, cada uma com o aviso de qual é.",

@@ -4,6 +4,7 @@ import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Flutuante } from "./flutuante";
 import { campoBase } from "./input";
 
 const limpar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -30,6 +31,7 @@ function CampoChips({
   const [foco, setFoco] = React.useState(false);
   const [indice, setIndice] = React.useState(-1);
   const entrada = React.useRef<HTMLInputElement>(null);
+  const campo = React.useRef<HTMLDivElement>(null);
 
   const add = (s: string) => {
     const novos = s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
@@ -52,6 +54,7 @@ function CampoChips({
   return (
     <div className="relative" data-slot="campo-chips">
       <div
+        ref={campo}
         onClick={() => entrada.current?.focus()}
         className={cn(
           campoBase,
@@ -105,27 +108,17 @@ function CampoChips({
           }}
         />
       </div>
-      <AnimatePresence>
-        {mostrar && (
-          <motion.ul
-            role="listbox"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.12 }}
-            className="absolute top-full right-0 left-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg"
-          >
-            {filtradas.map((s, i) => (
-              <li key={s} role="option" aria-selected={i === indice}
-                onMouseDown={(e) => { e.preventDefault(); add(s); }}
-                onMouseEnter={() => setIndice(i)}
-                className={cn("cursor-pointer rounded-md px-2 py-1.5 text-[13px] sem-selecao", i === indice && "bg-accent text-accent-foreground")}>
-                {s}
-              </li>
-            ))}
-          </motion.ul>
-        )}
-      </AnimatePresence>
+      {/* a lista vai para cima de tudo (portal): dentro de uma janela, com absolute, a borda dela cortava a lista */}
+      <Flutuante aberto={mostrar} ancora={campo} alturaMaxima={208} role="listbox" aria-label="Sugestões">
+        {filtradas.map((s, i) => (
+          <div key={s} role="option" aria-selected={i === indice}
+            onMouseDown={(e) => { e.preventDefault(); add(s); }}
+            onMouseEnter={() => setIndice(i)}
+            className={cn("cursor-pointer rounded-md px-2 py-1.5 text-[13px] sem-selecao", i === indice && "bg-accent text-accent-foreground")}>
+            {s}
+          </div>
+        ))}
+      </Flutuante>
     </div>
   );
 }
@@ -149,8 +142,9 @@ function CampoSugestoes({
     return sugestoes.filter((s) => limpar(s) !== q && (!q || limpar(s).includes(q))).slice(0, 6);
   }, [sugestoes, valor]);
   const mostrar = foco && filtradas.length > 0;
+  const campo = React.useRef<HTMLDivElement>(null);
   return (
-    <div className={cn("relative", className)} data-slot="campo-sugestoes">
+    <div ref={campo} className={cn("relative", className)} data-slot="campo-sugestoes">
       <input
         {...props}
         value={valor}
@@ -167,18 +161,16 @@ function CampoSugestoes({
           else if (e.key === "Escape") { e.stopPropagation(); setFoco(false); }
         }}
       />
-      {mostrar && (
-        <ul role="listbox" className="absolute top-full right-0 left-0 z-50 mt-1 max-h-48 min-w-32 overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg animate-in fade-in-0 slide-in-from-top-1">
-          {filtradas.map((s, i) => (
-            <li key={s} role="option" aria-selected={i === indice}
-              onMouseDown={(e) => { e.preventDefault(); aoMudar(s); setFoco(false); }}
-              onMouseEnter={() => setIndice(i)}
-              className={cn("cursor-pointer rounded-md px-2 py-1.5 text-[13px] sem-selecao", i === indice && "bg-accent text-accent-foreground")}>
-              {s}
-            </li>
-          ))}
-        </ul>
-      )}
+      <Flutuante aberto={mostrar} ancora={campo} alturaMaxima={192} role="listbox" aria-label="Sugestões">
+        {filtradas.map((s, i) => (
+          <div key={s} role="option" aria-selected={i === indice}
+            onMouseDown={(e) => { e.preventDefault(); aoMudar(s); setFoco(false); }}
+            onMouseEnter={() => setIndice(i)}
+            className={cn("cursor-pointer rounded-md px-2 py-1.5 text-[13px] sem-selecao", i === indice && "bg-accent text-accent-foreground")}>
+            {s}
+          </div>
+        ))}
+      </Flutuante>
     </div>
   );
 }

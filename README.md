@@ -82,6 +82,13 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.28.1: listas de escolher sempre inteiras
+
+- **Corrigido: sugestões cortadas dentro das janelas.** As sugestões de um campo (tags, participantes, área, quem ficou de responder) e o menu "/" do editor (e o @, o # e o [[) ficavam presos dentro da janela do formulário, e a borda dela cortava a lista: em Nova tarefa, Link, Pessoa e Modelo, as sugestões de tag ficavam atrás do rodapé. Agora elas abrem por cima de tudo, presas ao campo, e abrem para cima quando embaixo não cabe.
+- **Corrigido: menu comprido saindo da tela.** O "..." de uma tarefa (uns 20 itens) aberto de um cartão no meio da tela saía pelo topo, e os primeiros itens ficavam inalcançáveis. Menus e balões agora param na borda da tela e rolam por dentro.
+- **Esc fecha só a lista.** Com sugestões abertas, o Esc fechava a janela inteira. Agora fecha só as sugestões, e um segundo Esc fecha a janela.
+- **Dentro das janelas, as listas rolam com a roda do mouse.**
+
 ## 3.28: o Copilot sem cortar o fim
 
 - **Prompt grande vai em partes.** O Copilot do navegador corta o fim de uma mensagem longa sem avisar, e a resposta sai sobre metade do que você mandou. Em **Configurações > Trabalho** você diz quanto o seu aceita (o padrão é 10.000 caracteres). Prompt maior que isso aparece como uma parte por botão: cole uma de cada vez, na ordem, e espere o Copilot dizer que recebeu. Só a última pede a resposta.

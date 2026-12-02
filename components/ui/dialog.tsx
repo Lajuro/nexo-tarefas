@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive, AlertDialog as AlertPrimitive } from "radix-
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "./button";
+import { haListaFlutuanteAberta } from "./flutuante";
 
 const fundo =
   "fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200";
@@ -31,6 +32,9 @@ function DialogContent({
           if (document.querySelector("[data-slot=menu-editor]")) {
             e.preventDefault();
             document.dispatchEvent(new CustomEvent("nexo:fechar-menu-editor"));
+          } else if (haListaFlutuanteAberta()) {
+            // sugestões de um campo abertas (tags, participantes): o próprio campo fecha a lista e a janela fica
+            e.preventDefault();
           } else props.onEscapeKeyDown?.(e);
         }}>
         {children}

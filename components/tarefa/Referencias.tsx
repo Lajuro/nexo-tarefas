@@ -224,7 +224,7 @@ function Adicionar({ tarefa, aoNovoLink }: { tarefa: Tarefa; aoNovoLink: () => v
         onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).querySelector("input")?.focus(); }}>
         <Command>
           <CommandInput placeholder="Buscar link, página ou folha..." />
-          <CommandList className="max-h-[22rem]">
+          <CommandList className="max-h-[min(22rem,calc(var(--radix-popover-content-available-height,100vh)-3.5rem))]">
             <CommandEmpty>Nada com esse nome. Crie um link novo acima.</CommandEmpty>
             <CommandGroup heading="Criar para esta tarefa">
               <CommandItem value="__novo link ou arquivo" data-slot="novo-link" onSelect={() => { fechar(); aoNovoLink(); }}><Link2 /> Novo link ou arquivo...</CommandItem>

@@ -729,7 +729,7 @@ async function main() {
     await pg.keyboard.type("Rodei a varredura e 3 < 5 achados eram críticos.");
     await pg.keyboard.press("Enter");
     await pg.keyboard.type("/taref");                   // menu de blocos
-    const menu = d.locator("[data-slot=menu-editor]");
+    const menu = pg.locator("[data-slot=menu-editor]"); // desenhado por cima de tudo (portal), fora da janela
     await menu.locator("[data-item=tarefas]").waitFor();
     // Esc com o menu aberto fecha só o menu, não a janela do registro
     await pg.keyboard.press("Escape");

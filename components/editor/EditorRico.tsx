@@ -15,7 +15,6 @@ import { useRouter } from "next/navigation";
 import type { Editor, Range } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { exitSuggestion } from "@tiptap/suggestion";
-import { AnimatePresence, motion } from "motion/react";
 import {
   AtSign, Bold, CalendarDays, ChevronsUpDown, Hash, Plus, CircleAlert, CircleCheckBig, CircleHelp, Clock, Code, ExternalLink, FilePlus2, FileText, Heading1, Heading2, Heading3, ImagePlus, Info, Italic, Lightbulb,
   Link2, Link2Off, List, ListChecks, ListOrdered, ListTodo, ListTree, Minus, OctagonAlert, Paperclip, Pilcrow, Quote, Redo2, Shapes, SquareCode, StickyNote, Strikethrough, Table2, Trash2,
@@ -26,6 +25,7 @@ import { useNexo } from "@/components/Provider";
 import { abrirArquivo } from "@/components/VisorDeArquivo";
 import { abrirImagem } from "@/components/VisorDeImagem";
 import { Button } from "@/components/ui/button";
+import { Flutuante } from "@/components/ui/flutuante";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menu";
 import { Dica, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -88,9 +88,8 @@ interface EstadoMenu {
   /** O usuário andou com as setas: aí o Enter escolhe até um item fraco. */
   navegou: boolean;
   rotulo: string;
-  topo: number;
-  esquerda: number;
-  paraCima: boolean;
+  /** Onde o caractere que abriu o menu está na tela (o plugin recalcula a cada chamada). */
+  ancora: () => DOMRect | null;
   escolher: (i: ItemDoMenu) => void;
 }
 
@@ -379,20 +378,14 @@ export function EditorRico({
   ponte.current = {
     abrir: (p) => ponte.current?.atualizar(p),
     atualizar: (p) => {
-      const rect = p.clientRect?.();
-      const base = caixa.current?.getBoundingClientRect();
-      if (!rect || !base || p.items.length === 0) return setMenu(null);
-      const alturaEstimada = Math.min(p.items.length, 8) * 38 + 12;
-      const paraCima = rect.bottom + alturaEstimada > window.innerHeight - 8 && rect.top > alturaEstimada;
+      if (!p.clientRect?.() || p.items.length === 0) return setMenu(null);
       setMenu((atual) => ({
         itens: p.items,
         indice: Math.min(atual?.indice ?? 0, p.items.length - 1),
         consulta: p.query,
         navegou: !!atual && atual.consulta === p.query && atual.navegou,
         rotulo: NOME_DO_MENU[p.text?.[0] ?? "/"] ?? "Blocos",
-        topo: (paraCima ? rect.top : rect.bottom) - base.top,
-        esquerda: Math.max(0, Math.min(rect.left - base.left, base.width - 260)),
-        paraCima,
+        ancora: () => p.clientRect?.() ?? null,
         escolher: (i) => p.command(i),
       }));
     },
@@ -763,37 +756,35 @@ export function EditorRico({
           if (lista.length) anexarArquivos(lista);
         }} />
 
-      <AnimatePresence>
-        {menu && (
-          <motion.div key="menu" data-slot="menu-editor" role="listbox" aria-label={menu.rotulo}
-            initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.12 }}
-            style={{ left: menu.esquerda, ...(menu.paraCima ? { bottom: `calc(100% - ${menu.topo - 6}px)` } : { top: menu.topo + 6 }) }}
-            className="absolute z-30 max-h-80 w-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg">
-            {menu.itens.map((i, k) => {
-              const Icone = ICONE[i.icone ?? i.id] ?? Pilcrow;
-              return (
-                <button key={i.id} type="button" role="option" aria-selected={k === menu.indice} data-item={i.id} data-fraco={i.fraco || undefined}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setMenu((m) => (m ? { ...m, indice: k } : m))}
-                  onClick={() => menu.escolher(i)}
-                  ref={(el) => { if (el && k === menu.indice) el.scrollIntoView({ block: "nearest" }); }}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left outline-none",
-                    k === menu.indice && "bg-accent",
-                    // a ação de guardar um link novo fica separada da lista
-                    i.fraco && k > 0 && "relative mt-1.5 before:absolute before:inset-x-1 before:-top-1 before:h-px before:bg-border",
-                  )}>
-                  <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground"><Icone className="size-3.5" /></span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-medium">{i.nome}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{i.dica}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* por cima de tudo e presa ao cursor (components/ui/flutuante.tsx): dentro de uma janela, com absolute, a
+          borda dela cortava o menu */}
+      <Flutuante aberto={!!menu} ancora={() => menuRef.current?.ancora() ?? null} largura={256} alturaMaxima={320} distancia={6}
+        data-slot="menu-editor" role="listbox" aria-label={menu?.rotulo}>
+        {menu && (<>
+          {menu.itens.map((i, k) => {
+            const Icone = ICONE[i.icone ?? i.id] ?? Pilcrow;
+            return (
+              <button key={i.id} type="button" role="option" aria-selected={k === menu.indice} data-item={i.id} data-fraco={i.fraco || undefined}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setMenu((m) => (m ? { ...m, indice: k } : m))}
+                onClick={() => menu.escolher(i)}
+                ref={(el) => { if (el && k === menu.indice) el.scrollIntoView({ block: "nearest" }); }}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left outline-none",
+                  k === menu.indice && "bg-accent",
+                  // a ação de guardar um link novo fica separada da lista
+                  i.fraco && k > 0 && "relative mt-1.5 before:absolute before:inset-x-1 before:-top-1 before:h-px before:bg-border",
+                )}>
+                <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground"><Icone className="size-3.5" /></span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-medium">{i.nome}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{i.dica}</span>
+                </span>
+              </button>
+            );
+          })}
+        </>)}
+      </Flutuante>
     </div>
     {/* Fora da caixa do editor e com as teclas presas aqui: o React passa os eventos do formulário (que é desenhado num
         portal) para quem está em volta na árvore, e o Ctrl Enter do formulário de link salvaria também o registro. */}

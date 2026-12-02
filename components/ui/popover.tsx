@@ -3,24 +3,34 @@
 import * as React from "react";
 import { Popover as PopoverPrimitive, Tooltip as TooltipPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
+import { haListaFlutuanteAberta } from "./flutuante";
 
 const Popover = PopoverPrimitive.Root;
 const PopoverTrigger = PopoverPrimitive.Trigger;
 const PopoverAnchor = PopoverPrimitive.Anchor;
 const PopoverClose = PopoverPrimitive.Close;
 
-function PopoverContent({ className, align = "start", sideOffset = 6, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+// Balão que não cabe na janela rola por dentro em vez de passar da borda: a altura máxima é o espaço que o Radix mede
+// entre o gatilho e a borda (menos 8px de folga). Uma lista com busca dentro dele (Command) encolhe antes, para a
+// busca continuar à vista (ver CommandList em command.tsx).
+function PopoverContent({ className, align = "start", sideOffset = 6, collisionPadding = 8, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover"
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        {...props}
+        // com as sugestões de um campo abertas (o campo de tags do balão), o Esc fecha só a lista, não o balão
+        onEscapeKeyDown={(e) => {
+          if (haListaFlutuanteAberta()) e.preventDefault();
+          else props.onEscapeKeyDown?.(e);
+        }}
         className={cn(
-          "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1",
+          "z-50 max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto overscroll-contain origin-(--radix-popover-content-transform-origin) rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1",
           className,
         )}
-        {...props}
       />
     </PopoverPrimitive.Portal>
   );

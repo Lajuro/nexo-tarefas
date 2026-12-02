@@ -6,9 +6,14 @@ import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Menus suspensos (clique) e de contexto (botão direito) com o mesmo visual.
+//
+// Menu comprido (o "..." da tarefa tem uns 20 itens) nunca passa da janela: a altura máxima é o espaço que o Radix
+// mede entre o botão e a borda (a variável --radix-...-available-height, menos 8px de folga) e o resto rola.
+// Sem isso, um menu aberto de um cartão no meio da tela saía pelo topo e os primeiros itens ficavam inalcançáveis.
 
+const FOLGA = 8;
 const conteudo =
-  "z-50 min-w-44 overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95";
+  "z-50 min-w-44 overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95";
 const item =
   "relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none sem-selecao data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-muted-foreground";
 const itemPerigo = "text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive [&_svg]:!text-destructive";
@@ -23,11 +28,11 @@ const DropdownMenuGroup = Dd.Group;
 const DropdownMenuSub = Dd.Sub;
 const DropdownMenuRadioGroup = Dd.RadioGroup;
 
-function DropdownMenuContent({ className, sideOffset = 6, align = "end", ...props }: React.ComponentProps<typeof Dd.Content>) {
+function DropdownMenuContent({ className, sideOffset = 6, align = "end", collisionPadding = FOLGA, ...props }: React.ComponentProps<typeof Dd.Content>) {
   return (
     <Dd.Portal>
-      <Dd.Content data-slot="menu" sideOffset={sideOffset} align={align}
-        className={cn(conteudo, "origin-(--radix-dropdown-menu-content-transform-origin)", className)} {...props} />
+      <Dd.Content data-slot="menu" sideOffset={sideOffset} align={align} collisionPadding={collisionPadding}
+        className={cn(conteudo, "max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin)", className)} {...props} />
     </Dd.Portal>
   );
 }
@@ -75,10 +80,11 @@ function DropdownMenuSubTrigger({ className, children, ...props }: React.Compone
   );
 }
 
-function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<typeof Dd.SubContent>) {
+function DropdownMenuSubContent({ className, collisionPadding = FOLGA, ...props }: React.ComponentProps<typeof Dd.SubContent>) {
   return (
     <Dd.Portal>
-      <Dd.SubContent className={cn(conteudo, className)} {...props} />
+      <Dd.SubContent data-slot="submenu" collisionPadding={collisionPadding}
+        className={cn(conteudo, "max-h-(--radix-dropdown-menu-content-available-height)", className)} {...props} />
     </Dd.Portal>
   );
 }
@@ -90,10 +96,11 @@ const ContextMenuTrigger = Cm.Trigger;
 const ContextMenuSub = Cm.Sub;
 const ContextMenuRadioGroup = Cm.RadioGroup;
 
-function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof Cm.Content>) {
+function ContextMenuContent({ className, collisionPadding = FOLGA, ...props }: React.ComponentProps<typeof Cm.Content>) {
   return (
     <Cm.Portal>
-      <Cm.Content data-slot="menu" className={cn(conteudo, "origin-(--radix-context-menu-content-transform-origin)", className)} {...props} />
+      <Cm.Content data-slot="menu" collisionPadding={collisionPadding}
+        className={cn(conteudo, "max-h-(--radix-context-menu-content-available-height) origin-(--radix-context-menu-content-transform-origin)", className)} {...props} />
     </Cm.Portal>
   );
 }
@@ -130,10 +137,11 @@ function ContextMenuSubTrigger({ className, children, ...props }: React.Componen
   );
 }
 
-function ContextMenuSubContent({ className, ...props }: React.ComponentProps<typeof Cm.SubContent>) {
+function ContextMenuSubContent({ className, collisionPadding = FOLGA, ...props }: React.ComponentProps<typeof Cm.SubContent>) {
   return (
     <Cm.Portal>
-      <Cm.SubContent className={cn(conteudo, className)} {...props} />
+      <Cm.SubContent data-slot="submenu" collisionPadding={collisionPadding}
+        className={cn(conteudo, "max-h-(--radix-context-menu-content-available-height)", className)} {...props} />
     </Cm.Portal>
   );
 }

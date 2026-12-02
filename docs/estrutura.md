@@ -97,7 +97,8 @@ components/
   LinkForm.tsx            link ou arquivo, hrefLink()
   CategoriaForm.tsx       criar e editar categoria
   CardTarefa.tsx          cartão de tarefa (grade, quadro e categorias)
-  ui/                     kit genérico no padrão Shadcn sobre Radix (seção 13)
+  ui/                     kit genérico no padrão Shadcn sobre Radix (seção 13); ui/flutuante.tsx é a lista presa a um campo, desenhada por cima de tudo
+                          (sugestões de CampoChips e CampoSugestoes, menu "/" do editor), e haListaFlutuanteAberta() para o Esc da janela e do balão
   shell/                  moldura: Novidades (o que há de novo), Lateral (navegação e seções), BarraSuperior, Ferramentas (agenda, foco, anotar rápido, menu Mais),
                           Acompanhar (abas das telas de acompanhar, última aba, revisão atrasada),
                           SessaoFoco (cronômetro e registro), Personalizar (painel), Aparencia (controles de tema, cor, cantos...),
@@ -157,6 +158,7 @@ lib/
   radar.ts                radar das frentes: montarRadar (saúde, números, movimento, prazos, espera média) e textoDoRadar (função pura)
   decisoes.ts             registro de decisões: decisoesDe, filtrarDecisoes, decisoesPorMes, textoDasDecisoes (funções puras)
   copilot.ts              o limite do Copilot: partesDoPrompt (prompt em partes dentro do teto), tamanhoDaParte (transcrições) e os limites oferecidos (funções puras)
+  posicao-da-lista.ts     onde uma lista presa a um campo abre: embaixo ou em cima, com a altura que cabe na janela (posicaoDaLista, função pura)
   panorama.ts             panorama da tarefa: promptPanorama, lerPanorama (JSON, títulos, livre), panoramaEmMarkdown, textoDoPanorama, comPanorama, comPassoDoPanorama (funções puras)
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
   resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
@@ -234,6 +236,10 @@ testes/tempo-status.test.mjs testes do tempo em cada status e da média de esper
 testes/resumo-periodo.test.mjs testes do resumo do período e do roteiro do 1:1 (node testes/resumo-periodo.test.mjs)
 testes/panorama.test.mjs  testes do panorama da tarefa (node testes/panorama.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
+testes/posicao-da-lista.test.mjs testes de onde uma lista presa a um campo abre (embaixo, em cima, altura que cabe, nunca some)
+testes/listas.cjs         listas de seleção que aparecem inteiras: abre cada tela e janela em 1366x768, abre cada seletor, menu, balão, campo com
+                          sugestão e menu do editor, e confere que a lista está dentro da janela, sem nada por cima, com opções à vista, que rola
+                          com a roda do mouse e que o Esc fecha só a lista (NEXO_URL=... node testes/listas.cjs, servidor de teste com o cenário de semear.mjs)
 testes/auditoria.cjs      auditoria visual das telas nos dois temas (NEXO_URL=... node testes/auditoria.cjs, servidor de teste com o cenário de semear.mjs)
 testes/exemplo.test.mjs   testes dos dados de exemplo (node testes/exemplo.test.mjs)
 testes/ajuda.test.mjs     testes da ajuda de cada tela e dos primeiros passos (node testes/ajuda.test.mjs)
