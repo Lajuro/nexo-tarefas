@@ -406,9 +406,95 @@ export interface PromptGuardado {
   modeloId?: string | null;
   /** Como o texto estava antes de cada troca grande (melhorar com o Copilot, restaurar), a mais nova primeiro. */
   anteriores?: VersaoDoPrompt[];
+  /**
+   * Como cada variável é pedida no formulário (3.30): tipo do campo, rótulo, opções, valor inicial. Ligada ao texto
+   * pela chave do nome ({{Tom}} e {{tom}} são a mesma). Variável sem definição tem o tipo adivinhado pelo nome.
+   */
+  variaveis?: DefinicaoDeVariavel[];
   criadoEm: string;
   atualizadoEm: string;
   [extra: string]: unknown;
+}
+
+/**
+ * Os tipos de campo de uma variável do prompt (3.30). Lista fechada: valor desconhecido vira "texto".
+ * - texto: uma linha; longo: várias linhas (material, contexto); escolha: uma opção da lista; varias: várias opções;
+ * - numero; data (vira dd/mm/aa no texto); sim_nao: liga e desliga um trecho;
+ * - tarefa e pagina: escolher uma tarefa ou uma página do Nexo, que entra no prompt como texto.
+ */
+export const TIPOS_DE_VARIAVEL = ["texto", "longo", "escolha", "varias", "numero", "data", "sim_nao", "tarefa", "pagina"] as const;
+export type TipoDeVariavel = (typeof TIPOS_DE_VARIAVEL)[number];
+
+export interface DefinicaoDeVariavel {
+  /** A chave do nome no texto (sem acento, minúsculas, espaços simples): liga a definição ao {{nome}}. */
+  chave: string;
+  tipo: TipoDeVariavel;
+  /** O nome que aparece no formulário (vazio = o nome escrito no texto). */
+  rotulo?: string;
+  /** Uma linha de ajuda embaixo do campo. */
+  ajuda?: string;
+  /**
+   * Valor com que o campo começa. Em "varias", as opções separadas por quebra de linha; em "data", AAAA-MM-DD ou
+   * "hoje"; em "sim_nao", "sim" ou "nao"; em "tarefa" e "pagina", o id.
+   */
+  padrao?: string;
+  /** As opções de "escolha" e "varias". */
+  opcoes?: string[];
+  /** "escolha": aceita também uma resposta fora da lista. */
+  outro?: boolean;
+  /** Avisa antes de copiar com o campo vazio. */
+  obrigatoria?: boolean;
+  /** "sim_nao": o que entra no texto quando ligado e quando desligado (vazio some com a linha). */
+  seSim?: string;
+  seNao?: string;
+  /** "varias": separadas por vírgula ou uma por linha, como lista. */
+  juntar?: "virgula" | "lista";
+  /** "tarefa": só o essencial (cabeçalho, passos em aberto, últimos registros) ou a linha do tempo inteira. */
+  detalhe?: "resumo" | "completo";
+  [extra: string]: unknown;
+}
+
+export const MAX_VARIAVEIS_DO_PROMPT = 40;
+export const MAX_OPCOES_DA_VARIAVEL = 40;
+
+/** A chave de uma variável: "{{Nome do Squad}}" e "{{nome do  squad}}" são a mesma. */
+export const chaveDaVariavel = (nome: string) => semAcento(nome || "").replace(/\s+/g, " ").trim();
+
+/** As definições de variáveis, conferidas (vêm do disco ou de um arquivo importado: entrada não confiável). */
+export function normalizarDefinicoes(v: unknown): DefinicaoDeVariavel[] {
+  if (!Array.isArray(v)) return [];
+  const out: DefinicaoDeVariavel[] = [];
+  const vistas = new Set<string>();
+  const texto = (x: unknown, max: number) => (typeof x === "string" ? x.slice(0, max) : undefined);
+  for (const bruto of v) {
+    if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) continue;
+    const d = bruto as Partial<DefinicaoDeVariavel>;
+    const chave = chaveDaVariavel(str(d.chave)).slice(0, 60);
+    if (!chave || /[{}\n]/.test(chave) || vistas.has(chave)) continue;
+    vistas.add(chave);
+    const tipo: TipoDeVariavel = (TIPOS_DE_VARIAVEL as readonly string[]).includes(d.tipo as string) ? (d.tipo as TipoDeVariavel) : "texto";
+    const opcoes = arrStr(d.opcoes).map((o) => o.replace(/\s+/g, " ").trim().slice(0, 200)).filter(Boolean);
+    const def: DefinicaoDeVariavel = { ...d, chave, tipo };
+    const rotulo = texto(d.rotulo, 80)?.replace(/\s+/g, " ").trim();
+    const ajuda = texto(d.ajuda, 300)?.replace(/\s+/g, " ").trim();
+    const padrao = texto(d.padrao, 5000);
+    const seSim = texto(d.seSim, 2000);
+    const seNao = texto(d.seNao, 2000);
+    for (const k of ["rotulo", "ajuda", "padrao", "opcoes", "outro", "obrigatoria", "seSim", "seNao", "juntar", "detalhe"] as const) delete def[k];
+    if (rotulo) def.rotulo = rotulo;
+    if (ajuda) def.ajuda = ajuda;
+    if (padrao) def.padrao = padrao;
+    if (opcoes.length) def.opcoes = [...new Map(opcoes.map((o) => [semAcento(o), o])).values()].slice(0, MAX_OPCOES_DA_VARIAVEL);
+    if (d.outro === true) def.outro = true;
+    if (d.obrigatoria === true) def.obrigatoria = true;
+    if (seSim !== undefined) def.seSim = seSim;
+    if (seNao !== undefined) def.seNao = seNao;
+    if (d.juntar === "lista") def.juntar = "lista";
+    if (d.detalhe === "completo") def.detalhe = "completo";
+    out.push(def);
+    if (out.length >= MAX_VARIAVEIS_DO_PROMPT) break;
+  }
+  return out;
 }
 
 export interface VersaoDoPrompt {
@@ -1162,6 +1248,7 @@ export function normalizarPromptGuardado(p: Partial<PromptGuardado>): PromptGuar
     usadoEm: typeof p.usadoEm === "string" && p.usadoEm ? p.usadoEm.slice(0, 40) : null,
     modeloId: typeof p.modeloId === "string" && ID_VALIDO.test(p.modeloId) ? p.modeloId : null,
     anteriores,
+    variaveis: normalizarDefinicoes(p.variaveis),
     criadoEm: str(p.criadoEm) || agoraISO(),
     atualizadoEm: str(p.atualizadoEm) || agoraISO(),
   };

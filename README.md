@@ -82,6 +82,17 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.30: Prompts virou um estúdio
+
+- **Campos de cada tipo.** O que muda a cada uso continua entre chaves duplas, como `{{nome do squad}}`, mas agora cada campo tem um tipo: **texto curto**, **texto longo** (uma caixa grande, com botão para colar), **escolha** (as opções em botões, ou numa lista quando são muitas), **várias opções**, **número**, **data**, **sim ou não** (liga ou desliga um trecho do prompt), **tarefa do Nexo** (entram o cabeçalho, os passos em aberto e os últimos registros da tarefa) e **página do Nexo** (entra o texto da página). Campo obrigatório não deixa copiar vazio.
+- **Usar e Escrever.** Usar mostra o formulário à esquerda e, à direita, **como o prompt vai ficar**, com o que você preencheu destacado e o que falta em âmbar. Escrever mostra o texto com os campos destacados e o painel **Campos** ao lado.
+- **Escrever mais rápido.** Digite `{{` e escolha um campo da lista. **Inserir campo** cria um com tipo e opções (selecione um trecho antes e ele vira o valor inicial). **Inserir bloco** traz seções prontas: papel, contexto, tarefa, formato, regras, material, exemplo, e frases como tom, público, tamanho e "pergunte antes de responder". Escrever `{{tom: direto | cordial | formal}}` já cria uma escolha com essas opções.
+- **20 modelos, com prévia.** Novo prompt mostra cada modelo antes de usar: para que serve, os campos que ele pede e o texto. Entraram responder uma mensagem, status de uma tarefa para a liderança, causa raiz, casos de teste de segurança, explicar um código e diagrama do andamento de uma tarefa.
+- **Criar com o Copilot.** Diga o que o prompt deve fazer; o Nexo monta o pedido, o Copilot escreve o prompt já com os campos e você confere antes de guardar.
+- **Melhorar com o Copilot** pergunta o que melhorar: boas práticas em geral, mais curto, mais claro, mais organizado, resposta menos genérica ou mais campos para preencher.
+- **Compartilhar.** No "..." do prompt, **Baixar para compartilhar** gera um arquivo para mandar a um colega; no "..." da lista, **Importar prompts** lê esse arquivo (ou o Exportar tudo do Nexo). Importar só soma: nada do que você tem muda.
+- **Também**: os valores preenchidos ficam lá quando você volta ao prompt (por 14 dias), `Ctrl Enter` copia, a lista tem filtro por tags e ordem (usados por último, mais usados, nome), as setas andam na lista e a paleta (`Ctrl K`) acha os prompts.
+
 ## 3.29: baixar páginas, diagramas e biblioteca de prompts
 
 - **Baixar páginas em PDF ou HTML.** O botão **Baixar**, no topo da Documentação, abre a lista das páginas em árvore: marque uma página e as de dentro vêm junto, como numa pasta (a caixa fica pela metade quando só parte está marcada). Escolha **PDF** ou **HTML** e **Um arquivo** (com capa, índice e cada página numa folha nova) ou **Um por página** (um `.zip` com as pastas como na árvore). Imagens e diagramas vão dentro do arquivo, então ele abre em qualquer computador, sem o Nexo. Para uma página só, também dá pelo "..." da página > **Baixar**.

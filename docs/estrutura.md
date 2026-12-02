@@ -24,7 +24,7 @@ app/
   paginas/page.tsx        documentação: explorador em árvore, abas, página aberta e as visões Quadro e Lista
   radar/page.tsx          radar das frentes: saúde de cada assunto, linha de prazos e status em texto
   perguntar/page.tsx      perguntar ao Nexo: trechos do histórico, prompt com fontes e resposta com citações
-  prompts/page.tsx        biblioteca de prompts (3.29): lista, o prompt aberto (EditorDePrompt), galeria de modelos (?p=<id>, ?p=novo)
+  prompts/page.tsx        estúdio de prompts (3.29, 3.30): lista com busca, tags e ordem, o prompt aberto (EditorDePrompt), galeria de modelos, importar (?p=<id>&modo=, ?p=novo)
   pessoas/page.tsx        pessoas envolvidas e detalhe (?p=Nome)
   links/page.tsx          banco de links e arquivos
   revisao/page.tsx        revisão semanal guiada
@@ -95,7 +95,13 @@ components/
                           Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje) e pecas (useJornada, usePonto, useMinuto, CampoHora)
   editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança, prévia do diagrama)
   mermaid.ts              desenhar um diagrama Mermaid no navegador (import dinâmico, um de cada vez, guardado por código e tema; 3.29)
-  prompts/                biblioteca de prompts: EditorDePrompt (grava sozinho, Usar, Conferência, Melhorar com o Copilot, versões anteriores)
+  prompts/                estúdio de prompts (3.29; estúdio na 3.30):
+                          EditorDePrompt (grava sozinho, modos Usar e Escrever, Melhorar com o Copilot, versões anteriores, baixar),
+                          Usar (PainelDeUso: o formulário com um campo de cada tipo, a prévia, copiar; useResolverDoPrompt),
+                          Escrever (EditorDeTexto: o texto com os campos destacados, {{ que completa, Inserir campo, Inserir bloco),
+                          Campos (PainelDeCampos: tipo, nomes, opções e o resto de cada campo; os que saíram do texto),
+                          Galeria (GaleriaDeModelos com a prévia, CriarComCopilot), Importar (ImportarPrompts) e
+                          pecas (IconeDoTipo, SeloDoTipo, TextoComCampos, retanguloDoCursor)
   comum.tsx               peças de domínio: Pagina, Secao, StatusBadge, PrioBadge, Modal etc.
   useLembretes.ts         lembretes ativos e adiar()
   useHoje.ts              dia de hoje que se atualiza sozinho na virada do dia
@@ -150,7 +156,7 @@ lib/
   personalizacao.ts       levar a personalização para outro computador: textoDaPersonalizacao e lerPersonalizacao (funções puras)
   moldura.ts              barra lateral e barra superior do jeito do usuário: useMoldura(), useRecentes(), abrirPersonalizar()
   prompts.ts              prompts do Copilot e parser da resposta
-  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e dos prompts e reunião em andamento (localStorage, só cliente)
+  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e dos prompts, valores preenchidos dos prompts e reunião em andamento (localStorage, só cliente)
   paginas.ts              documentação: árvore de páginas, ordem de leitura, sumário, busca por seção, modelos de página (funções puras)
   grafo.ts                mapa das páginas: montarGrafo (nós e ligações), disporGrafo (posições, determinístico) e vizinhosDe (funções puras)
   fechamento.ts           fechamento do dia e daily: montarFechamento, dailyDoFechamento, dailyDaManha, proximoDiaDeTrabalho (funções puras)
@@ -161,7 +167,10 @@ lib/
   notificar.ts            avisos do Windows pelo navegador: preferência, permissão e notificar() (só cliente)
   jornada.ts              rotina e ponto: contarPonto (hora de sair, trabalhado, saldo), resumoDoPlano (hora extra), blocoNoInstante, avisosDoMinuto, bancoDeHoras e as mudanças no dia (funções puras)
   transcricao.ts          transcrição de vídeo: lerTranscricao (VTT, SRT, texto com tempos), falaNoInstante, emTrechos, busca e promptDoVideo (funções puras)
-  biblioteca-prompts.ts   biblioteca de prompts: variáveis {{assim}}, conferirPrompt (boas práticas), promptMelhorar, lerMelhoria, versões, MODELOS_DE_PROMPT (funções puras)
+  biblioteca-prompts.ts   estúdio de prompts: variáveis {{assim}} e os campos com tipo (inferirVariavel, camposDoPrompt, preencherPrompt,
+                          pedacosDoPrompt, marcasDoTexto, renomear, extrairOpcoesDoTexto), BLOCOS_DE_PROMPT, conferirPrompt (boas práticas),
+                          promptMelhorar/lerMelhoria, promptCriar/lerPromptCriado, arquivoDePrompts/lerArquivoDePrompts, versões, ordem e busca,
+                          MODELOS_DE_PROMPT (funções puras)
   mermaid.ts              diagramas Mermaid: ehMermaid, diagramasDoMarkdown, svgAceitavel, svgComTamanho, mensagemDoErro, MODELOS_DE_DIAGRAMA (funções puras)
   exportar-paginas.ts     baixar páginas: lerPedidoDeExportacao, paginasParaBaixar, nomeDeArquivo, caminhosNoZip, documentoHtml, documentosDoPedido (funções puras)
   pdf.ts                  PDF pelo Edge ou Chrome do computador, sem janela e numa pasta temporária (só servidor; acharNavegador, htmlParaPdf)
@@ -261,7 +270,7 @@ testes/arquivos.test.mjs  testes dos leitores de arquivo: ZIP (inclusive cortado
 testes/zip-de-teste.mjs   monta na memória ZIP, XLSX, DOCX, PPTX e PDF de exemplo para os testes (independente do escreverZip do app, para um conferir o outro)
 testes/mermaid.test.mjs   testes dos diagramas Mermaid: onde estão no texto, SVG aceito, tamanho natural, mensagens de erro (node testes/mermaid.test.mjs)
 testes/exportar-paginas.test.mjs testes de baixar páginas: pedido, ordem, nomes, pastas do .zip, HTML escapado, o ZIP escrito e lido de volta, argumentos do PDF
-testes/biblioteca-prompts.test.mjs testes da biblioteca de prompts: variáveis, conferência, melhorar (leitura da resposta), versões, modelos e o normalizador
+testes/biblioteca-prompts.test.mjs testes do estúdio de prompts: variáveis e tipos (adivinhados e guardados), preenchimento de cada tipo, conferência, blocos, melhorar e criar (leitura da resposta), arquivo para compartilhar, versões, modelos e os normalizadores
 testes/transcricao.test.mjs testes da leitura de transcrições e do vídeo da página (node testes/transcricao.test.mjs)
 testes/carga.mjs          desempenho com um ano de dados simulados numa pasta vazia; sai com erro se algo passar do teto (--telas mede as telas com Playwright)
 Iniciar Nexo.cmd          abre o Nexo em janela própria (modo aplicativo do Edge) e roda npm start

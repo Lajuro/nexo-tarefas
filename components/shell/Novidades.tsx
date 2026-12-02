@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
 import {
-  ArrowRight, BookText, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, type LucideIcon, Tags } from "lucide-react";
+  ArrowRight, BookText, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.29";
+export const VERSAO_NOVIDADES = "3.30";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,15 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.30", icone: FormInput, titulo: "Prompts virou um estúdio: campos de cada tipo, editor com destaque e o Copilot criando prompts", texto: "Cada parte que muda num prompt agora é um campo de verdade: texto longo para colar o material, escolha com as opções em botões, várias opções, data, número, sim ou não, e até uma tarefa ou uma página do Nexo, que entram inteiras no prompt. Usar mostra o formulário e como o prompt vai ficar; Escrever mostra o texto com os campos destacados.", href: "/prompts", rotulo: "Abrir Prompts",
+    pontos: [
+      "No Escrever, digite {{ e escolha um campo da lista. Inserir campo cria um com tipo e opções; Inserir bloco traz seções prontas (papel, contexto, formato, regras, material...).",
+      "Escreva {{tom: direto | cordial | formal}} e o campo já vira uma escolha com essas opções. O painel Campos muda tipo, nome, opções, valor inicial e se é obrigatório.",
+      "Campo de tarefa: escolha a tarefa e o cabeçalho, os passos em aberto e os últimos registros entram no prompt. O modelo \"Status de uma tarefa para a liderança\" usa isso.",
+      "20 modelos, com prévia antes de usar. Ou peça ao Copilot: diga o que o prompt deve fazer e ele escreve, já com os campos.",
+      "Melhorar com o Copilot pergunta o que melhorar (mais curto, mais claro, mais campos...). Baixe um prompt para mandar a um colega e importe os que receber: importar só soma.",
+      "Os valores que você preencheu ficam lá quando você volta ao prompt (por 14 dias). Ctrl Enter copia.",
+    ] },
   { versao: "3.29", icone: Download, titulo: "Baixar páginas em PDF ou HTML, uma ou uma pasta inteira", texto: "O botão Baixar, no topo da Documentação, baixa a página aberta com as de dentro, ou as que você marcar na árvore, num arquivo só ou um por página dentro de um .zip, com as pastas como na árvore.", href: "/paginas", rotulo: "Abrir a Documentação",
     pontos: [
       "Marcar uma página marca as de dentro, como uma pasta. A caixa fica pela metade quando só parte está marcada.",

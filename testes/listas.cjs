@@ -58,6 +58,23 @@ async function alongar(dados) {
     const novo = { id: "lstpr1", titulo: "Resumo de teste", quando: "Para a lista de testes", texto: "Aja como analista.\n\nResuma o texto abaixo em tópicos para {{quem}}.\n\n\"\"\"\n{{texto}}\n\"\"\"", tags: [], criadoEm: agora, atualizadoEm: agora };
     await pedir("/api/prompts", { method: "PUT", headers: J, body: JSON.stringify({ items: [novo, ...prompts], revEsperada: dados.prompts?.rev ?? 0 }) });
   }
+  // um prompt com campos de tipo (3.30): escolha longa (vira lista), tarefa, página, data e várias opções
+  const atuais = (await pedir("/api/dados")).prompts ?? { rev: 0, items: [] };
+  if (!atuais.items.some((p) => p.id === "lstpr2")) {
+    const opcoes = ["Fluxograma", "Sequência", "Classes", "Estados", "Entidades e relações", "Gantt", "Linha do tempo", "Mapa mental", "Jornada"];
+    const novo = {
+      id: "lstpr2", titulo: "Campos de teste", quando: "Para a lista de testes", tags: [], criadoEm: agora, atualizadoEm: agora,
+      texto: "Aja como analista.\n\nDesenhe um {{tipo de diagrama}} da {{tarefa}} até {{prazo}}, com {{partes}}.\n\nVeja também {{página}}.",
+      variaveis: [
+        { chave: "tipo de diagrama", tipo: "escolha", opcoes },
+        { chave: "tarefa", tipo: "tarefa" },
+        { chave: "pagina", tipo: "pagina" },
+        { chave: "prazo", tipo: "data" },
+        { chave: "partes", tipo: "varias", opcoes: ["riscos", "donos", "prazos"] },
+      ],
+    };
+    await pedir("/api/prompts", { method: "PUT", headers: J, body: JSON.stringify({ items: [novo, ...atuais.items], revEsperada: atuais.rev ?? 0 }) });
+  }
 }
 
 // ---------- o que roda dentro da página ----------
@@ -150,6 +167,8 @@ function contextos(d) {
     ...(pagina ? [{ nome: "pagina", ...tela(`/paginas?p=${pagina.id}`) }] : []),
     { nome: "perguntar", ...tela("/perguntar?q=scan") },
     { nome: "prompts", ...tela("/prompts?p=lstpr1") },
+    { nome: "prompt-usar", ...tela("/prompts?p=lstpr2&modo=usar") },
+    { nome: "prompt-escrever", ...tela("/prompts?p=lstpr2&modo=escrever") },
     { nome: "categorias", ...tela("/categorias") },
     { nome: "categoria", ...tela(`/categorias/${cat.id}`) },
     { nome: "pessoas", ...tela("/pessoas") },
@@ -185,6 +204,8 @@ function contextos(d) {
     ...(pagina ? [{ nome: "baixar-paginas", rota: `/paginas?p=${pagina.id}`, escopo: "dialogo", abrir: evento("nexo:baixar-paginas", [pagina.id]) }] : []),
     { nome: "novo-prompt", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=novo-prompt]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "melhorar-prompt", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=melhorar-prompt]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
+    { nome: "criar-prompt-copilot", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=menu-da-biblioteca]").click(); await pg.getByRole("menuitem", { name: "Criar com o Copilot" }).click(); await pg.locator("[role=dialog]").first().waitFor(); } },
+    { nome: "importar-prompts", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=menu-da-biblioteca]").click(); await pg.locator("[data-slot=importar-prompts]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "importar-pessoas", rota: "/pessoas", escopo: "dialogo", abrir: async (pg) => { await pg.getByRole("button", { name: /Importar do Outlook/ }).first().click(); await pg.locator("[role=dialog]").first().waitFor(); } },
   ].filter((c) => !filtro || c.nome.includes(filtro));
 }

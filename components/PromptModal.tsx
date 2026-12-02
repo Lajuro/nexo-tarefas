@@ -14,16 +14,17 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
  * Fluxo genérico do Copilot: 1) copiar o prompt pronto, 2) colar a resposta de volta
  * (o passo 2 só aparece quando a tela guarda a resposta, via `aoSalvarResposta`).
  * `analisar` (3.26) mostra embaixo do campo o que foi reconhecido na resposta e pode impedir de guardar
- * (uma resposta cortada, por exemplo).
+ * (uma resposta cortada, por exemplo). `antes` (3.30) vai acima dos passos: o que a pessoa escolhe para montar o
+ * prompt (o foco de uma melhoria, a descrição de um prompt a criar).
  */
 export function PromptModal({
   aberto, fechar, titulo, prompt, explicacao, aoSalvarResposta, rotuloSalvar = "Salvar resposta", analisar,
-  placeholder = "Cole a resposta inteira aqui...", className,
+  placeholder = "Cole a resposta inteira aqui...", className, antes,
 }: {
   aberto: boolean; fechar: () => void; titulo: string; prompt: string; explicacao?: ReactNode;
   aoSalvarResposta?: (texto: string) => Promise<unknown> | void; rotuloSalvar?: string;
   analisar?: (resposta: string) => { podeSalvar: boolean; conteudo: ReactNode };
-  placeholder?: string; className?: string;
+  placeholder?: string; className?: string; antes?: ReactNode;
 }) {
   const [resposta, setResposta] = useState("");
   const [verPrompt, setVerPrompt] = useState(false);
@@ -72,6 +73,7 @@ export function PromptModal({
         </>
       }
     >
+      {antes}
       <BlocoCopilot titulo="Copilot" descricao="O Nexo monta o prompt com o contexto. Você só copia e cola.">
         <PassoCopilot n={1} titulo="Copie o prompt e cole no Copilot" feito={jaCopiou}>
           <Collapsible open={verPrompt} onOpenChange={setVerPrompt}>

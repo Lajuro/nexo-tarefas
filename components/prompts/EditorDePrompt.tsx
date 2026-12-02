@@ -1,39 +1,54 @@
 "use client";
 
-// Um prompt da biblioteca (3.29): o texto à esquerda, e à direita o que se faz com ele (Usar: preencher as
-// variáveis e copiar; Conferência: o que falta pelas boas práticas). Grava sozinho depois de uma pausa na
-// digitação, como a folha do bloco de notas: até lá o texto fica no navegador (lib/rascunhos.ts), então F5 ou
-// janela fechada não perdem nada.
+// Um prompt no estúdio (3.29, refeito na 3.30). Dois modos: Usar (um formulário com um campo de verdade para cada
+// {{variável}}, a prévia do prompt preenchido e copiar) e Escrever (o texto com os campos destacados, Inserir
+// campo, Inserir bloco e, ao lado, os Campos, com o tipo de cada um, e a Conferência das boas práticas).
+// Grava sozinho depois de uma pausa na digitação, como a folha do bloco de notas: até lá o texto e os campos ficam
+// no navegador (lib/rascunhos.ts), então F5 ou janela fechada não perdem nada.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleAlert, CircleCheck, CopyPlus, History, Pin, PinOff, Plus, RotateCcw, Trash2, WandSparkles } from "lucide-react";
-import { Modal, Painel } from "@/components/comum";
+import {
+  Check, CircleAlert, CircleCheck, ClipboardCopy, CopyPlus, Download, Ellipsis, History, PenLine, Pin, PinOff, Play, Plus, RotateCcw, Share2, Trash2, WandSparkles,
+} from "lucide-react";
+import { Modal, copiarTexto } from "@/components/comum";
 import { useNexo } from "@/components/Provider";
 import { useConfirmar } from "@/components/Raiz";
 import { Comparacao } from "@/components/paginas/Historico";
+import { salvarArquivo } from "@/components/paginas/baixar";
 import { PromptModal } from "@/components/PromptModal";
-import { CopiarPrompt, useLimiteDoCopilot } from "@/components/tarefa/CopiarPrompt";
+import { useLimiteDoCopilot } from "@/components/tarefa/CopiarPrompt";
 import { useNomesDasTags } from "@/components/tags/useTags";
 import { Button } from "@/components/ui/button";
 import { CampoChips } from "@/components/ui/chips";
-import { CampoSwitch } from "@/components/ui/controles";
-import { Progress } from "@/components/ui/diversos";
-import { Input, Textarea } from "@/components/ui/input";
+import { CampoSwitch, Label, Segmentado } from "@/components/ui/controles";
+import { Progress, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/diversos";
+import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menu";
 import { Dica } from "@/components/ui/popover";
+import { Seletor } from "@/components/ui/select";
 import {
-  NOME_DO_NIVEL, comTextoNovo, comTrecho, comUso, conferirPrompt, lerMelhoria, preencherPrompt, promptMelhorar, variaveisDoPrompt, variaveisFaltando,
+  FOCOS_DA_MELHORIA, NOME_DO_NIVEL, arquivoDePrompts, camposDoPrompt, comTextoNovo, comTrecho, comUso, conferirPrompt, extrairOpcoesDoTexto, lerMelhoria,
+  promptEmTexto, promptMelhorar,
 } from "@/lib/biblioteca-prompts";
-import { apagarPromptPendente, gravarPromptPendente, lerPromptPendente } from "@/lib/rascunhos";
-import { type PromptGuardado, agoraISO, formatarDataHora, hojeISO, novoId, normalizarPromptGuardado } from "@/lib/tipos";
+import { apagarPromptPendente, apagarValoresDoPrompt, gravarPromptPendente, lerPromptPendente } from "@/lib/rascunhos";
+import { type DefinicaoDeVariavel, type PromptGuardado, agoraISO, formatarDataHora, novoId, normalizarPromptGuardado, slugify } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
+import { PainelDeCampos } from "./Campos";
+import { EditorDeTexto } from "./Escrever";
+import { PainelDeUso } from "./Usar";
 
 const ESPERA_MS = 1200;
 type Situacao = "salvo" | "pendente" | "salvando" | "erro";
-type Campos = { titulo: string; quando: string; texto: string };
+type Campos = { titulo: string; quando: string; texto: string; variaveis: DefinicaoDeVariavel[] };
+export type ModoDoPrompt = "usar" | "escrever";
+
+const iguais = (a: Campos, b: Campos) =>
+  a.titulo === b.titulo && a.quando === b.quando && a.texto === b.texto && JSON.stringify(a.variaveis) === JSON.stringify(b.variaveis);
 
 /** `aoCriar` abre um prompt novo e o grava (duplicar); `aoAbrir` abre um que já foi gravado; `aoExcluir` volta para a lista. */
-export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
-  prompt: PromptGuardado; aoCriar: (novo: PromptGuardado) => Promise<void>; aoAbrir: (id: string) => void; aoExcluir: () => void;
+export function EditorDePrompt({ prompt, modoInicial, aoCriar, aoAbrir, aoExcluir }: {
+  prompt: PromptGuardado; modoInicial?: ModoDoPrompt;
+  aoCriar: (novo: PromptGuardado, modo?: ModoDoPrompt) => Promise<void>; aoAbrir: (id: string, modo?: ModoDoPrompt) => void; aoExcluir: () => void;
 }) {
   const { salvarPrompts, estado, toast } = useNexo();
   const confirmar = useConfirmar();
@@ -44,28 +59,30 @@ export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
 
   // o que ficou no navegador sem chegar à pasta de dados vale mais que o que está salvo
   const [inicio] = useState(() => {
-    const salvo: Campos = { titulo: prompt.titulo, quando: prompt.quando, texto: prompt.texto };
+    const salvo: Campos = { titulo: prompt.titulo, quando: prompt.quando, texto: prompt.texto, variaveis: prompt.variaveis ?? [] };
     const p = lerPromptPendente(id);
-    const pendente = p && (p.titulo !== salvo.titulo || p.quando !== salvo.quando || p.texto !== salvo.texto) ? p : null;
-    return { salvo, pendente };
+    const doRascunho: Campos | null = p ? { titulo: p.titulo, quando: p.quando, texto: p.texto, variaveis: p.variaveis ?? salvo.variaveis } : null;
+    return { salvo, pendente: doRascunho && !iguais(doRascunho, salvo) ? doRascunho : null };
   });
-  const [campos, setCampos] = useState<Campos>(inicio.pendente ? { titulo: inicio.pendente.titulo, quando: inicio.pendente.quando, texto: inicio.pendente.texto } : inicio.salvo);
+  const [campos, setCampos] = useState<Campos>(inicio.pendente ?? inicio.salvo);
   const [situacao, setSituacao] = useState<Situacao>(inicio.pendente ? "pendente" : "salvo");
+  const [modo, setModo] = useState<ModoDoPrompt>(modoInicial ?? (campos.texto.trim() ? "usar" : "escrever"));
   const atual = useRef(campos);
   atual.current = campos;
   const salvo = useRef(inicio.salvo);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gravando = useRef<Promise<boolean> | null>(null);
+  const campoTexto = useRef<HTMLTextAreaElement | null>(null);
 
   const gravar = useCallback(async (): Promise<boolean> => {
     if (relogio.current) clearTimeout(relogio.current);
     relogio.current = null;
     if (gravando.current) await gravando.current;
     const v = { ...atual.current };
-    if (v.titulo === salvo.current.titulo && v.quando === salvo.current.quando && v.texto === salvo.current.texto) return true;
+    if (iguais(v, salvo.current)) return true;
     setSituacao("salvando");
     const agora = agoraISO();
-    const tarefa = salvarPrompts((items) => items.map((p) => (p.id === id ? { ...p, ...v, atualizadoEm: agora } : p)));
+    const tarefa = salvarPrompts((items) => items.map((p) => (p.id === id ? normalizarPromptGuardado({ ...p, ...v, atualizadoEm: agora }) : p)));
     gravando.current = tarefa;
     const ok = await tarefa;
     gravando.current = null;
@@ -74,8 +91,7 @@ export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
       return false;
     }
     salvo.current = v;
-    const a = atual.current;
-    if (a.titulo === v.titulo && a.quando === v.quando && a.texto === v.texto) {
+    if (iguais(atual.current, v)) {
       apagarPromptPendente(id);
       setSituacao("salvo");
     } else setSituacao("pendente");
@@ -111,12 +127,13 @@ export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
   }, [situacao, agendar]);
 
   /** Troca o texto inteiro (melhorar, restaurar), guardando o de antes em Versões anteriores. */
-  const trocarTexto = async (novo: string, motivo: string) => {
+  const trocarTexto = async (novo: string, motivo: string, variaveis?: DefinicaoDeVariavel[]) => {
     if (!(await gravar())) return false;
     const agora = agoraISO();
-    const ok = await salvarPrompts((items) => items.map((p) => (p.id === id ? comTextoNovo(p, novo, motivo, agora) : p)));
+    const defs = variaveis ?? atual.current.variaveis;
+    const ok = await salvarPrompts((items) => items.map((p) => (p.id === id ? normalizarPromptGuardado({ ...comTextoNovo(p, novo, motivo, agora), variaveis: defs }) : p)));
     if (!ok) return false;
-    const v = { ...atual.current, texto: novo };
+    const v = { ...atual.current, texto: novo, variaveis: defs };
     atual.current = v;
     salvo.current = v;
     setCampos(v);
@@ -133,7 +150,7 @@ export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
     const novo = normalizarPromptGuardado({
       ...prompt, ...atual.current, id: novoId("pr"), titulo: `${atual.current.titulo || "Prompt"} (cópia)`, fixado: false, usos: 0, usadoEm: null, anteriores: [], criadoEm: agora, atualizadoEm: agora,
     });
-    await aoCriar(novo);
+    await aoCriar(novo, "escrever");
   };
 
   const excluir = async () => {
@@ -147,76 +164,139 @@ export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
     if (relogio.current) clearTimeout(relogio.current);
     if (await salvarPrompts((items) => items.filter((p) => p.id !== id))) {
       apagarPromptPendente(id);
+      apagarValoresDoPrompt(id);
       toast("Prompt excluído. Ele fica na lixeira da pasta de dados.");
       aoExcluir();
     }
   };
 
+  const comoEstaAgora = (): PromptGuardado => ({ ...prompt, ...atual.current });
+  const copiarSemPreencher = async () => {
+    if (await copiarTexto(campos.texto)) toast("Texto copiado como está, com os campos entre chaves.");
+  };
+  const copiarParaCompartilhar = async () => {
+    if (await copiarTexto(promptEmTexto(comoEstaAgora()))) toast("Copiado com o nome, os campos e o texto. Cole numa conversa ou num e-mail.");
+  };
+  const baixar = () => {
+    const nome = `nexo-prompt-${slugify(campos.titulo || "prompt")}.json`;
+    salvarArquivo(new Blob([arquivoDePrompts([comoEstaAgora()])], { type: "application/json" }), nome);
+    toast("Arquivo baixado. Quem recebe importa em Prompts, no menu Importar prompts.");
+  };
+
   const [melhorar, setMelhorar] = useState(false);
+  const [foco, setFoco] = useState("");
   const [comoNovo, setComoNovo] = useState(false);
   const [versoes, setVersoes] = useState(false);
+  const [aba, setAba] = useState<"campos" | "conferencia">("campos");
+  const [campoAberto, setCampoAberto] = useState<string | null>(null);
+  const qtdCampos = useMemo(() => camposDoPrompt(campos.texto, campos.variaveis).campos.length, [campos.texto, campos.variaveis]);
+  const conferencia = useMemo(() => conferirPrompt(campos.texto, limite), [campos.texto, limite]);
 
   return (
-    <div data-slot="editor-prompt" className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_21rem]">
-      <div className="flex min-h-0 flex-col overflow-y-auto px-6 pt-4 pb-6">
-        <div className="mb-3 flex items-center gap-1.5">
-          <span data-slot="situacao-prompt" data-situacao={situacao} className={cn("mr-auto text-xs", situacao === "erro" ? "text-destructive" : "text-muted-foreground")}>
+    <div data-slot="editor-prompt" data-modo={modo} className="flex h-full min-h-0 flex-col">
+      <header className="border-b px-6 pt-3 pb-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Segmentado<ModoDoPrompt> valor={modo} aoMudar={(m) => { setModo(m); if (m === "usar") void gravar(); }} aria-label="Modo"
+            opcoes={[{ valor: "usar", rotulo: "Usar", icone: <Play /> }, { valor: "escrever", rotulo: "Escrever", icone: <PenLine /> }]} />
+          <span data-slot="situacao-prompt" data-situacao={situacao} className={cn("mr-auto ml-2 text-xs", situacao === "erro" ? "text-destructive" : "text-muted-foreground")}>
             {situacao === "salvo" ? <span className="inline-flex items-center gap-1"><Check className="size-3.5 text-sucesso" /> Salvo</span>
               : situacao === "salvando" ? "Salvando..." : situacao === "erro" ? "Não salvou. O texto continua guardado neste navegador." : "Alterações a salvar"}
           </span>
+          <Button variant="ghost" size="sm" onClick={() => { setComoNovo(false); setMelhorar(true); }} disabled={!campos.texto.trim() || somenteLeitura} data-slot="melhorar-prompt">
+            <WandSparkles /> Melhorar com o Copilot
+          </Button>
           <Dica texto={prompt.fixado ? "Tirar do topo da lista" : "Prender no topo da lista"}>
             <Button variant="ghost" size="icon-sm" aria-label={prompt.fixado ? "Tirar do topo" : "Prender no topo"} disabled={somenteLeitura}
               onClick={() => void mudarNaHora((p) => ({ ...p, fixado: !p.fixado }))}>
               {prompt.fixado ? <PinOff /> : <Pin />}
             </Button>
           </Dica>
-          <Dica texto="Versões anteriores">
-            <Button variant="ghost" size="icon-sm" aria-label="Versões anteriores" onClick={() => setVersoes(true)} data-slot="versoes-do-prompt">
-              <History />
-            </Button>
-          </Dica>
-          <Dica texto="Duplicar">
-            <Button variant="ghost" size="icon-sm" aria-label="Duplicar o prompt" disabled={somenteLeitura} onClick={() => void duplicar()}><CopyPlus /></Button>
-          </Dica>
-          <Dica texto="Excluir">
-            <Button variant="ghost" size="icon-sm" aria-label="Excluir o prompt" disabled={somenteLeitura} onClick={() => void excluir()}><Trash2 /></Button>
-          </Dica>
+          <DropdownMenu>
+            <Dica texto="Mais ações">
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Mais ações do prompt" data-slot="menu-do-prompt"><Ellipsis /></Button>
+              </DropdownMenuTrigger>
+            </Dica>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuItem onSelect={() => void duplicar()} disabled={somenteLeitura}><CopyPlus /> Duplicar</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setVersoes(true)} data-slot="versoes-do-prompt">
+                <History /> Versões anteriores{(prompt.anteriores?.length ?? 0) > 0 && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{prompt.anteriores?.length}</span>}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void copiarSemPreencher()}><ClipboardCopy /> Copiar sem preencher</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void copiarParaCompartilhar()}><Share2 /> Copiar para compartilhar</DropdownMenuItem>
+              <DropdownMenuItem onSelect={baixar} data-slot="baixar-prompt"><Download /> Baixar para compartilhar</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void excluir()} disabled={somenteLeitura} perigo><Trash2 /> Excluir</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <Input value={campos.titulo} onChange={(e) => mudar({ titulo: e.target.value })} disabled={somenteLeitura} placeholder="Nome do prompt. Ex.: Resumir e-mail longo"
-          aria-label="Nome do prompt" className="h-9 text-sm font-medium" data-foco-inicial />
-        <Input value={campos.quando} onChange={(e) => mudar({ quando: e.target.value })} disabled={somenteLeitura} placeholder="Para que serve (aparece na lista)"
-          aria-label="Para que serve" className="mt-2" />
-        <div className="mt-2">
-          <CampoChips valor={prompt.tags} aoMudar={(tags) => void mudarNaHora((p) => ({ ...p, tags }))} sugestoes={sugestoesDeTag} placeholder="Tags" />
-        </div>
-        <Textarea
-          data-slot="texto-do-prompt"
-          value={campos.texto}
-          onChange={(e) => mudar({ texto: e.target.value })}
-          disabled={somenteLeitura}
-          spellCheck
-          rows={16}
-          placeholder={"Escreva o prompt. Partes que mudam a cada uso vão entre chaves duplas, como {{nome do squad}}.\n\nDica: comece pelo papel (Aja como...), depois o contexto, a tarefa e o formato da resposta."}
-          aria-label="Texto do prompt"
-          className="mt-3 max-h-none min-h-[22rem] flex-1 font-mono text-[12.5px] leading-relaxed"
-        />
-        <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">
-          {campos.texto.length.toLocaleString("pt-BR")} caracteres{(prompt.usos ?? 0) > 0 && ` · usado ${prompt.usos === 1 ? "1 vez" : `${prompt.usos} vezes`}`}
-          {prompt.usadoEm && `, a última em ${formatarDataHora(prompt.usadoEm)}`}
-        </p>
-      </div>
 
-      <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto border-t px-4 py-4 lg:border-t-0 lg:border-l">
-        <PainelUsar texto={campos.texto} limite={limite} aoCopiar={() => void mudarNaHora((p) => comUso(p))} aoMelhorar={() => { setComoNovo(false); setMelhorar(true); }} podeMelhorar={!!campos.texto.trim() && !somenteLeitura} />
-        <PainelConferencia texto={campos.texto} limite={limite} aoAcrescentar={(t) => mudar({ texto: t })} somenteLeitura={somenteLeitura} />
-      </aside>
+        {modo === "escrever" ? (
+          <div className="mt-3 grid gap-2">
+            <Input value={campos.titulo} onChange={(e) => mudar({ titulo: e.target.value })} disabled={somenteLeitura} placeholder="Nome do prompt. Ex.: Resumir e-mail longo"
+              aria-label="Nome do prompt" className="h-9 text-sm font-medium" />
+            <div className="grid gap-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+              <Input value={campos.quando} onChange={(e) => mudar({ quando: e.target.value })} disabled={somenteLeitura} placeholder="Para que serve (aparece na lista)" aria-label="Para que serve" />
+              <CampoChips valor={prompt.tags} aoMudar={(tags) => void mudarNaHora((p) => ({ ...p, tags }))} sugestoes={sugestoesDeTag} placeholder="Tags" />
+            </div>
+          </div>
+        ) : (
+          <div className="mt-2.5">
+            <h2 className="text-lg leading-snug font-semibold" data-slot="titulo-do-prompt">{campos.titulo || "Prompt sem nome"}</h2>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              {campos.quando && <span className="text-[13px]">{campos.quando}</span>}
+              {prompt.tags.map((t) => <span key={t} className="rounded-md bg-muted px-1.5 py-0.5">{t}</span>)}
+              {(prompt.usos ?? 0) > 0 && (
+                <span className="tabular-nums">
+                  Usado {prompt.usos === 1 ? "1 vez" : `${prompt.usos} vezes`}{prompt.usadoEm && `, a última em ${formatarDataHora(prompt.usadoEm)}`}
+                </span>
+              )}
+            </p>
+          </div>
+        )}
+      </header>
+
+      {modo === "usar" ? (
+        <PainelDeUso promptId={id} texto={campos.texto} definicoes={campos.variaveis} limite={limite} somenteLeitura={somenteLeitura}
+          aoEscrever={() => setModo("escrever")} aoCopiar={() => void mudarNaHora((p) => comUso(p))} />
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_23rem]">
+          <div className="flex min-h-0 flex-col overflow-y-auto px-6 pt-4 pb-6">
+            <EditorDeTexto texto={campos.texto} definicoes={campos.variaveis} somenteLeitura={somenteLeitura} campoRef={campoTexto}
+              aoMudarTexto={(texto) => mudar({ texto })}
+              aoMudarTudo={(texto, variaveis) => mudar({ texto, variaveis })} />
+          </div>
+          <aside className="flex min-h-0 flex-col overflow-y-auto border-t px-4 py-3 lg:border-t-0 lg:border-l">
+            <Tabs value={aba} onValueChange={(v) => setAba(v as typeof aba)} className="flex min-h-0 flex-col">
+              <TabsList className="w-full">
+                <TabsTrigger value="campos" className="flex-1" data-slot="aba-campos">Campos{qtdCampos > 0 && <span className="text-muted-foreground tabular-nums"> {qtdCampos}</span>}</TabsTrigger>
+                <TabsTrigger value="conferencia" className="flex-1" data-slot="aba-conferencia">Conferência<span className="text-muted-foreground"> · {NOME_DO_NIVEL[conferencia.nivel]}</span></TabsTrigger>
+              </TabsList>
+              <TabsContent value="campos" className="mt-3">
+                <PainelDeCampos texto={campos.texto} definicoes={campos.variaveis} somenteLeitura={somenteLeitura} aberto={campoAberto} aoAbrir={setCampoAberto}
+                  aoMudar={(texto, variaveis) => mudar({ texto, variaveis })} />
+              </TabsContent>
+              <TabsContent value="conferencia" className="mt-3">
+                <PainelConferencia texto={campos.texto} c={conferencia} aoAcrescentar={(t) => mudar({ texto: t })} somenteLeitura={somenteLeitura} />
+              </TabsContent>
+            </Tabs>
+          </aside>
+        </div>
+      )}
 
       <PromptModal
         aberto={melhorar}
         fechar={() => setMelhorar(false)}
         titulo="Melhorar com o Copilot"
-        explicacao="O Copilot reescreve o prompt seguindo as boas práticas e explica o que mudou. Você vê a diferença antes de trocar."
-        prompt={melhorar ? promptMelhorar(campos.texto, campos.quando) : ""}
+        explicacao="O Copilot reescreve o prompt seguindo as boas práticas e explica o que mudou. Os campos vão junto, com o tipo de cada um. Você vê a diferença antes de trocar."
+        antes={
+          <div className="mb-3 grid gap-1.5">
+            <Label htmlFor="foco-da-melhoria">O que melhorar</Label>
+            <Seletor id="foco-da-melhoria" valor={foco} aoMudar={setFoco} opcoes={FOCOS_DA_MELHORIA.map((f) => ({ valor: f.valor, rotulo: f.rotulo }))} aria-label="O que melhorar" className="max-w-sm" />
+          </div>
+        }
+        prompt={melhorar ? promptMelhorar(campos.texto, campos.quando, campos.variaveis, foco) : ""}
         rotuloSalvar={comoNovo ? "Guardar como novo prompt" : "Usar o melhorado"}
         placeholder="Cole a resposta do Copilot (inteira, ou só o prompt do bloco de código)..."
         analisar={(resposta) => {
@@ -230,19 +310,21 @@ export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
         aoSalvarResposta={async (resposta) => {
           const m = lerMelhoria(resposta, campos.texto);
           if (!m.texto) return false;
+          // opções escritas no nome ({{tom: a | b}}) viram campos de escolha, sem passar por cima dos que já existem
+          const ex = extrairOpcoesDoTexto(m.texto, campos.variaveis);
           if (comoNovo) {
             const agora = agoraISO();
             const novo = normalizarPromptGuardado({
-              id: novoId("pr"), titulo: `${campos.titulo || "Prompt"} (melhorado)`, quando: campos.quando, texto: m.texto, tags: prompt.tags, criadoEm: agora, atualizadoEm: agora,
+              id: novoId("pr"), titulo: `${campos.titulo || "Prompt"} (melhorado)`, quando: campos.quando, texto: ex.texto, variaveis: ex.variaveis, tags: prompt.tags, criadoEm: agora, atualizadoEm: agora,
             });
             const ok = await salvarPrompts((items) => [novo, ...items]);
             if (ok) {
               toast("Guardado como um prompt novo. Este ficou como estava.");
-              aoAbrir(novo.id);
+              aoAbrir(novo.id, "escrever");
             }
             return ok;
           }
-          const ok = await trocarTexto(m.texto, "Melhorado com o Copilot");
+          const ok = await trocarTexto(ex.texto, "Melhorado com o Copilot", ex.variaveis);
           if (ok) toast("Prompt melhorado. O texto de antes está em Versões anteriores.");
           return ok;
         }}
@@ -261,55 +343,15 @@ export function EditorDePrompt({ prompt, aoCriar, aoAbrir, aoExcluir }: {
   );
 }
 
-/** Preencher as variáveis e copiar. */
-function PainelUsar({ texto, limite, aoCopiar, aoMelhorar, podeMelhorar }: { texto: string; limite: number; aoCopiar: () => void; aoMelhorar: () => void; podeMelhorar: boolean }) {
-  const variaveis = useMemo(() => variaveisDoPrompt(texto).filter((v) => !v.automatica), [texto]);
-  const [valores, setValores] = useState<Record<string, string>>({});
-  const pronto = useMemo(() => preencherPrompt(texto, valores, hojeISO()), [texto, valores]);
-  const faltando = useMemo(() => variaveisFaltando(texto, valores), [texto, valores]);
-  return (
-    <Painel titulo="Usar" icone={<Check />} corpoClassName="flex flex-col gap-3 px-3.5 py-3">
-      {variaveis.length > 0 ? (
-        <div data-slot="variaveis-do-prompt" className="flex flex-col gap-2">
-          {variaveis.map((v) => {
-            const longo = /texto|cole|anota|c[oó]digo|material|descri|justificativa|pedido|hist[oó]rico|detalhe/i.test(v.nome);
-            const comum = { value: valores[v.chave] ?? "", "aria-label": v.nome, placeholder: v.nome, onChange: (e: { target: { value: string } }) => setValores((x) => ({ ...x, [v.chave]: e.target.value })) };
-            return (
-              <label key={v.chave} className="grid gap-1 text-xs text-muted-foreground" data-variavel={v.chave}>
-                <span className="truncate">{v.nome}</span>
-                {longo ? <Textarea rows={2} {...comum} className="text-[13px]" /> : <Input {...comum} className="h-8" />}
-              </label>
-            );
-          })}
-          {faltando.length > 0 && (
-            <p className="text-xs text-muted-foreground">{faltando.length === 1 ? "Falta 1 variável" : `Faltam ${faltando.length} variáveis`}: o que ficar vazio vai como está, entre chaves.</p>
-          )}
-        </div>
-      ) : (
-        <p className="text-xs leading-relaxed text-muted-foreground">Sem variáveis: o prompt vai como está. Partes que mudam a cada uso podem ir entre chaves duplas, como {"{{assunto}}"}.</p>
-      )}
-      <CopiarPrompt prompt={pronto} rotulo="Copiar para o Copilot" slot="copiar-prompt-guardado" aoCopiar={(i, n) => i === n - 1 && aoCopiar()} className="w-full" />
-      <Button variant="outline" onClick={aoMelhorar} disabled={!podeMelhorar} data-slot="melhorar-prompt">
-        <WandSparkles /> Melhorar com o Copilot
-      </Button>
-      {limite > 0 && pronto.length > limite && <p className="text-xs text-muted-foreground">Passa do limite do seu Copilot: vai em partes.</p>}
-    </Painel>
-  );
-}
-
 /** O que falta pelas boas práticas, com o porquê de cada item e o trecho pronto para acrescentar. */
-function PainelConferencia({ texto, limite, aoAcrescentar, somenteLeitura }: { texto: string; limite: number; aoAcrescentar: (t: string) => void; somenteLeitura: boolean }) {
-  const c = useMemo(() => conferirPrompt(texto, limite), [texto, limite]);
+function PainelConferencia({ texto, c, aoAcrescentar, somenteLeitura }: {
+  texto: string; c: ReturnType<typeof conferirPrompt>; aoAcrescentar: (t: string) => void; somenteLeitura: boolean;
+}) {
   const [aberto, setAberto] = useState<string | null>(null);
-  if (!texto.trim()) {
-    return (
-      <Painel titulo="Conferência" icone={<CircleCheck />} corpoClassName="px-3.5 py-3">
-        <p className="text-xs leading-relaxed text-muted-foreground">Escreva o prompt e a conferência mostra o que ajudaria a resposta a sair melhor: papel, contexto, tarefa, formato, limites e o que fazer na dúvida.</p>
-      </Painel>
-    );
-  }
+  if (!texto.trim())
+    return <p className="text-xs leading-relaxed text-muted-foreground">Escreva o prompt e a conferência mostra o que ajudaria a resposta a sair melhor: papel, contexto, tarefa, formato, limites e o que fazer na dúvida.</p>;
   return (
-    <Painel titulo="Conferência" icone={<CircleCheck />} corpoClassName="flex flex-col gap-2.5 px-3.5 py-3">
+    <div data-slot="conferencia-do-prompt" className="flex flex-col gap-2.5">
       <div data-slot="nota-do-prompt" data-nivel={c.nivel} className="flex items-center gap-2.5">
         <Progress valor={c.nota} className="h-1.5 flex-1" />
         <span className="text-xs font-medium tabular-nums">{NOME_DO_NIVEL[c.nivel]}</span>
@@ -337,7 +379,7 @@ function PainelConferencia({ texto, limite, aoAcrescentar, somenteLeitura }: { t
         ))}
       </ul>
       <p className="text-xs leading-snug text-muted-foreground">É um guia, não uma regra: um prompt curto e certeiro pode não precisar de tudo.</p>
-    </Painel>
+    </div>
   );
 }
 
@@ -350,7 +392,7 @@ function PreviaDaMelhoria({ antes, m, igual, comoNovo, aoMudarComoNovo }: {
     <div data-slot="previa-melhoria" className="flex flex-col gap-2.5">
       {m.variaveisPerdidas.length > 0 && (
         <p role="alert" className="text-xs text-alerta">
-          O Copilot tirou {m.variaveisPerdidas.length === 1 ? "a variável" : "as variáveis"} {m.variaveisPerdidas.map((v) => `{{${v}}}`).join(", ")}. Confira antes de usar.
+          O Copilot tirou {m.variaveisPerdidas.length === 1 ? "o campo" : "os campos"} {m.variaveisPerdidas.map((v) => `{{${v}}}`).join(", ")}. Confira antes de usar.
         </p>
       )}
       {m.mudancas.length > 0 && (

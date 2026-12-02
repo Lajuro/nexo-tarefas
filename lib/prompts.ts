@@ -1,7 +1,7 @@
 import { checklistEmLinha } from "./checklist";
 import { meusNomes } from "./lembretes";
 import {
-  type Categoria, type Registro, type Status, type Tarefa, formatarData, nomeStatus, ordenarRegistros, passosAbertos, semAcento, tipoInfo,
+  type Categoria, type Pagina, type Registro, type Status, type Tarefa, formatarData, nomeStatus, ordenarRegistros, passosAbertos, semAcento, tipoInfo,
 } from "./tipos";
 
 // Todos os prompts que o Nexo monta para colar no Copilot.
@@ -75,6 +75,23 @@ function listaAbertos(t: Tarefa, excluirId?: string) {
 }
 
 // 1) Prompt para organizar as anotações de um registro (reunião, atividade...)
+/**
+ * Uma tarefa em texto, para o campo "Tarefa do Nexo" de um prompt da biblioteca (3.30): o cabeçalho, os passos
+ * em aberto e os registros. "resumo" leva os 8 últimos registros, encurtados; "completo" leva a linha do tempo
+ * inteira, com as anotações inteiras.
+ */
+export function textoDaTarefaParaPrompt(t: Tarefa, cat: Categoria | undefined, detalhe: "resumo" | "completo" = "resumo") {
+  const regs = ordenarRegistros(t.registros);
+  const linha = detalhe === "completo" ? (regs.length ? regs.map((r) => linhaRegistro(r, true)).join("\n") : "Sem registros.") : historico(t, 8);
+  return [cabecalhoTarefa(t, cat), "", "Passos em aberto:", listaAbertos(t), "", detalhe === "completo" ? "Linha do tempo:" : "Últimos registros:", linha].join("\n");
+}
+
+/** Uma página em texto, para o campo "Página do Nexo" de um prompt da biblioteca (3.30). */
+export function textoDaPaginaParaPrompt(p: Pagina) {
+  const texto = semImagens(p.texto || "").trim();
+  return `# ${p.titulo}\n\n${texto || "(página em branco)"}`;
+}
+
 export function promptRegistro(t: Tarefa, cat: Categoria | undefined, r: Registro) {
   const tipo = tipoInfo(r.tipo).nome.toLowerCase();
   return `Você é meu assistente de organização de trabalho. Vou te passar o contexto de uma tarefa e minhas anotações brutas de um(a) ${tipo}. Organize as anotações no formato pedido.

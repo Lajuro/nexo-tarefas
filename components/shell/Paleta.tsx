@@ -131,6 +131,8 @@ export function Paleta({
   const catsVis = buscando ? cats.filter((c) => casa(`categoria ${c.nome}`)) : [];
   const visoesVis = buscando ? normalizarVisoes(lerPref("visoesTarefas", [])).filter((v) => casa(`visao filtro tarefas ${v.nome}`)).slice(0, 8) : [];
   const paginasVis = buscando ? (dados?.paginas?.items ?? []).filter((p) => !p.arquivadaEm && casa(`pagina ${p.titulo}`)).slice(0, 8) : [];
+  // prompts da biblioteca (3.30): "prompt ata" abre o prompt pronto para usar
+  const promptsVis = buscando ? (dados?.prompts?.items ?? []).filter((p) => casa(`prompt ${p.titulo} ${p.quando} ${p.tags.join(" ")}`)).slice(0, 8) : [];
   const pessoasVis = buscando
     ? diretorio
         .filter((e) => !e.pessoa?.arquivada)
@@ -187,9 +189,11 @@ export function Paleta({
     regAcoes();
     regTemas();
     regTelas();
-    catsVis.forEach((c) => pos(`cat:${c.id}`, () => ir(`/categorias/${c.id}`)));
+    // na ordem dos blocos na tela (Visões, Páginas, Prompts, Categorias, Pessoas)
     visoesVis.forEach((v) => pos(`visao:${v.id}`, () => ir(`/tarefas?v=${encodeURIComponent(v.id)}`)));
     paginasVis.forEach((p) => pos(`pagina:${p.id}`, () => ir(`/paginas?p=${p.id}`)));
+    promptsVis.forEach((p) => pos(`prompt:${p.id}`, () => ir(`/prompts?p=${p.id}&modo=usar`)));
+    catsVis.forEach((c) => pos(`cat:${c.id}`, () => ir(`/categorias/${c.id}`)));
     timesVis.forEach((t) => pos(`time:${t.id}`, () => ir(`/pessoas?time=${encodeURIComponent(t.id)}`)));
     pessoasVis.forEach((p, i) => pos(`pessoa:${i}`, () => ir(`/pessoas?p=${encodeURIComponent(p.nome)}`)));
     pos("busca", () => ir(`/busca?q=${encodeURIComponent(termo)}`));
@@ -404,6 +408,18 @@ export function Paleta({
                     {paginasVis.map((p) => (
                       <Opcao key={p.id} {...props(`pagina:${p.id}`)} className="h-8 rounded-full border bg-card px-3 text-[13px] transition-colors aria-selected:border-primary/40">
                         <span className="max-w-64 truncate">{p.titulo || "Página sem título"}</span>
+                      </Opcao>
+                    ))}
+                  </div>
+                </Bloco>
+              )}
+
+              {promptsVis.length > 0 && (
+                <Bloco titulo="Prompts">
+                  <div className="flex flex-wrap gap-1.5">
+                    {promptsVis.map((p) => (
+                      <Opcao key={p.id} {...props(`prompt:${p.id}`)} className="h-8 rounded-full border bg-card px-3 text-[13px] transition-colors aria-selected:border-primary/40">
+                        <span className="max-w-64 truncate">{p.titulo || "Prompt sem nome"}</span>
                       </Opcao>
                     ))}
                   </div>

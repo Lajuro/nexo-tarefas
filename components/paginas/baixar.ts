@@ -57,7 +57,7 @@ function nomeDaResposta(r: Response, padrao: string) {
   return /filename="([^"]+)"/i.exec(cd)?.[1] ?? padrao;
 }
 
-function salvarArquivo(blob: Blob, nome: string) {
+export function salvarArquivo(blob: Blob, nome: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

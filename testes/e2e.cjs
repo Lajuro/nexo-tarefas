@@ -3956,29 +3956,52 @@ async function main() {
       afirmar((await lerDownload(dl)).subarray(0, 5).toString("latin1") === "%PDF-", "o arquivo baixado não é um PDF");
     }
 
-    // ---- prompts: um modelo, as variáveis e copiar ----
+    // ---- prompts (3.30, estúdio): um modelo pela galeria, os campos com tipo no Usar e copiar ----
     await pg.goto(`${B}/prompts`);
+    if (!((await dados()).prompts?.items ?? []).length) {
+      // pasta sem prompts: a galeria aparece na própria tela
+      await pg.locator("[data-slot=estudio-vazio] [data-slot=galeria-de-prompts]").waitFor();
+    }
     await pg.locator("[data-slot=novo-prompt]").click();
     const galeria = dialogo();
-    afirmar((await galeria.locator("[data-modelo]").count()) >= 11, "a galeria devia ter o em branco e os modelos");
+    afirmar((await galeria.locator("[data-modelo]").count()) >= 20, "a galeria devia ter o em branco e os modelos");
     await galeria.locator("[data-modelo=mp-email]").click();
+    await galeria.locator("[data-slot=previa-do-modelo][data-modelo=mp-email]").waitFor();
+    await galeria.locator("[data-slot=usar-modelo]").click();
     const editor = pg.locator("[data-slot=editor-prompt]");
-    await editor.waitFor();
-    await ateOsDados((x) => (x.prompts?.items ?? []).some((p) => p.modeloId === "mp-email"), "o prompt do modelo não foi gravado");
-    afirmar((await editor.locator("[data-slot=nota-do-prompt]").getAttribute("data-nivel")) === "muito-bom", "o modelo devia passar na conferência");
-    await editor.locator('[data-variavel="para quem"] input').fill("o squad de Pagamentos");
+    // o modelo abre pronto para usar: o formulário dos campos e a prévia
+    await editor.locator("[data-slot=painel-de-uso]").waitFor();
+    await ateOsDados((x) => (x.prompts?.items ?? []).some((p) => p.modeloId === "mp-email" && (p.variaveis ?? []).length >= 4), "o prompt do modelo não foi gravado com os campos");
+    const campoUso = (chave) => editor.locator(`[data-slot=campo-de-uso][data-variavel="${chave}"]`);
+    afirmar((await campoUso("prazo").getAttribute("data-tipo")) === "data", "o prazo do modelo devia ser um campo de data");
+    afirmar((await campoUso("tom").getAttribute("data-tipo")) === "escolha", "o tom do modelo devia ser uma escolha");
+    afirmar((await campoUso("historico").getAttribute("data-tipo")) === "longo", "o histórico do modelo devia ser um texto longo");
+    afirmar((await campoUso("tom").locator('[data-opcao=cordial][aria-checked=true]').count()) === 1, "o tom devia começar no valor padrão");
+    // sem o campo obrigatório, copiar não copia: mostra o que falta
+    await editor.locator("[data-slot=copiar-prompt-guardado][data-falta]").click();
+    await campoUso("objetivo").and(pg.locator("[data-atencao]")).waitFor();
+    await campoUso("para quem").locator("input").fill("o squad de Pagamentos");
+    await campoUso("objetivo").locator("input").fill("confirmar a janela de deploy");
+    await campoUso("tom").locator("[data-opcao=formal]").click();
+    await campoUso("prazo").getByRole("button", { name: "Hoje" }).click();
+    afirmar((await editor.locator("[data-slot=previa-do-prompt]").innerText()).includes("Tom formal"), "a prévia não mostrou a opção escolhida");
     await editor.locator("[data-slot=copiar-prompt-guardado]").first().click();
     const copiado = await pg.evaluate(() => navigator.clipboard.readText());
-    afirmar(copiado.includes("e-mail para o squad de Pagamentos") && copiado.includes("{{prazo}}"), "copiar devia trocar a variável preenchida e deixar a que faltou");
+    afirmar(copiado.includes("e-mail para o squad de Pagamentos") && copiado.includes("Tom formal"), "copiar devia trocar os campos preenchidos");
+    afirmar(/prazo \(\d{2}\/\d{2}\/\d{2}\)/.test(copiado) && !copiado.includes("{{prazo}}"), "a data devia entrar no formato do dia");
+    afirmar(copiado.includes("{{histórico}}"), "o campo vazio devia ir como está, entre chaves");
     await ateOsDados((x) => x.prompts.items.find((p) => p.modeloId === "mp-email")?.usos === 1, "copiar não contou o uso");
 
-    // ---- em branco: conferência, acrescentar o que falta e melhorar com o Copilot ----
+    // ---- em branco: abre no Escrever; conferência, um campo de escolha, o {{ que completa e melhorar com o Copilot ----
     await pg.locator("[data-slot=novo-prompt]").click();
     await dialogo().locator("[data-modelo=branco]").click();
     // o prompt novo abre na hora (o editor do anterior sai da tela antes de a gravação voltar)
     await pg.locator("[data-slot=item-prompt][data-ativo]", { hasText: "Prompt sem nome" }).waitFor();
+    await pg.locator("[data-slot=editor-prompt][data-modo=escrever]").waitFor();
     await pg.getByLabel("Nome do prompt").fill("Resumo para o comitê");
-    await editor.locator("[data-slot=texto-do-prompt]").fill("Resuma esse texto");
+    const texto = editor.locator("[data-slot=texto-do-prompt]");
+    await texto.fill("Resuma esse texto");
+    await editor.locator("[data-slot=aba-conferencia]").click();
     await editor.locator("[data-slot=nota-do-prompt][data-nivel=comecando]").waitFor();
     await editor.locator("[data-slot=item-conferencia][data-item=formato] button").first().click();
     await editor.locator("[data-slot=acrescentar-trecho]").click();
@@ -3988,21 +4011,91 @@ async function main() {
       const ps = x.prompts?.items ?? [];
       return ps.some((p) => p.titulo === "Resumo para o comitê" && !p.modeloId) && ps.some((p) => p.modeloId === "mp-email" && p.titulo !== "Resumo para o comitê");
     }, "o nome e o texto deviam ir para o prompt novo, não para o do modelo");
+    // Inserir campo: uma escolha com duas opções
+    await texto.focus();
+    await pg.keyboard.press("Control+End");
+    await pg.keyboard.type("\nUse um tom ");
+    await editor.locator("[data-slot=inserir-campo]").click();
+    const balaoCampo = pg.locator("[data-slot=popover]").last();
+    await balaoCampo.locator("#nome-campo-novo").fill("tom da resposta");
+    await balaoCampo.locator("button[role=combobox]").click();
+    await pg.getByRole("option", { name: "Escolha", exact: true }).click();
+    const opcoesCampo = balaoCampo.locator("[data-slot=campo-chips] input");
+    for (const o of ["direto", "formal"]) { await opcoesCampo.fill(o); await opcoesCampo.press("Enter"); }
+    await balaoCampo.locator("[data-slot=confirmar-campo]").click();
+    afirmar((await texto.inputValue()).endsWith("Use um tom {{tom da resposta}}"), "o campo devia entrar onde estava o cursor");
+    await editor.locator("[data-slot=aba-campos]").click();
+    await editor.locator('[data-slot=item-de-campo][data-campo="tom da resposta"][data-tipo=escolha]').waitFor();
+    // digitar {{ abre a lista dos campos; Enter completa
+    await texto.focus();
+    await pg.keyboard.press("Control+End");
+    await pg.keyboard.type(". De novo: {{tom d");
+    await pg.locator('[data-slot=lista-de-campos] [data-campo="tom da resposta"]').waitFor();
+    await pg.keyboard.press("Enter");
+    afirmar((await texto.inputValue()).endsWith("De novo: {{tom da resposta}}"), "o Enter na lista devia completar o campo");
+    await editor.locator("[data-slot=situacao-prompt][data-situacao=salvo]").waitFor();
+    await ateOsDados((x) => {
+      const p = x.prompts.items.find((y) => y.titulo === "Resumo para o comitê");
+      const d = (p?.variaveis ?? []).find((v) => v.chave === "tom da resposta");
+      return d?.tipo === "escolha" && d.opcoes?.join() === "direto,formal";
+    }, "o tipo e as opções do campo novo não foram gravados");
+    // no Usar, o campo novo é uma escolha
+    await editor.getByRole("radio", { name: "Usar" }).click();
+    await campoUso("tom da resposta").locator("[data-opcao=formal]").click();
+    afirmar((await editor.locator("[data-slot=previa-do-prompt]").innerText()).includes("Use um tom formal"), "a escolha não entrou na prévia");
+    await editor.getByRole("radio", { name: "Escrever" }).click();
+
     await editor.locator("[data-slot=melhorar-prompt]").click();
     const melhorar = dialogo();
     await melhorar.getByLabel("Resposta do Copilot").fill(
-      "## PROMPT MELHORADO\n```text\nAja como analista.\n\n## Tarefa\nResuma o texto abaixo em 5 tópicos para o comitê quinzenal.\n\n## Material\n\"\"\"\n{{texto}}\n\"\"\"\n```\n## O QUE MUDOU\n- Deu um papel\n- Separou o material\n## PERGUNTAS\n- Para quem é o resumo?",
+      "## PROMPT MELHORADO\n```text\nAja como analista.\n\n## Tarefa\nResuma o texto abaixo em 5 tópicos para o comitê quinzenal, no tom {{tom da resposta}}.\n\n## Material\n\"\"\"\n{{texto}}\n\"\"\"\n```\n## O QUE MUDOU\n- Deu um papel\n- Separou o material\n## PERGUNTAS\n- Para quem é o resumo?",
     );
     await melhorar.locator("[data-slot=previa-melhoria]").waitFor();
     await melhorar.locator("[data-slot=salvar-resposta]").click();
     await melhorar.waitFor({ state: "detached" });
     await ateOsDados((x) => {
       const p = x.prompts.items.find((y) => y.titulo === "Resumo para o comitê");
-      return p?.texto.startsWith("Aja como analista.") && p.anteriores?.length === 1 && p.anteriores[0].texto.startsWith("Resuma esse texto");
-    }, "melhorar devia trocar o texto e guardar o de antes");
-    await editor.locator("[data-slot=versoes-do-prompt]").click();
+      return p?.texto.startsWith("Aja como analista.") && p.anteriores?.length === 1 && p.anteriores[0].texto.startsWith("Resuma esse texto")
+        && (p.variaveis ?? []).some((v) => v.chave === "tom da resposta" && v.tipo === "escolha");
+    }, "melhorar devia trocar o texto, guardar o de antes e manter o tipo dos campos");
+    await editor.locator("[data-slot=menu-do-prompt]").click();
+    await pg.locator("[data-slot=versoes-do-prompt]").click();
     await dialogo().locator("[data-slot=restaurar-versao-prompt]").waitFor();
     await fecharDialogo();
+
+    // ---- criar com o Copilot: o pedido, a resposta colada e o prompt guardado com os campos ----
+    await pg.locator("[data-slot=menu-da-biblioteca]").click();
+    await pg.getByRole("menuitem", { name: "Criar com o Copilot" }).click();
+    const criarCopilot = dialogo();
+    await criarCopilot.locator("#criar-o-que").fill("Tirar das anotações de uma reunião as pendências de cada pessoa");
+    await criarCopilot.getByLabel("Resposta do Copilot").fill(
+      "Claro!\n\nNOME\nPendências por pessoa\n\nPARA QUE SERVE\nTirar das anotações o que cada um ficou de fazer.\n\nPROMPT\n```\nAja como secretário de reunião.\n\n## Tarefa\nListe as pendências por pessoa, no tom {{tom: direto | cordial}}.\n\n## Material\n\"\"\"\n{{anotações}}\n\"\"\"\n```\n\nPERGUNTAS\n- Quer prazos?",
+    );
+    await criarCopilot.locator("[data-slot=previa-prompt-criado]").waitFor();
+    await criarCopilot.locator("[data-slot=salvar-resposta]").click();
+    await criarCopilot.waitFor({ state: "detached" });
+    await pg.locator("[data-slot=item-prompt][data-ativo]", { hasText: "Pendências por pessoa" }).waitFor();
+    await ateOsDados((x) => {
+      const p = x.prompts.items.find((y) => y.titulo === "Pendências por pessoa");
+      return p?.texto.includes("{{tom}}") && !p.texto.includes("{{tom:") && (p.variaveis ?? []).some((v) => v.chave === "tom" && v.opcoes?.join() === "direto,cordial");
+    }, "o prompt criado devia guardar a escolha como campo, sem as opções no texto");
+
+    // ---- baixar para compartilhar e importar: o igual fica de fora, o novo entra ----
+    await editor.locator("[data-slot=menu-do-prompt]").click();
+    const [dlPrompt] = await Promise.all([pg.waitForEvent("download"), pg.locator("[data-slot=baixar-prompt]").click()]);
+    const arquivoPrompt = JSON.parse((await lerDownload(dlPrompt)).toString("utf8"));
+    afirmar(arquivoPrompt.nexo === "nexo-prompts" && arquivoPrompt.prompts.length === 1 && arquivoPrompt.prompts[0].titulo === "Pendências por pessoa", "o arquivo baixado não tem o prompt");
+    afirmar(!JSON.stringify(arquivoPrompt).includes('"id"'), "o arquivo para compartilhar não devia levar ids");
+    arquivoPrompt.prompts.push({ ...arquivoPrompt.prompts[0], titulo: "Pendências do comitê", texto: `${arquivoPrompt.prompts[0].texto}\nSó do comitê.` });
+    await pg.locator("[data-slot=menu-da-biblioteca]").click();
+    await pg.locator("[data-slot=importar-prompts]").click();
+    const importar = dialogo();
+    await importar.locator("[data-slot=area-arquivo] input[type=file]").setInputFiles({ name: "prompts.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(arquivoPrompt)) });
+    await importar.locator("[data-slot=lista-importacao]").waitFor();
+    afirmar((await importar.locator("[data-slot=lista-importacao] li").count()) === 1, "o prompt igual ao daqui devia ficar de fora");
+    await importar.locator("[data-slot=confirmar-importacao]").click();
+    await importar.waitFor({ state: "detached" });
+    await ateOsDados((x) => x.prompts.items.filter((p) => p.titulo.startsWith("Pendências")).length === 2, "importar devia somar só o prompt novo");
 
     // a busca acha o prompt e leva até ele
     await pg.goto(`${B}/busca?q=quinzenal`);

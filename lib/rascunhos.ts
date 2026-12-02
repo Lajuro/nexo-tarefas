@@ -1,5 +1,5 @@
 import { type Reuniao, normalizarReuniao } from "./reuniao";
-import { Registro, STATUS, Status, agoraISO, normalizarRegistro } from "./tipos";
+import { type DefinicaoDeVariavel, Registro, STATUS, Status, agoraISO, normalizarDefinicoes, normalizarRegistro } from "./tipos";
 
 // Rascunhos do editor de registro (só no cliente).
 // Tudo o que é digitado no editor e ainda não foi salvo fica guardado aqui a cada mudança,
@@ -123,6 +123,8 @@ export interface PromptPendente {
   titulo: string;
   quando: string;
   texto: string;
+  /** Os campos (3.30). Ausente = o rascunho é de antes da 3.30, e valem os campos gravados. */
+  variaveis?: DefinicaoDeVariavel[];
   em: string;
 }
 
@@ -131,13 +133,14 @@ export function lerPromptPendente(id: string): PromptPendente | null {
     const x = JSON.parse(localStorage.getItem(PREFIXO_PROMPT + id) || "null") as Partial<PromptPendente> | null;
     if (!x || typeof x.texto !== "string") return null;
     const s = (v: unknown) => (typeof v === "string" ? v : "");
-    return { titulo: s(x.titulo), quando: s(x.quando), texto: x.texto, em: s(x.em) || agoraISO() };
+    const variaveis = Array.isArray(x.variaveis) ? normalizarDefinicoes(x.variaveis) : undefined;
+    return { titulo: s(x.titulo), quando: s(x.quando), texto: x.texto, ...(variaveis ? { variaveis } : {}), em: s(x.em) || agoraISO() };
   } catch {
     return null;
   }
 }
 
-export function gravarPromptPendente(id: string, v: { titulo: string; quando: string; texto: string }): boolean {
+export function gravarPromptPendente(id: string, v: { titulo: string; quando: string; texto: string; variaveis?: DefinicaoDeVariavel[] }): boolean {
   try {
     localStorage.setItem(PREFIXO_PROMPT + id, JSON.stringify({ ...v, em: agoraISO() }));
     return true;
@@ -149,6 +152,54 @@ export function gravarPromptPendente(id: string, v: { titulo: string; quando: st
 export function apagarPromptPendente(id: string) {
   try {
     localStorage.removeItem(PREFIXO_PROMPT + id);
+  } catch {}
+}
+
+// O que foi preenchido nos campos de um prompt (3.30), para voltar na próxima vez que o prompt for usado. Pode ter
+// material colado (um e-mail, um código), então não fica para sempre: some depois de 14 dias sem uso, e o botão
+// "Limpar campos" apaga na hora. É cópia de conveniência, não dado: perder não estraga nada.
+const PREFIXO_VALORES = "nexo:prompt-valores:";
+const VALORES_VALEM_MS = 14 * 24 * 60 * 60 * 1000;
+const MAX_VALORES = 400_000;
+
+export type ValoresGuardados = Record<string, string | string[] | boolean>;
+
+export function lerValoresDoPrompt(id: string): ValoresGuardados {
+  try {
+    const x = JSON.parse(localStorage.getItem(PREFIXO_VALORES + id) || "null") as { em?: unknown; valores?: unknown } | null;
+    if (!x || typeof x !== "object" || !x.valores || typeof x.valores !== "object" || Array.isArray(x.valores)) return {};
+    const em = typeof x.em === "string" ? Date.parse(x.em) : NaN;
+    if (!Number.isFinite(em) || Date.now() - em > VALORES_VALEM_MS) {
+      localStorage.removeItem(PREFIXO_VALORES + id);
+      return {};
+    }
+    const out: ValoresGuardados = {};
+    for (const [k, v] of Object.entries(x.valores as Record<string, unknown>)) {
+      // o localStorage é entrada não confiável: "__proto__" atribuído a um objeto comum trocaria o protótipo dele
+      if (!Object.prototype.hasOwnProperty.call(x.valores, k) || k.length > 60 || k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      if (typeof v === "string" || typeof v === "boolean") out[k] = v;
+      else if (Array.isArray(v)) out[k] = v.filter((i): i is string => typeof i === "string").slice(0, 100);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function gravarValoresDoPrompt(id: string, valores: ValoresGuardados): boolean {
+  try {
+    const texto = JSON.stringify({ em: agoraISO(), valores });
+    if (texto.length > MAX_VALORES) return false;
+    localStorage.setItem(PREFIXO_VALORES + id, texto);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function apagarValoresDoPrompt(id: string) {
+  try {
+    localStorage.removeItem(PREFIXO_VALORES + id);
   } catch {}
 }
 
