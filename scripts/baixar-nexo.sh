@@ -985,15 +985,15 @@ main() {
 }
 
 # >>> MANIFESTO
-MANIFEST_COMMIT="4d047fa"
+MANIFEST_COMMIT="a3d7740"
 MANIFEST_VERSAO="3.32.0"
-MANIFEST_CONTEUDO="2ffeab68c14fda6744979613e79c2b49ef208731"
+MANIFEST_CONTEUDO="0b80cb06b2176a299656dd88ee6f01d645f938ea"
 manifest() {
   cat <<'MANIFESTO'
 100755 ec44197cc92dfb24c38d88f7a17e02e26d461cf9 .githooks/pre-push
 100644 0ba0211040a56a69364d257781eeef239b46d91a .github/workflows/scripts-de-copia.yml
 100644 767a6f46e98ed37466cb0dad15f79dd98cfac96f .gitignore
-100644 e81d77c167934f6423e7b622a0e5c91d4ab37598 AGENTS.md
+100644 60e1013db9f79ecb008c2e893e3f4894b6eac78d AGENTS.md
 100644 196085c3989738657934bf5aa4547b1c27161d01 CLAUDE.md
 100644 c8e208f1f27f1045381a6cb7ee047bea044c7bf7 Iniciar Nexo.cmd
 100644 a288e8cb1b1fa8f3b87c7c2562fd201f14ba9cad README.md
@@ -1206,7 +1206,7 @@ manifest() {
 100644 79cad0e8d14d1bc64d3f27ce4cb6955aa954fe56 components/tarefas/criar.ts
 100644 495872d1528ec6b6638490566c6e2ae77bfadc48 components/tarefas/filtros.ts
 100644 a48fff751d70a98fa6049df96a220323144d3554 components/ui/button.tsx
-100644 a7584b46aff7d8ad5e241f17e5888b4cfb3c22cd components/ui/chips.tsx
+100644 9c914b109065fbd059490e197d21d9d61dec1b88 components/ui/chips.tsx
 100644 64663c2a2a5f90c1de6389040ab964e11824fdc8 components/ui/command.tsx
 100644 d68fb99546e58cb25dfebda7c8aff576134f8608 components/ui/controles.tsx
 100644 b9c8e4a1db59c74130260cf080076565e28cd2ca components/ui/data.tsx
@@ -1222,9 +1222,9 @@ manifest() {
 100644 8dd33995e806683372e304a0ae3eddd37d2c7dc9 components/useLembretes.ts
 100644 fdb00b5b919dc2417cd19dff563c7e4374bc10e1 components/useTranscricoes.ts
 100644 96dd4e63cf4fd9ae887e7753eca8811d0d4670c2 components/visor/TabelaDeDados.tsx
-100644 87d6fcc74fdde7351f6e768232aca8cd3be7933f docs/decisoes.md
+100644 474722a2aa788ae64a01763712095d9cf6f9800f docs/decisoes.md
 100644 76d3b4b82d1e1d4652861f018d26907e7a0e85df docs/estrutura.md
-100644 a926007cf75377f12970f0f8f4525ab31d5097ab docs/funcionalidades.md
+100644 9b0af223035b105621b2b5d0340f369940221890 docs/funcionalidades.md
 100644 4915fc205bb8802dec7c8444e3d40a56070fa437 docs/seguranca.md
 100644 c6d1be9cc484289ba394c41ed133b69250b8c837 lib/acoes.ts
 100644 2c3c13c2015ee18044651767227dfa8849d58997 lib/ajuda.ts
