@@ -985,19 +985,19 @@ main() {
 }
 
 # >>> MANIFESTO
-MANIFEST_COMMIT="29632c4"
-MANIFEST_VERSAO="3.30.1"
-MANIFEST_CONTEUDO="bd6f40f30f32150f4e953aa6fc703799a4db7aa0"
+MANIFEST_COMMIT="342008a"
+MANIFEST_VERSAO="3.31.0"
+MANIFEST_CONTEUDO="f25daf58d92ae94e56461955f301ddb8a874aacb"
 manifest() {
   cat <<'MANIFESTO'
 100755 ec44197cc92dfb24c38d88f7a17e02e26d461cf9 .githooks/pre-push
 100644 0ba0211040a56a69364d257781eeef239b46d91a .github/workflows/scripts-de-copia.yml
 100644 767a6f46e98ed37466cb0dad15f79dd98cfac96f .gitignore
-100644 7281d740e3f81c4b68280a2a7ee7b15f9cbb8ac3 AGENTS.md
+100644 2b33f5c3b5135f63e735921a0998d5457e781775 AGENTS.md
 100644 196085c3989738657934bf5aa4547b1c27161d01 CLAUDE.md
 100644 c8e208f1f27f1045381a6cb7ee047bea044c7bf7 Iniciar Nexo.cmd
-100644 7353900c83a0596262902c8e787b8cee1aa02388 README.md
-100644 5446ae1d0ee2079741683ea7f7f3c60bcc10a510 app/api/arquivos/route.ts
+100644 1ac51b859e0058ed084a8f284aea6126578eab33 README.md
+100644 c16f1f9142b738295128fd1f5b5669de4a8717de app/api/arquivos/route.ts
 100644 4ff6063b6877106221de3fccfdf6bbf0b8c86e17 app/api/assuntos/route.ts
 100644 83dd22f13bd37936d542901525e190cd4bec8323 app/api/backup/restaurar/route.ts
 100644 7072e6be9423a1196f20e069dd1c98814d981ce3 app/api/backup/route.ts
@@ -1032,7 +1032,7 @@ manifest() {
 100644 3296de2089fb3f7952f6d4ce8180c2c1c35c52a0 app/conquistas/page.tsx
 100644 f299710b902d2f835cc3959d1e9d634d7e9eb6eb app/decisoes/page.tsx
 100644 882f991953d6a13c6d28952cd8c5929316718f0f app/diario/page.tsx
-100644 228a3d11d9648618486b2d2872673ebd438f0414 app/globals.css
+100644 40b415e9382abc7b4c071fb653112c386f8be0bd app/globals.css
 100644 314684907ed8f33fd74039c3a2d62805b56ad974 app/icon.svg
 100644 8432111675d171a9084049a3d2aeb8cbf8ef4cb2 app/layout.tsx
 100644 95c9926c71ea18a4c1292510f1be8dd84967a74c app/links/page.tsx
@@ -1048,7 +1048,7 @@ manifest() {
 100644 e942cd31a8bffbb56b8da11a25cba0cdc161acf1 app/relatorios/page.tsx
 100644 8f2dddef9bd826a95c5dd02a5b7f68f0624f8253 app/revisao/page.tsx
 100644 80861d021ef33cfb3452f16d5badc730641a07b2 app/rotina/page.tsx
-100644 42036ef97d737c89ca99c34045627e7c89fcccea app/tarefas/[id]/page.tsx
+100644 ac2e1b7b3d1edcaa4400deff3b0c109bb600302d app/tarefas/[id]/page.tsx
 100644 1d42bfac237fcc5be0582a5910ffa36c6f4e59f3 app/tarefas/[id]/reuniao/page.tsx
 100644 0232fd6db8f9c2425e06bd83a0d6fbe649db7d54 app/tarefas/page.tsx
 100644 f580316fc46d384d0219ffa08ad4e6773e251b64 app/template.tsx
@@ -1071,7 +1071,7 @@ manifest() {
 100644 7f50471a2249cda4e9136ca7ffd27c61bc67965b components/RegistroEditor.tsx
 100644 573f1e4e20f3b6dff26d5fdd111c6201d77b97fd components/Shell.tsx
 100644 7ea128bb0a0332f499593c9191fd85894f1e0d5d components/TarefaForm.tsx
-100644 e6044d9baf7976d2094a43dc0fabb9882e0b91ac components/VisorDeArquivo.tsx
+100644 08e270cf47c5774e75fa09019506a55c30d57f11 components/VisorDeArquivo.tsx
 100644 8856b60234ee8cda275a624f7423fcfd565584b9 components/VisorDeImagem.tsx
 100644 853b57ea933d3108e61b2f0a42b3d35c2dd88083 components/busca/CampoBusca.tsx
 100644 ddd3ef9a5dc5401b34cec6a110f7c3ba097b7789 components/categorias/CartaoCategoria.tsx
@@ -1084,8 +1084,10 @@ manifest() {
 100644 540c338a3c63fd56caa7ca42a47675365a875bae components/configuracoes/preferencias.tsx
 100644 c1a226cc216e6712977f9df7e10cb96f0fe2e5bd components/criar-evento.ts
 100644 f7d775d65797e314776f61009bee4ae46013dcf9 components/desfazer.ts
-100644 033d20039bf58ebd5669b176c171831e67dfcc57 components/editor/EditorRico.tsx
-100644 22a450651954526e52aafca9b2bb738e92519458 components/editor/extensoes.ts
+100644 bfe50299272e7ca748d67cc18a5e20eed1c3da74 components/editor/EditorRico.tsx
+100644 b932b6aa0165203018ca095a3477d44de86bf022 components/editor/JanelaSvg.tsx
+100644 8c19a098fd4b0b8fae5313915fe61e88f49cd06e components/editor/extensoes.ts
+100644 3b7cbe51f0723c2b02b91472013fa820056075ad components/editor/svg.ts
 100644 473dfaa730d055a4567c36842cd3b213db1ec712 components/hoje/CapturaRapida.tsx
 100644 3b15eac36822a81710945fa3c79e5eef77b0a981 components/hoje/FocoHoje.tsx
 100644 476ac387f9b12b0a68613a84f64445ffe04756cd components/hoje/Laterais.tsx
@@ -1168,7 +1170,7 @@ manifest() {
 100644 b7d312f0f9f0d614068c2e9649a91cfeb1fb8b2f components/shell/Holofote.tsx
 100644 dbb767903b5c9120a958fde670a9a45f9c7541d2 components/shell/Lateral.tsx
 100644 7326a3992d41da49bb4cc174b173eed1c876307f components/shell/Logo.tsx
-100644 49d9fdfbfdbdca9b543d7e29334845fe5977df5a components/shell/Novidades.tsx
+100644 34094d8e284e575084f7f586f73485faad5b5709 components/shell/Novidades.tsx
 100644 4dfd51b3c5be2151acc48c61e5cc362b91ed49c2 components/shell/Paleta.tsx
 100644 f55a794f6c9e17b330e44a4fd583604d62a8e2a7 components/shell/Perfis.tsx
 100644 5b767729ccedd2adcfaa34d7eb38ac66d105a9d1 components/shell/Personalizar.tsx
@@ -1187,6 +1189,7 @@ manifest() {
 100644 30856e253b38256d3298ee847e823b8f25bb4a71 components/tarefa/Copilot.tsx
 100644 6a7b1284c52b1b4dad41b00e08520970d17fb52d components/tarefa/Dependencias.tsx
 100644 70a4383348e616bb8bed69ffbf746cbd4a2f7129 components/tarefa/Diagrama.tsx
+100644 3bf8c4474905bffaee3b58faafa6c577fe256d90 components/tarefa/ExibicaoDaLinha.tsx
 100644 98c2250fe5a768a80ec08f8feb058115f1d736dd components/tarefa/Lateral.tsx
 100644 8cb56ab6a73be7e0cb9147a17d0583184e7a4a2b components/tarefa/Panorama.tsx
 100644 186b791e6cfabf87a5aa6128a1c2ae5cf88d2ac3 components/tarefa/Passos.tsx
@@ -1194,7 +1197,7 @@ manifest() {
 100644 eb108dfb99199d8c463dff172f2723bc9bd2f5b6 components/tarefa/Propriedades.tsx
 100644 f0cf3fb4d9583f5604f76aaeb40aeb4f0322e0bd components/tarefa/Referencias.tsx
 100644 cd18fe71093f97be2bc4b4c98235225492b2c979 components/tarefa/Texto.tsx
-100644 82369f4479d43eeab890b858c37639985556752b components/tarefa/Timeline.tsx
+100644 535e0fa4f4d1063cf563d2cc8c4ea491c4cb679e components/tarefa/Timeline.tsx
 100644 af28d7f6fdc7710fd04c4f1b06fdb3d99881ca84 components/tarefas/ComboCategoria.tsx
 100644 240115fb75360fb54805b60e0fa46811d27962a4 components/tarefas/ListaTarefas.tsx
 100644 a966ad952d25bff7743326a53cbe2e4daceff397 components/tarefas/Lote.tsx
@@ -1207,8 +1210,8 @@ manifest() {
 100644 64663c2a2a5f90c1de6389040ab964e11824fdc8 components/ui/command.tsx
 100644 d68fb99546e58cb25dfebda7c8aff576134f8608 components/ui/controles.tsx
 100644 b9c8e4a1db59c74130260cf080076565e28cd2ca components/ui/data.tsx
-100644 c0686091202ace524d8db15ddc203999018977db components/ui/dialog.tsx
-100644 2e12d7e40f354893e7ec874316d6b114e8c78b30 components/ui/diversos.tsx
+100644 283cc29390de9b7c16a81ff2690222bf768ba243 components/ui/dialog.tsx
+100644 4b124476ebaeb67c51bb1b04ad01970c8b418a62 components/ui/diversos.tsx
 100644 34196ec39c1638b8fdc917fa974a2cc6efb416c5 components/ui/flutuante.tsx
 100644 b40fa54bb2469fdebad32ee43c1c5cec62565c9e components/ui/input.tsx
 100644 d290b6fc78423c541f1a67d81129bb7615c98955 components/ui/menu.tsx
@@ -1219,15 +1222,15 @@ manifest() {
 100644 8dd33995e806683372e304a0ae3eddd37d2c7dc9 components/useLembretes.ts
 100644 fdb00b5b919dc2417cd19dff563c7e4374bc10e1 components/useTranscricoes.ts
 100644 96dd4e63cf4fd9ae887e7753eca8811d0d4670c2 components/visor/TabelaDeDados.tsx
-100644 d4f9a87d949790afcf7c9f9919549bfacb37efbb docs/decisoes.md
-100644 28f10b32bdf6ec8a2e90b95078f2837f7e71a802 docs/estrutura.md
-100644 f7fc556339b4e23aba7276ec17fc51a46216aee1 docs/funcionalidades.md
-100644 1dc735523ce4535aeadf2515122be655f1c42a0c docs/seguranca.md
+100644 8a739ad800902324d4399ef52e56da9f671e0eb9 docs/decisoes.md
+100644 c3bf4963829bfbb0d42a40e8828c31cbf8cb9313 docs/estrutura.md
+100644 fecf41ba72262d57067d103f7e808686f1715619 docs/funcionalidades.md
+100644 91de3bdb4382ba4ec3a48a46e366ae3c31c0dc23 docs/seguranca.md
 100644 9f335adb8ee784704146c6b72ee408ed71b12e76 lib/acoes.ts
-100644 cf428f4daeb8aa6c84fe2c57a7327fc9a71f0735 lib/ajuda.ts
+100644 2c3c13c2015ee18044651767227dfa8849d58997 lib/ajuda.ts
 100644 3198e421c5ca7157371f58d197959a2d2849ce76 lib/animacoes.ts
 100644 8a3a2a65ea7dc933fee203d3bef57efcd2dab5a6 lib/aparencia.ts
-100644 0230cbd803f3f4fa05e3a67e6fb97a8e10e0d795 lib/armazenamento.ts
+100644 6017db8ed83df24ea5e33f9708356042986e99d6 lib/armazenamento.ts
 100644 0aa2952e96230763319c683f4cdc4b9a196db99f lib/assuntos.ts
 100644 cec698b524f67d1c02b8221e205d71669516be90 lib/biblioteca-prompts.ts
 100644 d34d8b0b95c458eed071fc611c637b332fa1f4f7 lib/checklist.ts
@@ -1240,7 +1243,7 @@ manifest() {
 100644 4391d21880ddce8344c960ac5156213ce41ada79 lib/email.ts
 100644 6b412141314e6c1223cc37b74d5561ec3c39c111 lib/espera.ts
 100644 a2914d004f1f8536976477be4f8d8f1b8b0b7674 lib/exemplo.ts
-100644 7c89240b73c8addf9a5a8d97fd8da0449581db06 lib/exportar-paginas.ts
+100644 e2009f16406809f4a6ef3c09497f6c03094ac234 lib/exportar-paginas.ts
 100644 e26cc9d5d67c34fd79eb2965337b73da307bd8ca lib/fechamento.ts
 100644 98b502a721913fd5ea15bbff440303b46ffd147d lib/grafo.ts
 100644 da300613dc3b17f92129d64385376a4b6815e79c lib/importar-dados.ts
@@ -1250,6 +1253,7 @@ manifest() {
 100644 f6bcee237851c2d8b7f7b0de567d8266b74dbc5e lib/jornada.ts
 100644 adafb80f3ffc8611153f712bf1df1b91943745f9 lib/lembretes.ts
 100644 bf133d34c183ff24622468029d91aad76b93107d lib/ligacoes.ts
+100644 fddf4257168c269ba8435e7a08c3c3e2d2ae5c34 lib/linha-do-tempo.ts
 100644 dba772df47b7c724f017331cf9978dfa62f319d3 lib/links.ts
 100644 9f827565eca1cc7d1200a047f28e4e50945a48cd lib/markdown.ts
 100644 a6433b735696a3380ed235a89ba720e44495e446 lib/mermaid.ts
@@ -1279,6 +1283,7 @@ manifest() {
 100644 1e547873db8208dc03cb56acf363e9941c5c35fd lib/resposta.ts
 100644 eb537d823d69c0e5d6ff6bdd16d979f0e375d0f5 lib/resumo-periodo.ts
 100644 ce56327991c6b09cd3a1fb6df2203aeeae269d43 lib/reuniao.ts
+100644 1041d2f878fb82c1af3c6dd1bf0eac59744b9ba5 lib/svg.ts
 100644 007971a32f4bb4ac498dfea825ac93647919f394 lib/tags.ts
 100644 600876f603f65e078c319ad6fd83b3107dcc398a lib/tela-hoje.ts
 100644 16e4cce4c12f7879eb0e43a0ba484d8c071a9a21 lib/tema.ts
@@ -1287,11 +1292,11 @@ manifest() {
 100644 a810720a8599a86bc02998058f0d77987e34628f lib/tipos.ts
 100644 a47702cb16f36e82bf8189e0f03a1f8e4f9480e4 lib/transcricao.ts
 100644 3aa5c8f254234a99b83208ea53bcae526954d3e5 lib/utils.ts
-100644 16d4b9ff08e2dd3aa45da29fabd98779be1553f3 lib/visor.ts
+100644 a4663441e18e1e15f525fa90038cce503bc5b7d4 lib/visor.ts
 100644 dc923bd63bea164f795056a2648e5cfa754caa9f lib/zip.ts
 100644 80e5a6e65db8f3b060bfe8cb3160ada357dee7ae next.config.ts
-100644 55fff60d5f1bf44a9c4251fc830bfb37b9b51485 package-lock.json
-100644 689961a9939b249dbef298656ea0f9e5112caefd package.json
+100644 2005267e3db41c23581b82bf8398e00e5b16ec5a package-lock.json
+100644 2df0d496784869689f28f2a86a1617c2c2c0412c package.json
 100644 61e36849cf7cfa9f1f71b4a3964a4953e3e243d3 postcss.config.mjs
 100644 d83b31bd38f3519c63b1ae93e4d413b7fdcf8954 proxy.ts
 100755 - scripts/baixar-nexo.sh
@@ -1302,8 +1307,8 @@ manifest() {
 100755 - scripts/nexo-offline.sh
 100644 833fb5bbc7a0583c6948b1c54a69cdddd19d5485 testes/ajuda.test.mjs
 100644 fe46541dab32fc42d7b8374d778d097922c5f99d testes/aparencia.test.mjs
-100644 39f62daae3fb632bd68bfd06785a6dbb8741cd8c testes/api.sh
-100644 61d579e9fdbf562084f57ab9ccfae03e028285c3 testes/arquivos.test.mjs
+100644 9890eb53450aa96839fdb6222980e0682c99b15e testes/api.sh
+100644 55e15120df4bd7aeeff1cfabf53eac417559a4d0 testes/arquivos.test.mjs
 100644 8cc5b2e4efe2e188c07def87ac7c29b0a5296e9f testes/auditoria.cjs
 100644 03545ce95c1dd0bb85f6ae91ab56d93f8164d9f0 testes/biblioteca-prompts.test.mjs
 100644 b2a78363ee253bfeb06ccdcb2344248e1aa69563 testes/carga.mjs
@@ -1314,10 +1319,10 @@ manifest() {
 100644 a855dfcec14616ad1656d69562094dc969d34b2f testes/dependencias.test.mjs
 100644 05bf34712725bf7eba2b3b3fefeecb81e0425721 testes/diario.test.mjs
 100644 2fc986645350ad31e0deeda951ddf39b6808a59d testes/documentacao.test.mjs
-100644 0a93f99ff1a00c33e96ddd5c3f5e581b00259dbe testes/e2e.cjs
+100644 bc08cbe6a360e845f6b79ce2e6a46e1d29299d35 testes/e2e.cjs
 100644 219e377c120090cec006827af1cbdf3e6f88f0bd testes/email.test.mjs
 100644 4f1fe46d39db60ad15393b3037b74adaced589ad testes/exemplo.test.mjs
-100644 d7ab03017ab3e94b0aeef5f8ad9ff017971d281b testes/exportar-paginas.test.mjs
+100644 48bd35697a33916ca641d9c1603bbe36fe0fcda8 testes/exportar-paginas.test.mjs
 100644 80d928e62b422418bff733c21375b601758631e2 testes/fechamento.test.mjs
 100644 6f70d7bf03caec88f4f6dda9e2d9dcfa76da08bf testes/grafo.test.mjs
 100644 33992bee09fcb22bed8477d5c6303e374b14b243 testes/importar.test.mjs
@@ -1326,6 +1331,7 @@ manifest() {
 100644 dc410253e5417445b0a7b22f5cec5509ddadc088 testes/jornada.test.mjs
 100644 26def841d4168e58692d9b68435a8ea0b4febd89 testes/lembretes.test.mjs
 100644 30dfa52ce4aef7fe06ff2e505fb0ebee51c39940 testes/ligacoes.test.mjs
+100644 8962527be3983f0c4d85e3a0c2707adc3425ddf2 testes/linha-do-tempo.test.mjs
 100644 f28dc3626482f550bf15e550da37c4c231214360 testes/links.test.mjs
 100644 44a2bed59003451f83e89d5400d0e8fa4455a9ae testes/listas.cjs
 100644 fd61ecb677f68969a4f2da69b09c8f544520861a testes/mermaid.test.mjs
@@ -1343,12 +1349,13 @@ manifest() {
 100644 44e9a38dc1ddb2b50b07a5f7135ebdc51858c5c6 testes/reuniao.test.mjs
 100644 a74ed031541de1d74aebe6b75dfef4c2412bae99 testes/rodar-testes.mjs
 100644 57ed58418fdad4ea4758af1687333383068067af testes/semear.mjs
+100644 233054981a89fbe0de92b88fad5118ce36053c04 testes/svg.test.mjs
 100644 aaca604246285b2c27c2c2e26ee99ceecee9bfab testes/tags.test.mjs
 100644 bb1da9e08c6eda37d93d54f75aa182fa1bf1e938 testes/tempo-status.test.mjs
 100644 1472801f1c2a693f64ba1f4b13c1c2d8ee5aa305 testes/texto-rico.test.mjs
 100644 0eda418f309fd02636845b5140f2116daf623d86 testes/transcricao.test.mjs
 100644 3541a0b21191d4932f2920dd0332c12ca60e93bd testes/versoes.test.mjs
-100644 4d908bb7590f735f6888872a14e8ce49f633a353 testes/visor.test.mjs
+100644 eb5940933f739f98b871c931d806c0039d6be8c0 testes/visor.test.mjs
 100644 983af7e60682ecd1ea3da147f2fbfd0cc5eabae8 testes/zip-de-teste.mjs
 100644 1a0ca4a34fe96c15554af6446dbe6aca722fa8c7 tsconfig.json
 MANIFESTO
