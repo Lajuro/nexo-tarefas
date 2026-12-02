@@ -85,6 +85,9 @@ cd "$T/repo" || exit 1
 git init -q -b main
 gitc add -A
 gitc commit -q -m "estado atual"
+# os scripts copiados podem já estar em dia (gerados antes do push): uma mudança garante que estão velhos
+printf '\nmudança do teste\n' >>README.md
+gitc commit -q -am "muda um arquivo"
 
 rodar bash scripts/gerar-scripts-de-copia.sh
 codigo "gera os dois scripts a partir do commit" 0
