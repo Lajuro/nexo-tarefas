@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FilePlus2, FolderPlus, LayoutTemplate, Link2, type LucideIcon, StickyNote, UserRoundPlus, UsersRound } from "lucide-react";
+import { FilePlus2, FolderPlus, LayoutTemplate, Link2, type LucideIcon, StickyNote, UserRoundPlus, UsersRound, WandSparkles } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { CategoriaForm } from "@/components/CategoriaForm";
 import { EVENTO_CRIAR, type OQueCriar, type PedidoDeCriar, pedirCriar } from "@/components/criar-evento";
@@ -33,6 +33,7 @@ export const COISAS_PARA_CRIAR: { tipo: OQueCriar; nome: string; curto: string; 
   { tipo: "pessoa", nome: "Nova pessoa", curto: "Pessoa", palavras: "criar adicionar cadastrar nova pessoa contato", icone: UserRoundPlus },
   { tipo: "time", nome: "Novo time", curto: "Time", palavras: "criar adicionar novo time squad equipe", icone: UsersRound },
   { tipo: "modelo", nome: "Novo modelo de tarefa", curto: "Modelo de tarefa", palavras: "criar adicionar novo modelo de tarefa repetir", icone: LayoutTemplate },
+  { tipo: "prompt", nome: "Novo prompt", curto: "Prompt", palavras: "criar adicionar novo prompt copilot ia modelo de prompt biblioteca", icone: WandSparkles },
 ];
 
 const TIPOS = new Set<string>(COISAS_PARA_CRIAR.map((c) => c.tipo));
@@ -71,6 +72,7 @@ export function CriarAqui() {
         return;
       }
       if (tipo === "folha") { router.push("/notas?n=nova"); return; }
+      if (tipo === "prompt") { router.push("/prompts?p=novo"); return; }
       if (tipo === "modelo") { pedirModelo({}); return; }
       setPedido({ tipo, id, aberto: true });
     };

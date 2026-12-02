@@ -39,7 +39,7 @@ function teste(nome, fn) {
 }
 
 // Os itens do menu, na ordem original (o mesmo que components/shell/navegacao.ts monta).
-const HREFS = ["/", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/categorias", "/pessoas", "/links", "/acompanhar", "/radar", "/diario", "/decisoes", "/revisao", "/relatorios", "/conquistas"];
+const HREFS = ["/", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/prompts", "/categorias", "/pessoas", "/links", "/acompanhar", "/radar", "/diario", "/decisoes", "/revisao", "/relatorios", "/conquistas"];
 const padrao = P.ARRANJO_PADRAO;
 const com = (parte) => P.normalizarArranjo({ ...padrao, ...parte, moldura: { ...padrao.moldura, ...parte.moldura }, hoje: { ...padrao.hoje, ...parte.hoje } });
 const E0 = P.ESTADO_INICIAL;

@@ -46,7 +46,7 @@ export interface Verificacao {
 const ALGUNS = 8;
 const alguns = (itens: string[]) => (itens.length > ALGUNS ? [...itens.slice(0, ALGUNS), `e mais ${itens.length - ALGUNS}`] : itens);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-const COLECOES_RAIZ = /^(categorias|links|pessoas|times|notas|modelos|paginas|jornada|assuntos|nexo)[ ._(-].*\.json$/i;
+const COLECOES_RAIZ = /^(categorias|links|pessoas|times|notas|modelos|paginas|jornada|assuntos|prompts|nexo)[ ._(-].*\.json$/i;
 const IMAGEM = /!\[[^\]]*\]\((arquivos\/[^)\s]+)\)/g;
 
 /** Todos os textos em Markdown dos dados, com um nome de onde vieram. */
@@ -116,6 +116,7 @@ export function verificarIntegridade(dados: Dados, inv: Inventario, hoje = hojeI
   conferir("modelos", (dados.modelos?.items ?? []).map((x) => x.id));
   conferir("jornada", (dados.jornada?.items ?? []).map((x) => x.id));
   conferir("assuntos", (dados.assuntos?.items ?? []).map((x) => x.id));
+  conferir("prompts", (dados.prompts?.items ?? []).map((x) => x.id));
   conferir("páginas", (dados.paginas?.items ?? []).map((x) => x.id));
   for (const t of dados.tarefas) conferir(`registros de "${t.titulo}"`, t.registros.map((r) => r.id));
   if (repetidos.length)

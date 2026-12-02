@@ -6,13 +6,15 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { BookText, Clapperboard, Columns3, FileText, PanelLeft, Plus, Rows3, Waypoints } from "lucide-react";
+import { BookText, Clapperboard, Columns3, Download, FileText, PanelLeft, Plus, Rows3, Waypoints } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Pagina, Vazio } from "@/components/comum";
 import { Abas } from "@/components/paginas/Abas";
 import { EditorPagina, type ModoDaPagina } from "@/components/paginas/EditorPagina";
 import { Explorador } from "@/components/paginas/Explorador";
 import { JanelaMoverPagina } from "@/components/paginas/MoverPagina";
+import { JanelaBaixarPaginas } from "@/components/paginas/BaixarPaginas";
+import { pedirBaixarPaginas } from "@/components/paginas/baixar";
 import { ListaPaginas } from "@/components/paginas/ListaPaginas";
 import { MapaDePaginas } from "@/components/paginas/MapaDePaginas";
 import { QuadroPaginas } from "@/components/paginas/QuadroPaginas";
@@ -22,7 +24,7 @@ import { normalizarTagsDoFiltro } from "@/components/tarefas/filtros";
 import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/controles";
 import { Dica } from "@/components/ui/popover";
-import { MODELOS_DE_PAGINA, caminhoDaPagina } from "@/lib/paginas";
+import { MODELOS_DE_PAGINA, caminhoDaPagina, descendentes } from "@/lib/paginas";
 import { usePref } from "@/lib/preferencias";
 
 type Visao = "docs" | "quadro" | "lista" | "videos" | "mapa";
@@ -166,6 +168,12 @@ function Conteudo() {
               { valor: "videos", rotulo: "Vídeos", icone: <Clapperboard /> },
               { valor: "mapa", rotulo: "Mapa", icone: <Waypoints /> },
             ]} />
+          <Dica texto="Baixar páginas em PDF ou HTML">
+            <Button data-slot="baixar-paginas-topo" variant="outline" size="icon" aria-label="Baixar páginas" disabled={!paginas.length}
+              onClick={() => pedirBaixarPaginas(area.visao === "docs" && ativa ? [ativa.id, ...descendentes(paginas.filter((p) => !p.arquivadaEm), ativa.id)] : [])}>
+              <Download />
+            </Button>
+          </Dica>
           <Button data-slot="nova-pagina-topo" onClick={() => nova()}><Plus /> Nova página</Button>
         </>
       }
@@ -249,6 +257,7 @@ function Conteudo() {
         </div>
       )}
       <JanelaMoverPagina acoes={acoes} />
+      <JanelaBaixarPaginas />
     </Pagina>
   );
 }

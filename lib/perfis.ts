@@ -23,7 +23,7 @@ import { type TelaHoje, TELA_HOJE_PADRAO, normalizarTelaHoje } from "./tela-hoje
 
 /** As telas em que o app pode abrir: só as do menu (lista fechada; um código colado nunca escolhe um endereço). */
 export const INICIOS = [
-  "/", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/categorias", "/pessoas", "/links", "/radar", "/diario", "/decisoes", "/revisao",
+  "/", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/prompts", "/categorias", "/pessoas", "/links", "/radar", "/diario", "/decisoes", "/revisao",
   "/relatorios", "/conquistas",
 ] as const;
 export type Inicio = (typeof INICIOS)[number];
@@ -188,7 +188,7 @@ export const PERFIS_PRONTOS: readonly PerfilPronto[] = [
     id: "estudo", nome: "Estudo", descricao: "Ler, escrever e perguntar: páginas, links e categorias na frente.",
     arranjo: arranjo({
       moldura: {
-        ordem: ["/", "/tarefas", "/notas", "/paginas", "/perguntar", "/links", "/categorias"], ocultos: ["/pendencias", "/rotina", "/pessoas", ACOMPANHAR],
+        ordem: ["/", "/tarefas", "/notas", "/paginas", "/perguntar", "/prompts", "/links", "/categorias"], ocultos: ["/pendencias", "/rotina", "/pessoas", ACOMPANHAR],
         secoesOcultas: ["foco"], ferramentasOcultas: ["rotina", "agenda", "foco"],
       },
       hoje: { primeiro: "foco", ocultos: ["reunioes", "aguardando", "bloqueadas", "rotina"] },

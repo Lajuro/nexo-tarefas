@@ -2,7 +2,7 @@
 // Evite repetir a "folha com linhas" (FileText, BookText, NotebookPen, ListTodo...) em dois itens.
 import {
   CalendarClock, ChartColumn, ClipboardCheck, Footprints, Gavel, History, Library, Link2, type LucideIcon, MessageCircleQuestion, Radar, Settings, Shapes,
-  SquareKanban, StickyNote, Sun, Telescope, Trophy, Users,
+  SquareKanban, StickyNote, Sun, Telescope, Trophy, Users, WandSparkles,
 } from "lucide-react";
 
 export interface ItemNav {
@@ -29,6 +29,7 @@ export const NAV: { grupo: string; itens: ItemNav[] }[] = [
     itens: [
       { href: "/paginas", nome: "Páginas", icone: Library, tecla: "a" },
       { href: "/perguntar", nome: "Perguntar", icone: MessageCircleQuestion, tecla: "u" },
+      { href: "/prompts", nome: "Prompts", icone: WandSparkles, tecla: "m" },
       { href: "/categorias", nome: "Categorias", icone: Shapes, tecla: "c" },
       { href: "/pessoas", nome: "Pessoas", icone: Users, tecla: "e" },
       { href: "/links", nome: "Links e docs", icone: Link2, tecla: "l" },
@@ -87,6 +88,7 @@ export const ATALHOS: { teclas: string[]; descricao: string }[] = [
   { teclas: ["G", "N"], descricao: "Ir para Notas (bloco de notas)" },
   { teclas: ["G", "A"], descricao: "Ir para Páginas (conhecimento)" },
   { teclas: ["G", "U"], descricao: "Ir para Perguntar (achar a resposta no histórico, com o Copilot)" },
+  { teclas: ["G", "M"], descricao: "Ir para Prompts (os prompts do dia a dia, com modelos e Melhorar)" },
   { teclas: ["G", "C"], descricao: "Ir para Categorias" },
   { teclas: ["G", "E"], descricao: "Ir para Pessoas" },
   { teclas: ["G", "L"], descricao: "Ir para Links e docs" },

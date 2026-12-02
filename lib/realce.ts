@@ -45,10 +45,10 @@ const APELIDOS: Record<string, string> = {
 export const NOMES_DE_LINGUAGEM: Record<string, string> = {
   bash: "Bash", sh: "Shell", shell: "Shell", powershell: "PowerShell", ps1: "PowerShell", json: "JSON", yaml: "YAML", yml: "YAML", js: "JavaScript", javascript: "JavaScript",
   ts: "TypeScript", typescript: "TypeScript", python: "Python", py: "Python", sql: "SQL", xml: "XML", html: "HTML", ini: "INI", toml: "TOML", env: ".env", java: "Java",
-  go: "Go", csharp: "C#", cs: "C#", dockerfile: "Dockerfile", diff: "Diff", http: "HTTP", text: "Texto", txt: "Texto",
+  go: "Go", csharp: "C#", cs: "C#", dockerfile: "Dockerfile", diff: "Diff", http: "HTTP", text: "Texto", txt: "Texto", mermaid: "Diagrama (Mermaid)", mmd: "Diagrama (Mermaid)",
 };
 /** As linguagens oferecidas no editor. Qualquer outra escrita à mão no Markdown continua valendo. */
-export const LINGUAGENS = ["bash", "powershell", "json", "yaml", "python", "javascript", "typescript", "sql", "xml", "ini", "diff", "http"] as const;
+export const LINGUAGENS = ["bash", "powershell", "json", "yaml", "python", "javascript", "typescript", "sql", "xml", "ini", "diff", "http", "mermaid"] as const;
 
 const MAX = 40_000;
 const NUMERO = /^(0x[0-9a-fA-F]+|\d+(\.\d+)?)/;

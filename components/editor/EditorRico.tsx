@@ -18,7 +18,7 @@ import { exitSuggestion } from "@tiptap/suggestion";
 import {
   AtSign, Bold, CalendarDays, ChevronsUpDown, Hash, Plus, CircleAlert, CircleCheckBig, CircleHelp, Clock, Code, ExternalLink, FilePlus2, FileText, Heading1, Heading2, Heading3, ImagePlus, Info, Italic, Lightbulb,
   Link2, Link2Off, List, ListChecks, ListOrdered, ListTodo, ListTree, Minus, OctagonAlert, Paperclip, Pilcrow, Quote, Redo2, Shapes, SquareCode, StickyNote, Strikethrough, Table2, Trash2,
-  TriangleAlert, Undo2, UserRound, type LucideIcon,
+  TriangleAlert, Undo2, UserRound, Workflow, type LucideIcon,
 } from "lucide-react";
 import { LinkForm } from "@/components/LinkForm";
 import { useNexo } from "@/components/Provider";
@@ -33,6 +33,7 @@ import { aberta } from "@/lib/lembretes";
 import { type CitavelDeLink, hrefDoLink, linkDoDigitado, linksParaCitar, nomeDaFolha } from "@/lib/links";
 import { nomesConhecidos } from "@/lib/pessoas";
 import { paginaNova } from "@/lib/paginas";
+import { MODELOS_DE_DIAGRAMA } from "@/lib/mermaid";
 import { LINGUAGENS, NOMES_DE_LINGUAGEM } from "@/lib/realce";
 import { anexoDoSrc, hrefInterno, linkInterno, linkPermitido, srcDoAnexo, urlDoAnexo } from "@/lib/texto-rico";
 import { type LinkDoc, formatarData, hojeISO } from "@/lib/tipos";
@@ -49,7 +50,7 @@ const ICONE: Record<string, LucideIcon> = {
   codigo: SquareCode, divisor: Minus, tabela: Table2, imagem: ImagePlus, pessoa: UserRound, tarefa: ListTodo, pagina: FileText, nova: FilePlus2, subpagina: FilePlus2,
   nota: Info, dica: Lightbulb, importante: CircleAlert, atencao: TriangleAlert, perigo: OctagonAlert, sucesso: CircleCheckBig, pergunta: CircleHelp, detalhes: ChevronsUpDown,
   indice: ListTree, arquivo: Paperclip, folha: StickyNote, link: Link2, documento: Paperclip, categoria: Shapes, hoje: CalendarDays, agora: Clock, citar: AtSign,
-  "citar-link": Hash, "novo-link": Plus,
+  "citar-link": Hash, "novo-link": Plus, diagrama: Workflow,
 };
 
 /** Nome de cada menu para o leitor de tela, pelo caractere que o abriu. */
@@ -337,6 +338,11 @@ export function EditorRico({
       { id: "tarefas", nome: "Lista de tarefas", dica: "Itens com caixinha para marcar", palavras: "tarefas checklist afazeres todo caixa []", fazer: bloco((ed, r) => limpo(ed, r).toggleTaskList().run()) },
       { id: "citacao", nome: "Citação", dica: "Destaque do que alguém disse", palavras: "citacao quote >", fazer: bloco((ed, r) => limpo(ed, r).toggleBlockquote().run()) },
       { id: "codigo", nome: "Bloco de código", dica: "Comando, trecho de log ou de código", palavras: "codigo comando log terminal ```", fazer: bloco((ed, r) => limpo(ed, r).toggleCodeBlock().run()) },
+      // diagramas Mermaid (3.29): um bloco de código "mermaid" já com um modelo; a prévia aparece embaixo dele
+      ...MODELOS_DE_DIAGRAMA.map((m): ItemDoMenu => ({
+        id: `diagrama-${m.id}`, nome: `Diagrama: ${m.nome}`, dica: m.dica, palavras: `diagrama mermaid desenho grafico ${m.id} ${m.nome}`, icone: "diagrama",
+        fazer: bloco((ed, r) => limpo(ed, r).insertContent({ type: "codeBlock", attrs: { language: "mermaid" }, content: [{ type: "text", text: m.codigo }] }).run()),
+      })),
       { id: "tabela", nome: "Tabela", dica: "3 colunas por 3 linhas, para começar", palavras: "tabela grade planilha colunas", fazer: bloco((ed, r) => limpo(ed, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()) },
       { id: "imagem", nome: "Imagem", dica: "Escolher um arquivo (ou cole com Ctrl V)", palavras: "imagem foto print captura anexo", fazer: bloco((ed, r) => { limpo(ed, r).run(); arquivo.current?.click(); }) },
       { id: "divisor", nome: "Divisor", dica: "Linha separando dois assuntos", palavras: "divisor linha separador ---", fazer: bloco((ed, r) => limpo(ed, r).setHorizontalRule().run()) },

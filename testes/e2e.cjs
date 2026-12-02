@@ -36,7 +36,8 @@
 // desfazer, separar, a prevenção no registro e no modo reunião, e a cobrança por pessoa), as da 3.20 (perfis de uso), as da 3.21
 // (próxima ação, reunião como campo do bloco da rotina, reuniões de hoje com pauta e modo reunião), as da 3.22 (boas-vindas,
 // primeiros passos, holofote e ajuda de cada tela; o exemplo em pasta separada é coberto pelo testes/api.sh), as da 3.18 (modelo de tarefa com
-// checklist, tarefa nova a partir de um e-mail) e tema escuro (pelo menu "Mais").
+// checklist, tarefa nova a partir de um e-mail), as da 3.29 (diagrama Mermaid, baixar páginas em HTML, .zip e PDF,
+// biblioteca de prompts com modelos, variáveis, conferência e melhorar com o Copilot) e tema escuro (pelo menu "Mais").
 
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -3891,6 +3892,125 @@ async function main() {
     await d.getByRole("button", { name: "Fechar" }).first().click();
     await d.waitFor({ state: "detached" });
     await pg.evaluate(() => localStorage.removeItem("nexo:limiteCopilot"));
+  });
+
+  await etapa("3.29: diagrama Mermaid na página, baixar páginas (juntas, separadas, PDF) e biblioteca de prompts", async () => {
+    // ---- diagrama: um que desenha e um com erro, numa página com uma filha ----
+    const d0 = await (await pg.request.get(B + "/api/dados")).json();
+    const mae = { id: "pge2e329", titulo: "Processo 3.29", categoriaId: null, tags: [],
+      texto: "Antes do desenho.\n\n```mermaid\nflowchart TD\n  A[Pedido] --> B{Completo?}\n  B -->|Sim| C[Analisar]\n```\n\n```mermaid\nisto nao e um diagrama\n```\n\nVeja [o detalhe](nexo:pagina/pge2e329f)." };
+    const filha = { id: "pge2e329f", titulo: "Detalhe 3.29", paiId: mae.id, categoriaId: null, tags: [], texto: "Volte ao [processo](nexo:pagina/pge2e329)." };
+    await pg.request.put(`${B}/api/paginas`, { data: { items: [...d0.paginas.items, mae, filha], revEsperada: d0.paginas.rev } });
+    await pg.goto(B + "/paginas?p=" + mae.id);
+    await pg.getByRole("radio", { name: "Ler" }).click();
+    const visao = pg.locator(`[data-slot=editor-pagina][data-id="${mae.id}"][data-modo=ler]`);
+    await visao.waitFor();
+    const desenho = visao.locator("[data-slot=diagrama][data-pronto] [data-slot=diagrama-desenho] img");
+    await desenho.waitFor({ timeout: 20000 });
+    afirmar((await desenho.getAttribute("src")).startsWith("data:image/svg+xml;base64,"), "o diagrama não virou uma imagem");
+    await visao.locator("[data-slot=diagrama][data-erro] [data-slot=diagrama-erro]").waitFor();
+    afirmar((await visao.locator("svg").filter({ has: pg.locator("foreignObject, script") }).count()) === 0, "o SVG do diagrama entrou como marcação na tela");
+    // no editor, a prévia aparece embaixo do código e o texto guardado não muda
+    await pg.getByRole("radio", { name: "Editar" }).click();
+    await pg.locator("[data-slot=previa-diagrama] img").first().waitFor({ timeout: 20000 });
+    await pg.waitForTimeout(1800);
+    afirmar((await dados()).paginas.items.find((x) => x.id === mae.id).texto === mae.texto, "abrir o diagrama no editor mudou o texto guardado");
+
+    // ---- baixar: a janela já vem com a página aberta e as de dentro ----
+    const lerDownload = async (dl) => fs.readFileSync(await dl.path());
+    await pg.locator("[data-slot=baixar-paginas-topo]").click();
+    const janela = pg.locator("[data-slot=janela-baixar]");
+    await janela.waitFor();
+    const caixa = (id) => janela.locator(`[data-slot=baixar-arvore] label[data-pagina="${id}"] button[role=checkbox]`);
+    afirmar((await caixa(mae.id).getAttribute("data-state")) === "checked" && (await caixa(filha.id).getAttribute("data-state")) === "checked", "a página aberta e a de dentro deviam vir marcadas");
+    await caixa(filha.id).click();
+    afirmar((await caixa(mae.id).getAttribute("data-state")) === "indeterminate", "com só a mãe marcada, a caixa dela devia ficar no meio");
+    await caixa(mae.id).click();
+    afirmar((await caixa(filha.id).getAttribute("data-state")) === "checked", "marcar a pasta devia marcar as de dentro");
+    await janela.getByRole("radio", { name: "HTML" }).click();
+    let [dl] = await Promise.all([pg.waitForEvent("download"), pg.locator("[data-slot=baixar-paginas]").click()]);
+    afirmar(dl.suggestedFilename() === "Processo 3.29.html", `nome do arquivo junto: ${dl.suggestedFilename()}`);
+    let html = (await lerDownload(dl)).toString("utf8");
+    afirmar(html.includes("<h1>Processo 3.29</h1>") && html.includes("<h1>Detalhe 3.29</h1>"), "as duas páginas deviam estar no arquivo");
+    afirmar(html.includes('class="capa"') && html.includes('href="#pg-pge2e329f"'), "faltou a capa ou o link entre as páginas");
+    afirmar(html.includes('<figure class="diagrama"><img src="data:image/svg+xml;base64,'), "o diagrama não foi junto como imagem");
+    afirmar(!/<script/i.test(html), "o arquivo baixado tem script");
+    await janela.waitFor({ state: "detached" });
+    // separadas: um .zip com a filha na pasta da mãe
+    await pg.locator("[data-slot=baixar-paginas-topo]").click();
+    await janela.waitFor();
+    await janela.getByRole("radio", { name: "HTML" }).click();
+    await janela.getByRole("radio", { name: "Um por página" }).click();
+    [dl] = await Promise.all([pg.waitForEvent("download"), pg.locator("[data-slot=baixar-paginas]").click()]);
+    afirmar(dl.suggestedFilename() === "Processo 3.29.zip", `nome do .zip: ${dl.suggestedFilename()}`);
+    const zip = await lerDownload(dl);
+    afirmar(zip.subarray(0, 2).toString("latin1") === "PK" && zip.includes(Buffer.from("Processo 3.29/Detalhe 3.29.html")), "o .zip não tem a filha dentro da pasta da mãe");
+    await janela.waitFor({ state: "detached" });
+    // PDF pelo menu da página, quando o computador tem com que fazer
+    const temPdf = (await (await pg.request.get(`${B}/api/exportar/paginas?verificar=pdf`)).json()).pdf;
+    if (temPdf) {
+      await pg.locator(`[data-slot=editor-pagina][data-id="${mae.id}"]`).getByRole("button", { name: "Mais ações da página" }).first().click();
+      await pg.locator("[data-slot=menu-baixar-pagina]").hover();
+      [dl] = await Promise.all([pg.waitForEvent("download", { timeout: 60000 }), pg.locator("[data-acao=baixar-pdf]").click()]);
+      afirmar(dl.suggestedFilename() === "Processo 3.29.pdf", `nome do PDF: ${dl.suggestedFilename()}`);
+      afirmar((await lerDownload(dl)).subarray(0, 5).toString("latin1") === "%PDF-", "o arquivo baixado não é um PDF");
+    }
+
+    // ---- prompts: um modelo, as variáveis e copiar ----
+    await pg.goto(`${B}/prompts`);
+    await pg.locator("[data-slot=novo-prompt]").click();
+    const galeria = dialogo();
+    afirmar((await galeria.locator("[data-modelo]").count()) >= 11, "a galeria devia ter o em branco e os modelos");
+    await galeria.locator("[data-modelo=mp-email]").click();
+    const editor = pg.locator("[data-slot=editor-prompt]");
+    await editor.waitFor();
+    await ateOsDados((x) => (x.prompts?.items ?? []).some((p) => p.modeloId === "mp-email"), "o prompt do modelo não foi gravado");
+    afirmar((await editor.locator("[data-slot=nota-do-prompt]").getAttribute("data-nivel")) === "muito-bom", "o modelo devia passar na conferência");
+    await editor.locator('[data-variavel="para quem"] input').fill("o squad de Pagamentos");
+    await editor.locator("[data-slot=copiar-prompt-guardado]").first().click();
+    const copiado = await pg.evaluate(() => navigator.clipboard.readText());
+    afirmar(copiado.includes("e-mail para o squad de Pagamentos") && copiado.includes("{{prazo}}"), "copiar devia trocar a variável preenchida e deixar a que faltou");
+    await ateOsDados((x) => x.prompts.items.find((p) => p.modeloId === "mp-email")?.usos === 1, "copiar não contou o uso");
+
+    // ---- em branco: conferência, acrescentar o que falta e melhorar com o Copilot ----
+    await pg.locator("[data-slot=novo-prompt]").click();
+    await dialogo().locator("[data-modelo=branco]").click();
+    // o prompt novo abre na hora (o editor do anterior sai da tela antes de a gravação voltar)
+    await pg.locator("[data-slot=item-prompt][data-ativo]", { hasText: "Prompt sem nome" }).waitFor();
+    await pg.getByLabel("Nome do prompt").fill("Resumo para o comitê");
+    await editor.locator("[data-slot=texto-do-prompt]").fill("Resuma esse texto");
+    await editor.locator("[data-slot=nota-do-prompt][data-nivel=comecando]").waitFor();
+    await editor.locator("[data-slot=item-conferencia][data-item=formato] button").first().click();
+    await editor.locator("[data-slot=acrescentar-trecho]").click();
+    await editor.locator("[data-slot=item-conferencia][data-item=formato][data-ok]").waitFor();
+    await editor.locator("[data-slot=situacao-prompt][data-situacao=salvo]").waitFor();
+    await ateOsDados((x) => {
+      const ps = x.prompts?.items ?? [];
+      return ps.some((p) => p.titulo === "Resumo para o comitê" && !p.modeloId) && ps.some((p) => p.modeloId === "mp-email" && p.titulo !== "Resumo para o comitê");
+    }, "o nome e o texto deviam ir para o prompt novo, não para o do modelo");
+    await editor.locator("[data-slot=melhorar-prompt]").click();
+    const melhorar = dialogo();
+    await melhorar.getByLabel("Resposta do Copilot").fill(
+      "## PROMPT MELHORADO\n```text\nAja como analista.\n\n## Tarefa\nResuma o texto abaixo em 5 tópicos para o comitê quinzenal.\n\n## Material\n\"\"\"\n{{texto}}\n\"\"\"\n```\n## O QUE MUDOU\n- Deu um papel\n- Separou o material\n## PERGUNTAS\n- Para quem é o resumo?",
+    );
+    await melhorar.locator("[data-slot=previa-melhoria]").waitFor();
+    await melhorar.locator("[data-slot=salvar-resposta]").click();
+    await melhorar.waitFor({ state: "detached" });
+    await ateOsDados((x) => {
+      const p = x.prompts.items.find((y) => y.titulo === "Resumo para o comitê");
+      return p?.texto.startsWith("Aja como analista.") && p.anteriores?.length === 1 && p.anteriores[0].texto.startsWith("Resuma esse texto");
+    }, "melhorar devia trocar o texto e guardar o de antes");
+    await editor.locator("[data-slot=versoes-do-prompt]").click();
+    await dialogo().locator("[data-slot=restaurar-versao-prompt]").waitFor();
+    await fecharDialogo();
+
+    // a busca acha o prompt e leva até ele
+    await pg.goto(`${B}/busca?q=quinzenal`);
+    const achado = pg.locator("[data-slot=resultado][data-tipo=prompt]");
+    await achado.waitFor();
+    await achado.locator("a").first().click();
+    await pg.waitForURL(/\/prompts/);
+    await pg.locator("[data-slot=item-prompt][data-ativo]", { hasText: "Resumo para o comitê" }).waitFor();
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

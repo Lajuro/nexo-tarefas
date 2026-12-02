@@ -82,6 +82,16 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.29: baixar páginas, diagramas e biblioteca de prompts
+
+- **Baixar páginas em PDF ou HTML.** O botão **Baixar**, no topo da Documentação, abre a lista das páginas em árvore: marque uma página e as de dentro vêm junto, como numa pasta (a caixa fica pela metade quando só parte está marcada). Escolha **PDF** ou **HTML** e **Um arquivo** (com capa, índice e cada página numa folha nova) ou **Um por página** (um `.zip` com as pastas como na árvore). Imagens e diagramas vão dentro do arquivo, então ele abre em qualquer computador, sem o Nexo. Para uma página só, também dá pelo "..." da página > **Baixar**.
+- **O PDF é feito pelo Edge do seu computador**, sem nada sair dele. Se o Edge e o Chrome não forem achados, o PDF num arquivo só sai pela janela de imprimir do navegador: escolha "Salvar como PDF".
+- **Diagramas a partir do código (Mermaid).** Um bloco de código com a linguagem `mermaid` vira desenho: fluxograma, sequência, cronograma, estados, mapa mental. No editor, a prévia aparece embaixo do código enquanto você escreve, e o menu "/" tem modelos prontos (procure por "Diagrama"). Na leitura, dá para ver o código, copiar e ampliar. Com erro no código, o app mostra o código e diz em que linha está o problema. O Copilot sabe escrever Mermaid: peça "um fluxograma em Mermaid de..." e cole a resposta num bloco.
+- **Prompts** (menu lateral): a biblioteca dos prompts que você usa sempre. Comece por um dos 14 modelos (resumir, e-mail, ata, preparar reunião, comparar opções, revisar código com olhos de AppSec, explicar uma vulnerabilidade para o squad, STRIDE, pedido de exceção, diagrama em Mermaid e outros) ou em branco.
+- **Partes que mudam a cada uso** vão entre chaves duplas, como `{{nome do squad}}`: o app pede o valor antes de copiar. `{{hoje}}` se preenche sozinha.
+- **Conferência**: ao lado do texto, o app mostra o que ajuda uma resposta a sair melhor (papel, contexto, tarefa, formato, limites, o que fazer na dúvida, material separado e exemplo), com o porquê de cada um e um botão para acrescentar um trecho pronto. É um guia, não uma regra.
+- **Melhorar com o Copilot**: copia um prompt que pede ao Copilot para melhorar o seu. Cole a resposta e veja o que mudou, linha a linha, antes de trocar. O texto de antes fica em **Versões anteriores**, e dá para guardar como um prompt novo em vez de trocar. Os prompts gravam sozinhos e a busca geral também os acha.
+
 ## 3.28.1: listas de escolher sempre inteiras
 
 - **Corrigido: sugestões cortadas dentro das janelas.** As sugestões de um campo (tags, participantes, área, quem ficou de responder) e o menu "/" do editor (e o @, o # e o [[) ficavam presos dentro da janela do formulário, e a borda dela cortava a lista: em Nova tarefa, Link, Pessoa e Modelo, as sugestões de tag ficavam atrás do rodapé. Agora elas abrem por cima de tudo, presas ao campo, e abrem para cima quando embaixo não cabe.

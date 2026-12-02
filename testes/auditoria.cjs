@@ -1,5 +1,5 @@
 // Auditoria visual (3.24): abre cada tela em 1366x768, nos dois temas, e mede o que dá para medir sem olho humano.
-// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia).
+// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas e novo prompt).
 //
 // O que acusa, em cada tela:
 //   - rolagem horizontal da página e barra superior transbordando (o sino e o "Mais" ficariam cortados);
@@ -131,7 +131,7 @@ const AUDITORIA = () => {
   const ROTAS = [
     ["hoje", "/"], ["tarefas", "/tarefas"], ["tarefas-lista", "/tarefas", { "nexo:visaoTarefas": "lista" }], ["tarefas-quadro", "/tarefas", { "nexo:visaoTarefas": "quadro" }],
     ["tarefa", `/tarefas/${tarefa.id}`], ["reuniao", `/tarefas/${tarefa.id}/reuniao`], ["rotina", "/rotina"], ["banco", "/rotina?v=banco"], ["pendencias", "/pendencias"], ["notas", "/notas"],
-    ["paginas", "/paginas"], ["perguntar", "/perguntar"], ["categorias", "/categorias"], ["tags", "/categorias?aba=tags"], ["categoria", `/categorias/${cat.id}`],
+    ["paginas", "/paginas"], ["perguntar", "/perguntar"], ["prompts", "/prompts"], ["categorias", "/categorias"], ["tags", "/categorias?aba=tags"], ["categoria", `/categorias/${cat.id}`],
     ["pessoas", "/pessoas"], ...(pessoa ? [["pessoa", `/pessoas?p=${encodeURIComponent(pessoa.nome)}`]] : []), ["links", "/links"],
     ["radar", "/radar"], ["diario", "/diario"], ["decisoes", "/decisoes"], ["revisao", "/revisao"], ["relatorios", "/relatorios"], ["conquistas", "/conquistas"],
     ["configuracoes", "/configuracoes"], ["configuracoes-trabalho", "/configuracoes?aba=trabalho"], ["configuracoes-aparencia", "/configuracoes?aba=aparencia"], ["busca", "/busca?q=scan"],
@@ -176,6 +176,8 @@ const AUDITORIA = () => {
       ["personalizar", async () => { await pg.locator("[data-slot=menu-mais]").click(); await pg.getByRole("menuitem", { name: /Personalizar/ }).click(); await pg.waitForTimeout(600); }],
       ["sino", async () => { await pg.getByRole("button", { name: /Lembretes|lembretes|Notifica/ }).first().click(); await pg.waitForTimeout(400); }],
       ["planejar", async () => { await pg.keyboard.press("d"); await pg.locator("[role=dialog]").first().waitFor(); }],
+      ["baixar-paginas", async () => { await pg.goto(B + "/paginas"); await pg.locator("[data-slot=baixar-paginas-topo]").click(); await pg.locator("[data-slot=baixar-arvore]").waitFor(); }],
+      ["novo-prompt", async () => { await pg.goto(B + "/prompts"); await pg.locator("[data-slot=novo-prompt]").click(); await pg.locator("[data-slot=galeria-de-prompts]").first().waitFor(); }],
     ].filter(([nome]) => !filtro || nome.includes(filtro) || filtro === "abertos");
     for (const [nome, abrir] of ABERTOS) {
       errosDaPagina.length = 0;

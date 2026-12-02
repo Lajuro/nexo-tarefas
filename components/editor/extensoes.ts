@@ -18,6 +18,8 @@ import StarterKit from "@tiptap/starter-kit";
 import { Suggestion, type SuggestionKeyDownProps, type SuggestionProps, findSuggestionMatch } from "@tiptap/suggestion";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { desenharDiagrama, desenhoPronto, temaDaTela } from "@/components/mermaid";
+import { ehMermaid } from "@/lib/mermaid";
 import { anexoDoSrc, ehMarcaDeIndice, linkInterno, linkPermitido, marcaDeDestaque, srcDoAnexo, tamanhoDaMarca, tempoDoLink, urlDaImagem } from "@/lib/texto-rico";
 
 /** Imagem anexada: no documento o endereço é "arquivos/AAAA/nome"; na tela, o <img> aponta para a API local. */
@@ -109,6 +111,88 @@ const MarcasDeComponente = Extension.create({
                 decos.push(Decoration.node(pos, pos + no.nodeSize, { class: "marca-de-indice" }));
               }
               return no.type.name !== "paragraph" && no.type.name !== "codeBlock";
+            });
+            return DecorationSet.create(state.doc, decos);
+          },
+        },
+      }),
+    ];
+  },
+});
+
+/** Um número curto que muda quando o texto muda (chave da prévia: o mesmo código reaproveita o mesmo desenho). */
+function resumoDoTexto(t: string): string {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return `${t.length}-${(h >>> 0).toString(36)}`;
+}
+
+/** O último desenho de cada bloco (pela posição), para a prévia não piscar a cada tecla: o anterior fica, esmaecido, até o novo ficar pronto. */
+const ultimoDesenho = new Map<number, string>();
+
+function previaDoDiagrama(codigo: string, tema: "claro" | "escuro", pos: number): HTMLElement {
+  const dom = document.createElement("div");
+  dom.setAttribute("data-slot", "previa-diagrama");
+  dom.setAttribute("contenteditable", "false");
+  dom.setAttribute("aria-label", "Prévia do diagrama");
+  const img = document.createElement("img");
+  img.alt = "Prévia do diagrama";
+  img.draggable = false;
+  const mostrar = (d: Awaited<ReturnType<typeof desenharDiagrama>>) => {
+    dom.replaceChildren();
+    dom.removeAttribute("data-velho");
+    if (d.ok) {
+      dom.removeAttribute("data-erro");
+      img.src = d.url;
+      dom.append(img);
+      ultimoDesenho.set(pos, d.url);
+    } else {
+      dom.setAttribute("data-erro", "");
+      dom.textContent = d.erro;
+    }
+  };
+  const pronto = desenhoPronto(codigo, tema);
+  if (pronto) {
+    mostrar(pronto);
+    return dom;
+  }
+  const anterior = ultimoDesenho.get(pos);
+  if (anterior) {
+    img.src = anterior;
+    dom.setAttribute("data-velho", "");
+    dom.append(img);
+  } else dom.textContent = "Desenhando o diagrama...";
+  // enquanto se digita, espera uma pausa curta antes de desenhar (cada tecla cria uma prévia nova)
+  setTimeout(() => {
+    if (!dom.isConnected) return;
+    desenharDiagrama(codigo, tema).then((d) => dom.isConnected && mostrar(d));
+  }, anterior ? 350 : 0);
+  return dom;
+}
+
+/**
+ * Diagrama Mermaid (3.29): embaixo de cada bloco de código "mermaid", a prévia do desenho. O documento não muda
+ * (continua um bloco de código); a prévia é uma decoração, como as marcas de componente.
+ */
+const PreviaDeDiagrama = Extension.create({
+  name: "previaDeDiagrama",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("previaDeDiagrama"),
+        props: {
+          decorations(state) {
+            const decos: Decoration[] = [];
+            const tema = temaDaTela();
+            state.doc.descendants((no, pos) => {
+              if (no.type.name !== "codeBlock") return no.isBlock;
+              if (ehMermaid(no.attrs.language as string | null)) {
+                const codigo = no.textContent;
+                decos.push(Decoration.widget(pos + no.nodeSize, () => previaDoDiagrama(codigo, tema, pos), {
+                  side: -1, key: `diagrama:${tema}:${resumoDoTexto(codigo)}`, ignoreSelection: true, stopEvent: () => true,
+                }));
+              }
+              return false;
             });
             return DecorationSet.create(state.doc, decos);
           },
@@ -256,6 +340,7 @@ export function extensoesDoEditor(opcoes: {
     // "#" cita um link ou documento (3.25): os ligados à tarefa do texto vêm primeiro, depois o resto do banco
     MenuBarra.extend({ name: "menuLinks" }).configure({ char: "#", chave: "menuLinks", itens: opcoes.linksDoTexto, ponte: opcoes.ponte, limite: 14, extra: opcoes.novoLink, semEspacoDepois: true }),
     MarcasDeComponente,
+    PreviaDeDiagrama,
     SemQuebraNoCtrlEnter,
   ];
 }

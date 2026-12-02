@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ReactNode, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { BookText, ChevronRight, Clapperboard, ExternalLink, Library, ListTodo, MessageCircleQuestion, MessagesSquare, Search, SearchX, Sparkles, Users } from "lucide-react";
+import { BookText, ChevronRight, Clapperboard, ExternalLink, Library, ListTodo, MessageCircleQuestion, MessagesSquare, Search, SearchX, Sparkles, Users, WandSparkles } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { useTranscricoes } from "@/components/useTranscricoes";
 import { emTrechos, formatarTempo } from "@/lib/transcricao";
@@ -25,7 +25,7 @@ import { Kbd } from "@/components/ui/diversos";
 import { itemLista, lista as cascata } from "@/lib/animacoes";
 import { paraTextoPlano } from "@/lib/texto-rico";
 import { textoDoChecklist } from "@/lib/checklist";
-import { LinkDoc, Pessoa, Registro, STATUS_ABERTOS, Tarefa, Time, dataCurta, semAcento, type Pagina as PaginaDeConhecimento } from "@/lib/tipos";
+import { LinkDoc, Pessoa, type PromptGuardado, Registro, STATUS_ABERTOS, Tarefa, Time, dataCurta, semAcento, type Pagina as PaginaDeConhecimento } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 export default function Busca() {
@@ -170,7 +170,7 @@ function Conteudo() {
   const mais = () => setLimite((x) => x + LOTE * 3);
 
   const r = useMemo(() => {
-    if (!n) return { tarefas: [] as Tarefa[], registros: [] as AchadoRegistro[], links: [] as LinkDoc[], cadastro: [] as AchadoPessoa[], times: [] as AchadoTime[], paginas: [] as AchadoPagina[] };
+    if (!n) return { tarefas: [] as Tarefa[], registros: [] as AchadoRegistro[], links: [] as LinkDoc[], cadastro: [] as AchadoPessoa[], times: [] as AchadoTime[], paginas: [] as AchadoPagina[], prompts: [] as PromptGuardado[] };
     const palavras = palavrasDe(n);
     const tem = (s: string) => { const x = semAcento(s); return palavras.every((w) => x.includes(w)); };
     const quantas = (s: string) => { const x = semAcento(s); return palavras.filter((w) => x.includes(w)).length; };
@@ -205,7 +205,9 @@ function Conteudo() {
       const texto = textoDaPagina(pagina);
       return tem(`${pagina.titulo} ${texto}`) ? [{ pagina, texto }] : [];
     }).sort((a, b) => b.pagina.atualizadaEm.localeCompare(a.pagina.atualizadaEm));
-    return { tarefas, registros, links, cadastro, times, paginas };
+    // biblioteca de prompts (3.29): só na aba Tudo
+    const prompts = (dados!.prompts?.items ?? []).filter((x) => tem(`${x.titulo} ${x.quando} ${x.tags.join(" ")} ${x.texto}`));
+    return { tarefas, registros, links, cadastro, times, paginas, prompts };
   }, [dados, n, termo]);
 
   // transcrições dos vídeos (3.8): pedidas à parte; cada trecho de fala que tem todas as palavras é um resultado
@@ -238,7 +240,7 @@ function Conteudo() {
   }, [dados, n]);
 
   const qtdPessoas = r.cadastro.length + r.times.length;
-  const total = r.tarefas.length + r.registros.length + r.links.length + qtdPessoas + r.paginas.length + videos.length;
+  const total = r.tarefas.length + r.registros.length + r.links.length + qtdPessoas + r.paginas.length + videos.length + r.prompts.length;
   const cat = (id: string | null) => dados!.categorias.items.find((c) => c.id === id);
   const mostra = (a: Exclude<Aba, "tudo">) => aba === "tudo" || aba === a;
   const nesta = aba === "tudo" ? total : aba === "pessoas" ? qtdPessoas : aba === "paginas" ? r.paginas.length + videos.length : r[aba].length;
@@ -502,6 +504,25 @@ function Conteudo() {
             </Secao>
           )}
 
+          {aba === "tudo" && r.prompts.length > 0 && (
+            <Secao titulo="Prompts" icone={<WandSparkles />} contagem={r.prompts.length}>
+              <ListaResultados>
+                {r.prompts.slice(0, limite).map((x) => (
+                  <Resultado key={x.id} tipo="prompt">
+                    <Link href={`/prompts?p=${x.id}`} className={CLASSE_RESULTADO}>
+                      <WandSparkles className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-sm leading-snug font-medium"><Destaque texto={x.titulo} termo={termo} /></h3>
+                        <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground [&_mark]:text-foreground"><Destaque texto={trecho(`${x.quando} ${x.texto}`, termo)} termo={termo} /></p>
+                      </div>
+                    </Link>
+                  </Resultado>
+                ))}
+              </ListaResultados>
+              <MostrarMais total={r.prompts.length} visiveis={Math.min(limite, r.prompts.length)} aoPedir={mais} />
+            </Secao>
+          )}
+
           {mostra("paginas") && videos.length > 0 && (
             <Secao titulo="Nos vídeos" icone={<Clapperboard />} contagem={videos.length}>
               <ListaResultados>
@@ -576,7 +597,7 @@ function ListaResultados({ children }: { children: ReactNode }) {
   );
 }
 
-function Resultado({ tipo, children }: { tipo: "tarefa" | "registro" | "link" | "pessoa" | "time" | "pagina" | "video"; children: ReactNode }) {
+function Resultado({ tipo, children }: { tipo: "tarefa" | "registro" | "link" | "pessoa" | "time" | "pagina" | "video" | "prompt"; children: ReactNode }) {
   return (
     <motion.div data-slot="resultado" data-tipo={tipo} variants={itemLista} className="border-b last:border-0">
       {children}

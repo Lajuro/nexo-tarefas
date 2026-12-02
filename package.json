@@ -1,6 +1,6 @@
 {
   "name": "nexo-tarefas",
-  "version": "3.28.1",
+  "version": "3.29.0",
   "private": true,
   "description": "Nexo: cérebro de tarefas offline-first",
   "scripts": {
@@ -32,6 +32,7 @@
     "geist": "1.9.2",
     "lucide-react": "1.72.0",
     "marked": "17.0.6",
+    "mermaid": "12.3.0",
     "motion": "14.14.0",
     "next": "16.4.6",
     "postcss": "8.5.32",

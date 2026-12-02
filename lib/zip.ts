@@ -1,7 +1,8 @@
-// Leitor de ZIP feito em casa (3.15), para ver arquivos por dentro do app sem somar dependência.
+// Leitor de ZIP feito em casa (3.15), para ver arquivos por dentro do app sem somar dependência. Desde a 3.29
+// também escreve (escreverZip, no fim), para baixar várias páginas de uma vez.
 // XLSX, DOCX e PPTX são ZIPs com XML dentro; o próprio .zip ganha a lista do que tem nele.
 //
-// Só lê: acha o índice no fim do arquivo (diretório central), lista as entradas e descompacta uma de cada
+// A leitura: acha o índice no fim do arquivo (diretório central), lista as entradas e descompacta uma de cada
 // vez com o DecompressionStream do navegador (o Node dos testes também tem). Funções puras, sem disco.
 //
 // Segurança: arquivo de fora é entrada não confiável. Todo deslocamento é conferido contra o tamanho do
@@ -164,3 +165,121 @@ export function atributoXml(tag: string, nome: string): string {
 
 /** Tira o prefixo de namespace das tags ("<x:row>" vira "<row>"), para os leitores não dependerem dele. */
 export const semPrefixoXml = (xml: string) => xml.replace(/<(\/?)[A-Za-z_][\w.-]*:/g, "<$1");
+
+// ---------- escrever (3.29) ----------
+// Para baixar várias páginas num arquivo só ("um arquivo por página", dentro de um .zip). Só o básico do formato:
+// nomes em UTF-8 (com a marca que diz isso, para o Windows mostrar os acentos), deflate quando quem chama passa a
+// função (no servidor, o zlib do Node) e sem ZIP64: o pedido tem teto de páginas muito abaixo dos limites.
+
+let tabelaCrc: Uint32Array | null = null;
+
+/** CRC-32 (o mesmo do ZIP e do PNG). */
+export function crc32(dados: Uint8Array): number {
+  if (!tabelaCrc) {
+    tabelaCrc = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      tabelaCrc[n] = c >>> 0;
+    }
+  }
+  let c = 0xffffffff;
+  for (let i = 0; i < dados.length; i++) c = tabelaCrc[(c ^ dados[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+export interface ArquivoParaZip {
+  /** Caminho dentro do ZIP, com barras ("Processos/Acesso.pdf"). */
+  nome: string;
+  dados: Uint8Array;
+}
+
+/** A data e a hora no formato do MS-DOS, que é o que o ZIP guarda (hora local, de 2 em 2 segundos). */
+function dataDos(d: Date): { hora: number; dia: number } {
+  const ano = Math.min(2107, Math.max(1980, d.getFullYear()));
+  return {
+    hora: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
+    dia: ((ano - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
+  };
+}
+
+/**
+ * Monta um ZIP com os arquivos. `compactar` (deflate cru, sem cabeçalho) é opcional: sem ele, ou quando compactar
+ * não diminui, o arquivo é guardado como está. Nome repetido, vazio, com ".." ou começando com "/" é recusado.
+ */
+export function escreverZip(arquivos: ArquivoParaZip[], opcoes: { compactar?: (b: Uint8Array) => Uint8Array; data?: Date } = {}): Uint8Array {
+  if (arquivos.length > 0xffff) throw new Error("Arquivos demais para um ZIP.");
+  const vistos = new Set<string>();
+  const { hora, dia } = dataDos(opcoes.data ?? new Date());
+  const codificador = new TextEncoder();
+  const partes: Uint8Array[] = [];
+  const centrais: Uint8Array[] = [];
+  let pos = 0;
+  for (const a of arquivos) {
+    const nome = a.nome.replace(/\\/g, "/");
+    if (!nome || nome.startsWith("/") || nome.split("/").some((s) => s === ".." || s === "") || vistos.has(nome.toLowerCase())) {
+      throw new Error(`Nome inválido no ZIP: ${a.nome}`);
+    }
+    vistos.add(nome.toLowerCase());
+    const n = codificador.encode(nome);
+    const crc = crc32(a.dados);
+    let corpo = a.dados;
+    let metodo = 0;
+    if (opcoes.compactar && a.dados.length > 0) {
+      const c = opcoes.compactar(a.dados);
+      if (c.length < a.dados.length) {
+        corpo = c;
+        metodo = 8;
+      }
+    }
+    if (corpo.length > 0xfffffffe || a.dados.length > 0xfffffffe || pos > 0xfffffffe) throw new Error("Arquivo grande demais para o ZIP.");
+    const local = new Uint8Array(30 + n.length);
+    const v = new DataView(local.buffer);
+    v.setUint32(0, 0x04034b50, true);
+    v.setUint16(4, 20, true); // versão necessária: 2.0
+    v.setUint16(6, 0x0800, true); // nome em UTF-8
+    v.setUint16(8, metodo, true);
+    v.setUint16(10, hora, true);
+    v.setUint16(12, dia, true);
+    v.setUint32(14, crc, true);
+    v.setUint32(18, corpo.length, true);
+    v.setUint32(22, a.dados.length, true);
+    v.setUint16(26, n.length, true);
+    v.setUint16(28, 0, true);
+    local.set(n, 30);
+    const central = new Uint8Array(46 + n.length);
+    const w = new DataView(central.buffer);
+    w.setUint32(0, 0x02014b50, true);
+    w.setUint16(4, 20, true); // feito por: 2.0 (MS-DOS)
+    w.setUint16(6, 20, true);
+    w.setUint16(8, 0x0800, true);
+    w.setUint16(10, metodo, true);
+    w.setUint16(12, hora, true);
+    w.setUint16(14, dia, true);
+    w.setUint32(16, crc, true);
+    w.setUint32(20, corpo.length, true);
+    w.setUint32(24, a.dados.length, true);
+    w.setUint16(28, n.length, true);
+    // 30: extra, 32: comentário, 34: disco, 36: atributos internos, 38: atributos externos = 0
+    w.setUint32(42, pos, true);
+    central.set(n, 46);
+    partes.push(local, corpo);
+    centrais.push(central);
+    pos += local.length + corpo.length;
+  }
+  const tamanhoDoIndice = centrais.reduce((s, c) => s + c.length, 0);
+  const fim = new Uint8Array(22);
+  const f = new DataView(fim.buffer);
+  f.setUint32(0, 0x06054b50, true);
+  f.setUint16(8, centrais.length, true);
+  f.setUint16(10, centrais.length, true);
+  f.setUint32(12, tamanhoDoIndice, true);
+  f.setUint32(16, pos, true);
+  const total = new Uint8Array(pos + tamanhoDoIndice + 22);
+  let i = 0;
+  for (const p of [...partes, ...centrais, fim]) {
+    total.set(p, i);
+    i += p.length;
+  }
+  return total;
+}

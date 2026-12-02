@@ -178,6 +178,18 @@ export const AJUDA: AjudaDaTela[] = [
     atalhos: [],
   },
   {
+    rota: "/prompts", titulo: "Prompts",
+    paraQue: "Os prompts que você usa no dia a dia, guardados num lugar só, com modelos prontos que seguem as boas práticas e um jeito de melhorar cada um com o Copilot.",
+    como: [
+      "Comece por um modelo ou escreva o seu. Partes que mudam a cada uso vão entre chaves duplas, como {{nome do squad}}.",
+      "Em Usar, preencha as variáveis e copie: o prompt vai pronto para o Copilot.",
+      "A conferência ao lado mostra o que falta (contexto, formato, o que fazer na dúvida) e acrescenta o trecho com um clique.",
+      "Melhorar com o Copilot pede uma versão melhor e mostra o que mudou antes de trocar. O texto de antes fica em Versões anteriores.",
+    ],
+    mostrar: [{ rotulo: "Novo prompt", alvo: { rota: "/prompts", seletor: "[data-slot=novo-prompt]", titulo: "Novo prompt", texto: "Em branco ou a partir de um dos modelos prontos." } }],
+    atalhos: [],
+  },
+  {
     rota: "/categorias", titulo: "Categorias",
     paraQue: "Os assuntos em que as tarefas se agrupam. Cada categoria tem a sua página, com as tarefas, as pessoas e a referência do assunto. A aba Tags cuida das etiquetas livres.",
     como: [

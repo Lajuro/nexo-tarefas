@@ -5,9 +5,9 @@ import os from "node:os";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import {
-  AssuntoParaFalar, Categoria, Colecao, Dados, EstadoApp, ItemDaJornada, LinkDoc, Modelo, Nota, Pagina, Pessoa, Tarefa, Time, ID_VALIDO,
+  AssuntoParaFalar, Categoria, Colecao, Dados, EstadoApp, ItemDaJornada, LinkDoc, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, ID_VALIDO,
   agoraISO, hojeISO, slugify, normalizarCategoria, normalizarItemDaJornada, normalizarLink, normalizarModelo, normalizarNota, normalizarPagina, normalizarPessoa, normalizarTarefa,
-  normalizarAssunto, normalizarTime,
+  normalizarAssunto, normalizarPromptGuardado, normalizarTime,
 } from "./tipos";
 import {
   type ArquivoExportado, type DadosDaqui, type GrupoDaPrevia, type ModoDeImportacao, type ResumoDoGrupo,
@@ -30,6 +30,7 @@ import { tarefaParaMarkdown } from "./markdown";
   jornada.json           -> rotina do dia em blocos, ponto e a configuração da jornada (ausente = nada)
   paginas.json           -> páginas de conhecimento (ausente = nenhuma)
   assuntos.json          -> assuntos para falar com alguém na próxima conversa (ausente = nenhum)
+  prompts.json           -> biblioteca de prompts para o Copilot (ausente = nenhum)
   tarefas/<id>.json      -> uma tarefa por arquivo, com toda a timeline dentro
   arquivos/AAAA/...      -> documentos anexados (nunca são sobrescritos)
   markdown/*.md          -> espelho legível das tarefas (gerado, pode apagar)
@@ -42,10 +43,10 @@ import { tarefaParaMarkdown } from "./markdown";
 */
 
 /** Coleções gravadas como arquivo único { rev, items } na raiz da pasta de dados. */
-export const COLECOES = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos"] as const;
+export const COLECOES = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts"] as const;
 export type NomeColecao = (typeof COLECOES)[number];
 /** Coleções novas: cada item precisa ter id válido (ID_VALIDO) e único para ser gravado. */
-const COLECOES_COM_ID_ESTRITO: NomeColecao[] = ["pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos"];
+const COLECOES_COM_ID_ESTRITO: NomeColecao[] = ["pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts"];
 
 const CONFIG_DIR = path.join(os.homedir(), ".nexo");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
@@ -409,7 +410,8 @@ export async function lerTudo(): Promise<Dados> {
   const paginas = await lerColecao<Pagina>(dir, "paginas", normalizarPagina, avisos);
   const jornada = await lerColecao<ItemDaJornada>(dir, "jornada", normalizarItemDaJornada, avisos);
   const assuntos = await lerColecao<AssuntoParaFalar>(dir, "assuntos", normalizarAssunto, avisos);
-  return { tarefas, categorias, links, pessoas, times, notas, modelos, paginas, jornada, assuntos, avisos };
+  const prompts = await lerColecao<PromptGuardado>(dir, "prompts", normalizarPromptGuardado, avisos);
+  return { tarefas, categorias, links, pessoas, times, notas, modelos, paginas, jornada, assuntos, prompts, avisos };
 }
 
 /**
@@ -612,6 +614,49 @@ export async function caminhoArquivo(rel: string) {
   const alvo = path.resolve(base, rel);
   if (!alvo.startsWith(base + path.sep)) throw new Error("Caminho inválido.");
   return alvo;
+}
+
+// ---------- baixar páginas (3.29) ----------
+// Só lê. Quem monta o HTML é lib/exportar-paginas.ts; quem faz o PDF é lib/pdf.ts (que grava só em arquivos
+// temporários do sistema, nunca na pasta de dados).
+
+/** As páginas e as categorias, para montar o arquivo baixado. Recusa se paginas.json estiver ilegível. */
+export async function lerPaginasParaBaixar(): Promise<{ paginas: Pagina[]; categorias: Categoria[] }> {
+  const { dir } = await pastaPronta();
+  const avisos: string[] = [];
+  const paginas = await lerColecao<Pagina>(dir, "paginas", normalizarPagina, avisos);
+  if (paginas.rev < 0) throw new Error(avisos[0] ?? "O arquivo das páginas está ilegível.");
+  const categorias = await lerColecao<Categoria>(dir, "categorias", normalizarCategoria, []);
+  return { paginas: paginas.items, categorias: categorias.items };
+}
+
+/** Teto de uma imagem anexada dentro do arquivo baixado, e da soma de todas. */
+export const TETO_DA_IMAGEM_BAIXADA = 15 * 1024 * 1024;
+export const TETO_DAS_IMAGENS_BAIXADAS = 80 * 1024 * 1024;
+
+/**
+ * As imagens anexadas (caminhos dentro de arquivos/), como data: para irem dentro do arquivo baixado. Só PNG,
+ * JPG, GIF e WebP (SVG não: o arquivo baixado não roda nada de fora). A que falta, passa do teto ou tem outro
+ * tipo fica de fora, e o texto mostra "[imagem]" no lugar.
+ */
+export async function lerImagensParaBaixar(rels: string[], tipoDe: (rel: string) => string | null): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  let soma = 0;
+  for (const rel of rels) {
+    const tipo = tipoDe(rel);
+    if (!tipo || out.has(rel)) continue;
+    try {
+      const alvo = await caminhoArquivo(rel);
+      const st = await fs.stat(alvo);
+      if (!st.isFile() || st.size > TETO_DA_IMAGEM_BAIXADA || soma + st.size > TETO_DAS_IMAGENS_BAIXADAS) continue;
+      const dados = await fs.readFile(alvo);
+      soma += dados.length;
+      out.set(rel, `data:${tipo};base64,${dados.toString("base64")}`);
+    } catch {
+      // anexo que sumiu ou caminho estranho: a imagem fica de fora
+    }
+  }
+  return out;
 }
 
 // ---------- espelho em markdown ----------

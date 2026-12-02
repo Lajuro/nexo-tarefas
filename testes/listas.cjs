@@ -52,6 +52,12 @@ async function alongar(dados) {
     const novas = Array.from({ length: 40 }, (_, i) => ({ id: `lstpe${i}`, nome: `${nomes[i % 10]} ${sobre[Math.floor(i / 10)]} ${i + 1}`, apelidos: [], email: "", cargo: "", area: "", ajudaCom: "", anotacoes: "", categoriaIds: [], tags: [], criadaEm: agora, atualizadaEm: agora }));
     await pedir("/api/pessoas", { method: "PUT", headers: J, body: JSON.stringify({ items: [...pessoas, ...novas], revEsperada: dados.pessoas?.rev ?? 0 }) });
   }
+  // um prompt na biblioteca (3.29), para a tela de Prompts abrir o editor e a janela de melhorar
+  const prompts = dados.prompts?.items ?? [];
+  if (!prompts.some((p) => p.id === "lstpr1")) {
+    const novo = { id: "lstpr1", titulo: "Resumo de teste", quando: "Para a lista de testes", texto: "Aja como analista.\n\nResuma o texto abaixo em tópicos para {{quem}}.\n\n\"\"\"\n{{texto}}\n\"\"\"", tags: [], criadoEm: agora, atualizadoEm: agora };
+    await pedir("/api/prompts", { method: "PUT", headers: J, body: JSON.stringify({ items: [novo, ...prompts], revEsperada: dados.prompts?.rev ?? 0 }) });
+  }
 }
 
 // ---------- o que roda dentro da página ----------
@@ -143,6 +149,7 @@ function contextos(d) {
     { nome: "notas", ...tela("/notas") },
     ...(pagina ? [{ nome: "pagina", ...tela(`/paginas?p=${pagina.id}`) }] : []),
     { nome: "perguntar", ...tela("/perguntar?q=scan") },
+    { nome: "prompts", ...tela("/prompts?p=lstpr1") },
     { nome: "categorias", ...tela("/categorias") },
     { nome: "categoria", ...tela(`/categorias/${cat.id}`) },
     { nome: "pessoas", ...tela("/pessoas") },
@@ -175,6 +182,9 @@ function contextos(d) {
     { nome: "bloco", rota: "/rotina", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=novo-bloco]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "dia-padrao", rota: "/rotina", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=abrir-dia-padrao]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "ajustar-ponto", rota: "/rotina", escopo: "dialogo", abrir: async (pg) => { await pg.getByRole("button", { name: /^Ajustar/ }).first().click(); await pg.locator("[role=dialog]").first().waitFor(); } },
+    ...(pagina ? [{ nome: "baixar-paginas", rota: `/paginas?p=${pagina.id}`, escopo: "dialogo", abrir: evento("nexo:baixar-paginas", [pagina.id]) }] : []),
+    { nome: "novo-prompt", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=novo-prompt]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
+    { nome: "melhorar-prompt", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=melhorar-prompt]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "importar-pessoas", rota: "/pessoas", escopo: "dialogo", abrir: async (pg) => { await pg.getByRole("button", { name: /Importar do Outlook/ }).first().click(); await pg.locator("[role=dialog]").first().waitFor(); } },
   ].filter((c) => !filtro || c.nome.includes(filtro));
 }

@@ -385,6 +385,44 @@ export interface Modelo {
 }
 
 /**
+ * Prompt guardado na biblioteca de prompts (3.29, prompts.json): o texto que o usuário cola no Copilot no dia a
+ * dia, com variáveis {{assim}} que a tela pede antes de copiar. Coleção nova e opcional, sem migração.
+ */
+export interface PromptGuardado {
+  id: string; // novoId("pr")
+  titulo: string;
+  /** O prompt. As variáveis são {{nome}}; {{hoje}} é preenchida sozinha. */
+  texto: string;
+  /** Para que serve, quando usar (uma linha, aparece na lista). */
+  quando: string;
+  tags: string[];
+  /** Preso no topo da lista. */
+  fixado?: boolean;
+  /** Quantas vezes foi copiado. */
+  usos?: number;
+  /** A última vez que foi copiado (carimbo ISO). */
+  usadoEm?: string | null;
+  /** O modelo da biblioteca de onde nasceu (só informação, nunca é seguido). */
+  modeloId?: string | null;
+  /** Como o texto estava antes de cada troca grande (melhorar com o Copilot, restaurar), a mais nova primeiro. */
+  anteriores?: VersaoDoPrompt[];
+  criadoEm: string;
+  atualizadoEm: string;
+  [extra: string]: unknown;
+}
+
+export interface VersaoDoPrompt {
+  texto: string;
+  /** Quando foi trocado (carimbo ISO). */
+  em: string;
+  /** Por que mudou ("Melhorado com o Copilot", "Antes de restaurar"). */
+  motivo: string;
+}
+
+export const MAX_TEXTO_DO_PROMPT = 50_000;
+export const MAX_VERSOES_DO_PROMPT = 10;
+
+/**
  * Assunto para levar a uma pessoa na próxima conversa (assuntos.json, 3.8): "falar com Fulano sobre X".
  * O nome fica como texto, como nos registros e passos; a ligação com o cadastro é feita na leitura.
  */
@@ -625,6 +663,8 @@ export interface Dados {
   jornada: Colecao<ItemDaJornada>;
   /** Assuntos para falar com alguém (3.8). Ausente em dados lidos por código antigo: trate como vazio. */
   assuntos?: Colecao<AssuntoParaFalar>;
+  /** Biblioteca de prompts (3.29). Ausente em dados lidos por código antigo: trate como vazio. */
+  prompts?: Colecao<PromptGuardado>;
   avisos: string[];
   /** Marca da pasta tirada antes desta leitura (3.27): ao voltar o foco, a interface relê só se ela mudou. */
   marca?: string;
@@ -1101,6 +1141,29 @@ export function normalizarAssunto(a: Partial<AssuntoParaFalar>): AssuntoParaFala
     registroId: typeof a.registroId === "string" && ID_VALIDO.test(a.registroId) ? a.registroId : null,
     criadoEm: str(a.criadoEm) || agoraISO(),
     atualizadoEm: str(a.atualizadoEm) || agoraISO(),
+  };
+}
+
+export function normalizarPromptGuardado(p: Partial<PromptGuardado>): PromptGuardado {
+  const usos = Number(p.usos);
+  const anteriores = (Array.isArray(p.anteriores) ? p.anteriores : [])
+    .filter((v): v is VersaoDoPrompt => !!v && typeof v === "object" && typeof (v as VersaoDoPrompt).texto === "string")
+    .map((v) => ({ ...v, texto: v.texto.slice(0, MAX_TEXTO_DO_PROMPT), em: str(v.em) || agoraISO(), motivo: str(v.motivo).slice(0, 120) }))
+    .slice(0, MAX_VERSOES_DO_PROMPT);
+  return {
+    ...p,
+    id: str(p.id) || novoId("pr"),
+    titulo: str(p.titulo).replace(/\s+/g, " ").trim().slice(0, 200) || "Prompt sem nome",
+    texto: str(p.texto).slice(0, MAX_TEXTO_DO_PROMPT),
+    quando: str(p.quando).replace(/\s+/g, " ").trim().slice(0, 300),
+    tags: arrStr(p.tags),
+    fixado: p.fixado === true,
+    usos: Number.isFinite(usos) ? Math.max(0, Math.round(usos)) : 0,
+    usadoEm: typeof p.usadoEm === "string" && p.usadoEm ? p.usadoEm.slice(0, 40) : null,
+    modeloId: typeof p.modeloId === "string" && ID_VALIDO.test(p.modeloId) ? p.modeloId : null,
+    anteriores,
+    criadoEm: str(p.criadoEm) || agoraISO(),
+    atualizadoEm: str(p.atualizadoEm) || agoraISO(),
   };
 }
 

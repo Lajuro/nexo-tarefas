@@ -113,6 +113,45 @@ export function apagarNotaPendente(id: string) {
   } catch {}
 }
 
+// ---------- prompt da biblioteca ainda não gravado (3.29) ----------
+// Como a folha do bloco de notas: o editor de prompt grava sozinho depois de uma pausa na digitação, e até lá o
+// texto fica aqui. Some assim que a gravação de verdade dá certo.
+
+const PREFIXO_PROMPT = "nexo:prompt-pendente:";
+
+export interface PromptPendente {
+  titulo: string;
+  quando: string;
+  texto: string;
+  em: string;
+}
+
+export function lerPromptPendente(id: string): PromptPendente | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(PREFIXO_PROMPT + id) || "null") as Partial<PromptPendente> | null;
+    if (!x || typeof x.texto !== "string") return null;
+    const s = (v: unknown) => (typeof v === "string" ? v : "");
+    return { titulo: s(x.titulo), quando: s(x.quando), texto: x.texto, em: s(x.em) || agoraISO() };
+  } catch {
+    return null;
+  }
+}
+
+export function gravarPromptPendente(id: string, v: { titulo: string; quando: string; texto: string }): boolean {
+  try {
+    localStorage.setItem(PREFIXO_PROMPT + id, JSON.stringify({ ...v, em: agoraISO() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function apagarPromptPendente(id: string) {
+  try {
+    localStorage.removeItem(PREFIXO_PROMPT + id);
+  } catch {}
+}
+
 export function listarRascunhos(tarefaId: string): Rascunho[] {
   const out: Rascunho[] = [];
   try {

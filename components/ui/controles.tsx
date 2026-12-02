@@ -22,7 +22,7 @@ function Checkbox({
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer relative inline-flex size-[18px] shrink-0 items-center after:absolute after:-inset-1 after:content-[''] justify-center border border-input bg-card shadow-xs transition-[background-color,border-color,box-shadow,transform] duration-150 outline-none hover:border-primary/70 focus-visible:ring-[3px] focus-visible:ring-ring/35 active:scale-90 disabled:pointer-events-none disabled:opacity-50 data-[state=checked]:border-primary-solido data-[state=checked]:bg-primary-solido data-[state=checked]:text-primary-foreground dark:data-[state=unchecked]:bg-input/20",
+        "peer relative inline-flex size-[18px] shrink-0 items-center after:absolute after:-inset-1 after:content-[''] justify-center border border-input bg-card shadow-xs transition-[background-color,border-color,box-shadow,transform] duration-150 outline-none hover:border-primary/70 focus-visible:ring-[3px] focus-visible:ring-ring/35 active:scale-90 disabled:pointer-events-none disabled:opacity-50 data-[state=checked]:border-primary-solido data-[state=checked]:bg-primary-solido data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary-solido data-[state=indeterminate]:bg-primary-solido data-[state=indeterminate]:text-primary-foreground dark:data-[state=unchecked]:bg-input/20",
         redondo ? "rounded-full" : "rounded-[5px]",
         className,
       )}
@@ -31,7 +31,8 @@ function Checkbox({
       <CheckboxPrimitive.Indicator asChild>
         <svg viewBox="0 0 16 16" fill="none" className="size-3" aria-hidden>
           <motion.path
-            d="M3.5 8.5l3 3 6-7"
+            key={props.checked === "indeterminate" ? "meio" : "marcado"}
+            d={props.checked === "indeterminate" ? "M4 8h8" : "M3.5 8.5l3 3 6-7"}
             stroke="currentColor"
             strokeWidth={2.2}
             strokeLinecap="round"

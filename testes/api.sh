@@ -531,6 +531,70 @@ const put = (url, corpo) => fetch(B + url, { method: "PUT", headers: H, body: JS
 checa "gravações simultâneas: uma entra, a outra recebe 409, e o disco tem a que entrou" 'ruins=0 lentos=0 disco=igual' "$CORRIDA"
 checa "gravações simultâneas: nenhum arquivo temporário sobrou" '' "$(ls "$TMP/dados/tarefas" "$TMP/dados" | grep '\.tmp$' || true)"
 
+# ---------- 3.29: biblioteca de prompts ----------
+checa "dados trazem prompts vazios" '"prompts":{"rev":0,"items":[]}' "$(curl -s $B/api/dados)"
+R=$(printf '%s' '{"items":[{"id":"pr1","titulo":"  Resumir   um e-mail ","texto":"Resuma {{texto}}","usos":-2,"modeloId":"../x","anteriores":[{"texto":"v0","motivo":"m"},7],"campoFuturo":"x"},{"id":"pr2","titulo":"Para apagar"}],"revEsperada":0}' | curl -s -X PUT $B/api/prompts -H "$J" --data-binary @-)
+checa "cria prompts" '"rev":1' "$R"
+checa "prompt: título aparado" '"titulo":"Resumir um e-mail"' "$R"
+checa "prompt: usos negativos viram 0" '"usos":0' "$R"
+checa "prompt: modelo de origem com id torto vira null" '"modeloId":null' "$R"
+checa "prompt: versão anterior torta fica de fora" '"anteriores":[{"texto":"v0"' "$R"
+checa "prompt preserva campo desconhecido" '"campoFuturo":"x"' "$R"
+checa "prompts: recusa rev velha (409)" '409' "$(curl -s -o /dev/null -w '%{http_code}' -X PUT $B/api/prompts -H "$J" -d '{"items":[],"revEsperada":0}')"
+checa "prompts: recusa id inválido" 'inválid' "$(curl -s -X PUT $B/api/prompts -H "$J" -d '{"items":[{"id":"../x"}],"revEsperada":1}')"
+checa "prompts: CSRF, recusa Origin de outro site" '403' "$(curl -s -o /dev/null -w '%{http_code}' -X PUT $B/api/prompts -H "$J" -H 'Origin: https://evil.example' -d '{"items":[],"revEsperada":1}')"
+curl -s -X PUT $B/api/prompts -H "$J" -d '{"items":[{"id":"pr1","titulo":"Resumir um e-mail"}],"revEsperada":1}' >/dev/null
+checa "prompt removido vai para a lixeira" 'Para apagar' "$(cat "$TMP/dados/_lixeira/"prompts-removidos-*.json 2>/dev/null)"
+checa "prompt: gravar só o título não apaga o texto (mescla com o disco)" 'Resuma {{texto}}' "$(cat "$TMP/dados/prompts.json")"
+checa "exportar inclui prompts" '"prompts": {' "$(curl -s $B/api/exportar)"
+
+# ---------- 3.29: baixar páginas em HTML e PDF ----------
+# Uma página com título que parece HTML, um anexo de imagem, um diagrama, um link para a filha e outro para fora.
+mkdir -p "$TMP/dados/arquivos/2026"
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' | base64 -d >"$TMP/dados/arquivos/2026/b-pixel.png"
+RP=$(curl -s $B/api/dados | sed 's/.*"paginas":{"rev":\([0-9-]*\).*/\1/')
+printf '%s' "{\"items\":[{\"id\":\"pgb1\",\"titulo\":\"Manual <b>x</b>\",\"texto\":\"Olá <script>alert(1)</script>\\n\\n![pixel](arquivos/2026/b-pixel.png)\\n\\n![fora](https://exemplo.com/p.png)\\n\\nVeja [o acesso](nexo:pagina/pgb2).\\n\\n\`\`\`mermaid\\nflowchart TD\\n  A --> B\\n\`\`\`\"},{\"id\":\"pgb2\",\"titulo\":\"Acesso\",\"paiId\":\"pgb1\",\"texto\":\"Volte ao [manual](nexo:pagina/pgb1).\"}],\"revEsperada\":$RP}" | curl -s -X PUT $B/api/paginas -H "$J" --data-binary @- >/dev/null
+BAIXAR() { curl -s -D "$TMP/baixar.cab" -o "$TMP/baixar.bin" -w '%{http_code}' -X POST $B/api/exportar/paginas -H "$J" --data-binary @- "$@"; }
+SVG='<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\"/></svg>'
+checa "baixar: uma página em HTML" '200' "$(printf '%s' "{\"ids\":[\"pgb1\"],\"formato\":\"html\",\"diagramas\":{\"flowchart TD\\n  A --> B\":\"$SVG\"}}" | BAIXAR)"
+checa "baixar: HTML vem como anexo, com o nome da página" 'attachment; filename="Manual b x b.html"' "$(cat "$TMP/baixar.cab")"
+checa "baixar: nome com acento em UTF-8" "filename*=UTF-8''" "$(cat "$TMP/baixar.cab")"
+checa "baixar: sem cache e nosniff" 'no-store' "$(cat "$TMP/baixar.cab")"
+H=$(cat "$TMP/baixar.bin")
+checa "baixar: o título do usuário não vira marcação" '<h1>Manual &lt;b&gt;x&lt;/b&gt;</h1>' "$H"
+checa "baixar: nenhum script no arquivo" 'ok' "$(grep -qi '<script' "$TMP/baixar.bin" && echo vazou || echo ok)"
+checa "baixar: política de conteúdo do arquivo sem nada de fora" "default-src 'none'; img-src data:" "$H"
+checa "baixar: a imagem anexada vai embutida" 'src="data:image/png;base64,iVBORw0KGgo' "$H"
+checa "baixar: imagem de fora não vira imagem (nada é buscado fora)" 'ok' "$(grep -q 'src="http' "$TMP/baixar.bin" && echo busca || echo ok)"
+checa "baixar: o diagrama vai como imagem" '<figure class="diagrama"><img src="data:image/svg+xml;base64,' "$H"
+checa "baixar: o arquivo não depende do app aberto" 'ok' "$(grep -q '/api/' "$TMP/baixar.bin" && echo depende || echo ok)"
+checa "baixar: link para página que não foi junto vira só o nome" '<span class="interno">o acesso</span>' "$H"
+printf '%s' '{"ids":["pgb1","pgb2"],"formato":"html"}' | BAIXAR >/dev/null
+H=$(cat "$TMP/baixar.bin")
+checa "baixar: juntas, com capa e índice" 'class="capa"' "$H"
+checa "baixar: juntas, o link entre elas vira âncora" 'href="#pg-pgb2"' "$H"
+checa "baixar: separadas em HTML vêm num .zip" '200' "$(printf '%s' '{"ids":["pgb1","pgb2"],"formato":"html","juntar":false}' | BAIXAR)"
+checa "baixar: o .zip tem o tipo certo" 'application/zip' "$(cat "$TMP/baixar.cab")"
+checa "baixar: a filha fica na pasta da mãe dentro do .zip" 'Manual b x b/Acesso.html' "$(grep -ao 'Manual b x b/Acesso.html' "$TMP/baixar.bin" | head -1)"
+checa "baixar: recusa id com cara de caminho" '400' "$(printf '%s' '{"ids":["../nexo"],"formato":"html"}' | BAIXAR)"
+checa "baixar: recusa formato desconhecido" '400' "$(printf '%s' '{"ids":["pgb1"],"formato":"docx"}' | BAIXAR)"
+checa "baixar: recusa corpo que não é JSON" '400' "$(printf '%s' 'nada' | BAIXAR)"
+checa "baixar: página que não existe" '404' "$(printf '%s' '{"ids":["naoexiste"],"formato":"html"}' | BAIXAR)"
+checa "baixar: recusa pedido de outro site" '403' "$(printf '%s' '{"ids":["pgb1"],"formato":"html"}' | BAIXAR -H 'Sec-Fetch-Site: cross-site')"
+checa "baixar: recusa Origin de outro site" '403' "$(printf '%s' '{"ids":["pgb1"],"formato":"html"}' | BAIXAR -H 'Origin: https://evil.example')"
+checa "baixar: recusa Host estranho" '403' "$(printf '%s' '{"ids":["pgb1"],"formato":"html"}' | BAIXAR -H 'Host: evil.example')"
+TEM_PDF=$(curl -s "$B/api/exportar/paginas?verificar=pdf")
+checa "baixar: diz se dá para fazer PDF" '"pdf":' "$TEM_PDF"
+if [[ "$TEM_PDF" == *'"pdf":true'* ]]; then
+  checa "baixar: PDF de uma página" '200' "$(printf '%s' '{"ids":["pgb1"],"formato":"pdf"}' | BAIXAR)"
+  checa "baixar: o PDF é PDF" '%PDF-' "$(head -c 5 "$TMP/baixar.bin")"
+  checa "baixar: PDF separado vem num .zip com um PDF por página" 'Manual b x b/Acesso.pdf' "$(printf '%s' '{"ids":["pgb1","pgb2"],"formato":"pdf","juntar":false}' | BAIXAR >/dev/null; grep -ao 'Manual b x b/Acesso.pdf' "$TMP/baixar.bin" | head -1)"
+  checa "baixar: a pasta temporária do PDF é apagada" '' "$(ls -d "${TMPDIR:-/tmp}"/nexo-pdf-* 2>/dev/null || true)"
+else
+  echo "pulado PDF: este computador não tem Edge nem Chrome (a tela oferece imprimir pelo navegador)"
+  checa "baixar: sem navegador, o PDF é recusado com aviso" '422' "$(printf '%s' '{"ids":["pgb1"],"formato":"pdf"}' | BAIXAR)"
+fi
+
 # ---------- 3.22: dados de exemplo numa pasta separada ----------
 # O exemplo depende do arquivo de configuração (sem NEXO_DATA_DIR), então este trecho sobe um segundo servidor com a
 # pasta do usuário trocada por uma temporária (HOME no Linux e no Mac, USERPROFILE no Windows). Se o servidor não

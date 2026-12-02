@@ -30,8 +30,8 @@ const TOM: Record<LinhaDiff["tipo"], string> = {
   entrou: "bg-sucesso/12 text-sucesso",
 };
 
-/** As diferenças entre a versão escolhida (antes) e o texto de agora (depois). */
-function Comparacao({ antes, depois }: { antes: { titulo: string; texto: string }; depois: { titulo: string; texto: string } }) {
+/** As diferenças entre a versão escolhida (antes) e o texto de agora (depois). Também usada pela biblioteca de prompts (3.29). */
+export function Comparacao({ antes, depois, rotulo = "desde esta versão" }: { antes: { titulo: string; texto: string }; depois: { titulo: string; texto: string }; rotulo?: string }) {
   const linhas = useMemo(() => diffDeTexto(antes.texto, depois.texto), [antes.texto, depois.texto]);
   const r = resumoDoDiff(linhas);
   const mostradas = comTrechosRecolhidos(linhas);
@@ -39,10 +39,10 @@ function Comparacao({ antes, depois }: { antes: { titulo: string; texto: string 
     <div data-slot="comparacao" className="flex flex-col gap-2">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {antes.titulo !== depois.titulo && <span>Título: <s className="text-destructive">{antes.titulo || "sem título"}</s> → <span className="text-sucesso">{depois.titulo || "sem título"}</span></span>}
-        <span data-slot="resumo-comparacao"><span className="font-medium text-sucesso">+{r.entraram}</span> {r.entraram === 1 ? "linha entrou" : "linhas entraram"} · <span className="font-medium text-destructive">−{r.sairam}</span> {r.sairam === 1 ? "saiu" : "saíram"} desde esta versão</span>
+        <span data-slot="resumo-comparacao"><span className="font-medium text-sucesso">+{r.entraram}</span> {r.entraram === 1 ? "linha entrou" : "linhas entraram"} · <span className="font-medium text-destructive">−{r.sairam}</span> {r.sairam === 1 ? "saiu" : "saíram"} {rotulo}</span>
       </p>
       {r.entraram === 0 && r.sairam === 0 ? (
-        <p className="text-[13px] text-muted-foreground">O texto de agora é igual ao desta versão.</p>
+        <p className="text-[13px] text-muted-foreground">Os dois textos são iguais.</p>
       ) : (
         <pre className="overflow-x-auto rounded-lg border bg-background/60 py-1 font-mono text-[12px] leading-relaxed">
           {mostradas.map((l, i) =>

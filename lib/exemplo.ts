@@ -232,6 +232,13 @@ export function gerarExemplo(hoje: string) {
       criadoEm: carimbo(-20), atualizadoEm: carimbo(-20),
     },
   ];
+  const prompts = [
+    {
+      id: "prex1", titulo: "Explicar um achado para o squad", quando: "Traduzir um achado do scanner em risco e correção que o time entenda.", tags: ["appsec"],
+      texto: "Aja como especialista em gestão de vulnerabilidades que conversa bem com times de desenvolvimento.\n\n## Contexto\nAchado: {{achado}}\nOnde: {{aplicação}}\n\n## Tarefa\nExplique o achado para o {{squad}} e proponha a correção.\n\n## Formato da resposta\n- O que é, em 2 frases\n- Risco real neste caso\n- Como corrigir\n\n## Regras\n- Se faltar informação, pergunte. Não invente versões.",
+      usos: 3, usadoEm: carimbo(-1), criadoEm: carimbo(-15), atualizadoEm: carimbo(-15),
+    },
+  ];
   const assuntos = [
     { id: "asex1", pessoa: "Marina Souza", texto: "Combinar a data da sessão de triagem", tarefaId: "tex1", criadoEm: carimbo(-1), atualizadoEm: carimbo(-1) },
   ];
@@ -273,5 +280,6 @@ export function gerarExemplo(hoje: string) {
     paginas: colecao(paginas),
     jornada: colecao(jornada),
     assuntos: colecao(assuntos),
+    prompts: colecao(prompts),
   };
 }

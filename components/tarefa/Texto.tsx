@@ -18,6 +18,8 @@ import { nomeDaFolha } from "@/lib/links";
 import { NOMES_DE_LINGUAGEM, realcar } from "@/lib/realce";
 import { Bloco, Inline, NOME_DO_DESTAQUE, type TipoDeDestaque, analisarMarkdown, paraTextoPlano, textoDosInlines } from "@/lib/texto-rico";
 import { nomeNaUrl } from "@/lib/visor";
+import { ehMermaid } from "@/lib/mermaid";
+import { Diagrama } from "./Diagrama";
 import { dataCurta, nomeStatus } from "@/lib/tipos";
 import { lerTempo } from "@/lib/transcricao";
 import { cn } from "@/lib/utils";
@@ -278,6 +280,8 @@ function desenharBlocos(bs: Bloco[], o: Opcoes = {}, raiz = false): ReactNode {
       case "citacao":
         return <blockquote key={k}>{desenharBlocos(b.f, o)}</blockquote>;
       case "codigo":
+        // ```mermaid vira o desenho (3.29); o código continua à mão no "Ver o código"
+        if (ehMermaid(b.lang)) return <Diagrama key={k} codigo={b.v} blocoDoCodigo={<BlocoDeCodigo codigo={b.v} lang={b.lang} />} />;
         return <BlocoDeCodigo key={k} codigo={b.v} lang={b.lang} />;
       case "divisor":
         return <hr key={k} />;

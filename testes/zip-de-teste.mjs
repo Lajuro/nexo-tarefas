@@ -1,6 +1,7 @@
 // Monta um ZIP na memória, para os testes criarem planilhas, documentos e apresentações de mentira sem
 // depender de arquivo binário no repositório. Usado por testes/arquivos.test.mjs e por testes/e2e.cjs.
-// Só para teste: o app nunca escreve ZIP.
+// Só para teste. O app escreve ZIP desde a 3.29 (escreverZip em lib/zip.ts, para baixar páginas), mas os testes
+// continuam montando os seus por aqui, para um conferir o outro.
 
 import zlib from "node:zlib";
 

@@ -565,6 +565,48 @@ html[data-lateral="colorida"] [data-slot="lateral"] {
 .prosa [data-slot="copiar-codigo"]:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 35%, transparent); }
 .prosa [data-slot="copiar-codigo"] svg { width: 1.1em; height: 1.1em; }
 .prosa [data-slot="bloco-de-codigo"] pre { border-radius: 0; background: none; margin: 0; }
+/* diagrama Mermaid (3.29): a mesma moldura do bloco de código, com o desenho numa <img> */
+.prosa [data-slot="diagrama"] {
+  margin: 0.9em 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: hidden;
+}
+.prosa [data-slot="diagrama"] [data-slot="codigo-barra"] { background: var(--muted); }
+.prosa [data-slot="diagrama"] [data-slot="codigo-barra"] > span:first-child { display: inline-flex; align-items: center; gap: 0.4em; }
+.prosa [data-slot="diagrama"] [data-slot="codigo-barra"] svg { width: 1.1em; height: 1.1em; }
+.prosa [data-slot="diagrama-acoes"] { display: inline-flex; align-items: center; gap: 0.15em; }
+.prosa [data-slot="diagrama"] > [data-slot="bloco-de-codigo"] { margin: 0; border-width: 0 0 1px; border-radius: 0; }
+.prosa [data-slot="diagrama-desenho"] { display: flex; justify-content: center; padding: 1em; overflow-x: auto; }
+.prosa [data-slot="diagrama-desenho"] img { max-width: 100%; max-height: none; height: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.prosa [data-slot="diagrama-carregando"] { padding: 1.5em 0; color: var(--muted-foreground); font-size: 0.9em; }
+.prosa [data-slot="diagrama"][data-erro] { background: none; border: 0; overflow: visible; }
+.prosa [data-slot="diagrama-erro"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45em;
+  margin: 0 0 0.4em;
+  color: var(--alerta);
+  font-size: 0.9em;
+}
+.prosa [data-slot="diagrama-erro"] svg { width: 1.1em; height: 1.1em; flex-shrink: 0; margin-top: 0.2em; }
+/* prévia do diagrama no editor, logo abaixo do bloco de código */
+.prosa [data-slot="previa-diagrama"] {
+  margin: -0.4em 0 0.9em;
+  padding: 0.75em;
+  border: 1px dashed var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--card);
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  user-select: none;
+}
+.prosa [data-slot="previa-diagrama"] img { max-width: 100%; max-height: 24rem; height: auto; margin: 0; border: 0; border-radius: 0; cursor: default; }
+.prosa [data-slot="previa-diagrama"][data-erro] { justify-content: flex-start; color: var(--alerta); font-size: 0.85em; }
+.prosa [data-slot="previa-diagrama"][data-velho] img { opacity: 0.55; }
 /* as mesmas cores valem no visor de arquivos (components/VisorDeArquivo.tsx), que mostra código fora de um texto */
 [data-slot="visor-codigo"] [data-rc="comentario"] { color: var(--muted-foreground); font-style: italic; }
 [data-slot="visor-codigo"] [data-rc="texto"] { color: var(--sucesso); }

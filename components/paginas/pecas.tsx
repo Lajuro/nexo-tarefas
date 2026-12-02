@@ -6,10 +6,11 @@
 import { type ReactNode, useCallback } from "react";
 import {
   Archive, ArchiveRestore, ArrowDown, ArrowDownAZ, ArrowUp, Bookmark, BookmarkMinus, BookOpen, Box, Brain, Bug, Calendar, ChartColumn, CircleHelp, Clapperboard, Cloud, CodeXml, Copy, CopyPlus,
-  Database, Ellipsis, Eye, FilePlus2, FileText, Flag, Folder, FolderInput, House, IndentDecrease, IndentIncrease, KeyRound, Lightbulb, Link2, ListChecks, Lock, type LucideIcon,
+  Database, Download, Ellipsis, Eye, FileCode2, FilePlus2, FileText, FolderDown, Flag, Folder, FolderInput, House, IndentDecrease, IndentIncrease, KeyRound, Lightbulb, Link2, ListChecks, Lock, type LucideIcon,
   Map as IconeMapa, MessageSquare, Move, Rocket, Shield, SquareTerminal, Star, Target, Trash2, Users, Workflow, Wrench, Zap,
 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
+import { pedirBaixarPaginas, useBaixarPaginas } from "./baixar";
 import { oferecerDesfazer } from "@/components/desfazer";
 import { useConfirmar } from "@/components/Raiz";
 import { copiarTexto } from "@/components/comum";
@@ -271,11 +272,34 @@ function Itens({ pagina: p, acoes, aoAbrir, aoExcluir, k }: OpcoesDoMenuDaPagina
       <k.Item onSelect={async () => { const id = await acoes.duplicar(p); if (id) aoAbrir(id); }}><CopyPlus /> Duplicar</k.Item>
       <k.Item onSelect={() => acoes.copiarLink(p)}><Link2 /> Copiar link interno</k.Item>
       <k.Item onSelect={() => acoes.copiarMarkdown(p)}><Copy /> Copiar em Markdown</k.Item>
+      <ItensDeBaixar pagina={p} k={k} />
       {!p.arquivadaEm && <ItensDeMover pagina={p} acoes={acoes} k={k} />}
       <k.Separator />
       <k.Item onSelect={() => acoes.arquivar(p, !p.arquivadaEm)}>{p.arquivadaEm ? <ArchiveRestore /> : <Archive />} {p.arquivadaEm ? "Desarquivar" : "Arquivar"}</k.Item>
       <k.Item perigo onSelect={() => acoes.excluir(p, aoExcluir)}><Trash2 /> Excluir</k.Item>
     </>
+  );
+}
+
+/** O submenu "Baixar" (3.29): esta página em PDF ou HTML na hora, ou a janela para escolher com as de dentro. */
+function ItensDeBaixar({ pagina: p, k }: { pagina: Pagina; k: Kit }) {
+  const { dados } = useNexo();
+  const baixar = useBaixarPaginas();
+  const ativas = (dados?.paginas?.items ?? []).filter((x) => !x.arquivadaEm);
+  const dentro = p.arquivadaEm ? [] : [...descendentes(ativas, p.id)];
+  const so = (formato: "pdf" | "html") => void baixar({ ids: [p.id], formato, juntar: true, indice: true, detalhes: true });
+  return (
+    <k.Sub>
+      <k.SubTrigger data-slot="menu-baixar-pagina"><Download /> Baixar</k.SubTrigger>
+      <k.SubContent className="w-64">
+        <k.Item data-acao="baixar-pdf" onSelect={() => so("pdf")}><FileText /> Esta página em PDF</k.Item>
+        <k.Item data-acao="baixar-html" onSelect={() => so("html")}><FileCode2 /> Esta página em HTML</k.Item>
+        <k.Separator />
+        <k.Item data-acao="baixar-escolher" onSelect={() => pedirBaixarPaginas([p.id, ...dentro])}>
+          <FolderDown /> {dentro.length ? `Com ${dentro.length === 1 ? "a de dentro" : `as ${dentro.length} de dentro`}...` : "Escolher páginas e formato..."}
+        </k.Item>
+      </k.SubContent>
+    </k.Sub>
   );
 }
 

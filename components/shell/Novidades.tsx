@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
 import {
-  ArrowRight, BookText, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, Waypoints, type LucideIcon, Tags } from "lucide-react";
+  ArrowRight, BookText, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, type LucideIcon, Tags } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.28.1";
+export const VERSAO_NOVIDADES = "3.29";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,26 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.29", icone: Download, titulo: "Baixar páginas em PDF ou HTML, uma ou uma pasta inteira", texto: "O botão Baixar, no topo da Documentação, baixa a página aberta com as de dentro, ou as que você marcar na árvore, num arquivo só ou um por página dentro de um .zip, com as pastas como na árvore.", href: "/paginas", rotulo: "Abrir a Documentação",
+    pontos: [
+      "Marcar uma página marca as de dentro, como uma pasta. A caixa fica pela metade quando só parte está marcada.",
+      "Num arquivo só, cada página começa numa folha nova e a capa traz o índice. Os links entre as páginas que foram juntas continuam funcionando.",
+      "Imagens e diagramas vão dentro do arquivo: ele abre em qualquer lugar, sem o Nexo.",
+      "O PDF é feito pelo Edge do seu computador. Para uma página só, também dá pelo \"...\" da página > Baixar.",
+    ] },
+  { versao: "3.29", icone: Workflow, titulo: "Diagramas a partir do código (Mermaid)", texto: "Um bloco de código com a linguagem mermaid vira desenho: fluxograma, sequência, cronograma, estados, mapa mental. No editor, a prévia aparece embaixo do código enquanto você escreve.", href: "/paginas", rotulo: "Abrir a Documentação",
+    pontos: [
+      "No menu \"/\" do editor há modelos prontos (Diagrama: Fluxograma, Sequência, Cronograma, Estados, Mapa mental).",
+      "O Copilot sabe escrever Mermaid: peça \"um fluxograma em Mermaid de...\" e cole o código num bloco. A biblioteca de prompts tem um modelo para isso.",
+      "Na leitura: ver o código, copiar e ampliar. Com erro no código, o app mostra o código e diz em que linha está o problema.",
+    ] },
+  { versao: "3.29", icone: WandSparkles, titulo: "Biblioteca de prompts, com modelos e Melhorar com o Copilot", texto: "Prompts guarda os prompts que você usa sempre. Comece por um dos 14 modelos, preencha as partes que mudam e copie. A conferência ao lado mostra o que falta para uma resposta melhor e o porquê.", href: "/prompts", rotulo: "Abrir Prompts",
+    pontos: [
+      "O que muda a cada uso vai entre chaves duplas, como {{nome do squad}}: o app pede o valor antes de copiar. {{hoje}} se preenche sozinha.",
+      "Conferência: papel, contexto, tarefa, formato, limites, o que fazer na dúvida, material separado e exemplo. O que falta tem um botão para acrescentar um trecho pronto.",
+      "Melhorar com o Copilot: você vê o que mudou, linha a linha, antes de trocar. O texto de antes fica em Versões anteriores.",
+      "A busca geral também acha os prompts.",
+    ] },
   { versao: "3.28.1", icone: ListChecks, titulo: "Listas de escolher sempre inteiras, também dentro das janelas", texto: "As sugestões de um campo (tags, participantes, área) e o menu \"/\" do editor ficavam presos dentro da janela do formulário e eram cortados pela borda dela. Agora abrem por cima de tudo, para cima quando embaixo não cabe. Menus compridos, como o \"...\" da tarefa, rolam em vez de sair da tela, e o Esc com sugestões abertas fecha só a lista.", href: "/tarefas", rotulo: "Abrir Tarefas",
     pontos: [
       "Sugestões de tag, de participante e de campo com sugestão (área, quem ficou de responder) abrem por cima da janela, sem ficar atrás do rodapé dela. Perto do pé da tela, abrem para cima.",

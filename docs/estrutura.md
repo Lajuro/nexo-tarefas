@@ -24,6 +24,7 @@ app/
   paginas/page.tsx        documentação: explorador em árvore, abas, página aberta e as visões Quadro e Lista
   radar/page.tsx          radar das frentes: saúde de cada assunto, linha de prazos e status em texto
   perguntar/page.tsx      perguntar ao Nexo: trechos do histórico, prompt com fontes e resposta com citações
+  prompts/page.tsx        biblioteca de prompts (3.29): lista, o prompt aberto (EditorDePrompt), galeria de modelos (?p=<id>, ?p=novo)
   pessoas/page.tsx        pessoas envolvidas e detalhe (?p=Nome)
   links/page.tsx          banco de links e arquivos
   revisao/page.tsx        revisão semanal guiada
@@ -46,6 +47,7 @@ app/
     paginas/historico/ GET ?id=<página> lista as versões guardadas; &v=<versão> devolve uma (só leitura)
     jornada/     PUT   { items, revEsperada }   (rotina e ponto: cada id tem que ser uma data de verdade ou "config")
     assuntos/    PUT   { items, revEsperada }   (falar com: assuntos para a próxima conversa com cada pessoa)
+    prompts/     PUT   { items, revEsperada }   (biblioteca de prompts, 3.29; ids validados, removidos vão pra lixeira)
     transcricoes/ GET  as transcrições das páginas de vídeo, para a busca e o Perguntar (só leitura)
     midia/       POST  ?nome=<arquivo>, corpo cru → grava o vídeo em pedaços   GET ?p=<arquivo> ou ?pagina=<id> → toca, com Range
     arquivos/    POST  multipart "arquivo" → { arquivo, nomeArquivo, tamanho }
@@ -58,6 +60,8 @@ app/
     marca/       GET   marca da pasta (nome, tamanho e data dos arquivos de dados): a interface relê ao voltar o foco se ela mudou (3.27)
     copia-extra/ GET   estado da cópia extra   POST { acao: "definir", dir } | { acao: "agora" } | { acao: "tirar" } (3.27)
     exportar/    GET   JSON completo para download
+    exportar/paginas/ POST { ids, formato: pdf|html, juntar, indice, detalhes, diagramas } → HTML, PDF ou .zip (3.29, só lê)
+                 GET   ?verificar=pdf → { pdf }: este computador tem Edge ou Chrome para fazer o PDF?
     lixeira/     GET lista, POST { arquivo } restaura tarefa
 components/
   Provider.tsx            estado global, fetch, fila de gravação, atualizarTarefa(id, fn), toasts
@@ -82,12 +86,16 @@ components/
   useTranscricoes.ts      transcrições dos vídeos pedidas a /api/transcricoes (busca e Perguntar)
   reuniao/                TranscricaoDaReuniao (colar a transcrição, prompt por partes, trazer para a captura)
   useGravacao.ts          gravação automática de título + texto (usada pelas páginas)
+  paginas/BaixarPaginas.tsx  janela de baixar páginas (árvore com caixas de pasta, PDF ou HTML, juntas ou separadas, 3.29)
+  paginas/baixar.ts       baixar sem tela: pedirBaixarPaginas(ids), useBaixarPaginas(), desenhar os diagramas, salvar ou imprimir
   paginas/                documentação: Explorador (árvore, favoritas, busca, arrastar com três zonas e Alt+setas), Abas, EditorPagina (a página aberta e o sumário), QuadroPaginas, ListaPaginas, MapaDePaginas (quem cita quem), Historico (versões guardadas), MoverPagina (a janela "para dentro de outra página") e pecas (ações, menu com Mover, ícone, estado)
   paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
   jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (Anel, CartaoConquista, Confete)
   jornada/                rotina e ponto: LinhaDoDia (linha do tempo com arrastar), Paineis (ponto, plano, semana, banco de horas), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
                           Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje) e pecas (useJornada, usePonto, useMinuto, CampoHora)
-  editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança)
+  editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança, prévia do diagrama)
+  mermaid.ts              desenhar um diagrama Mermaid no navegador (import dinâmico, um de cada vez, guardado por código e tema; 3.29)
+  prompts/                biblioteca de prompts: EditorDePrompt (grava sozinho, Usar, Conferência, Melhorar com o Copilot, versões anteriores)
   comum.tsx               peças de domínio: Pagina, Secao, StatusBadge, PrioBadge, Modal etc.
   useLembretes.ts         lembretes ativos e adiar()
   useHoje.ts              dia de hoje que se atualiza sozinho na virada do dia
@@ -108,7 +116,7 @@ components/
   tarefas/                lista de tarefas: filtros (e visões salvas), grade, lista, quadro (Kanban), ComboCategoria (campo e ListaDeCategorias, com "Criar"), criar (useCriarTarefa), Lote (seleção e ações em lote, com tags), Visoes
   tarefa/                 página da tarefa: propriedades, timeline, passos, Copilot, lateral, Dependencias, Referencias (painel "Links e documentos", useTrava e FaixaTravas),
                           Checklist (o checklist próprio da tarefa), ColarEmail (janela de colar um e-mail no registro) e Panorama (cartão da lateral, janela com as partes e gerar com prévia);
-                          Texto.tsx (TextoRico) desenha Markdown
+                          Texto.tsx (TextoRico) desenha Markdown; Diagrama.tsx desenha o bloco de código mermaid na leitura (3.29)
   pendencias/             tela de pendências: agrupamento e linhas
   notas/                  bloco de notas: EditorNota (grava sozinho) e OrganizarNota (prompt, JSON, prévia, aplicar)
   categorias/             cartões de categoria, emblema, ações e Escolher (useCriarCategoria, SeletorCategoria: escolher criando a que falta)
@@ -142,7 +150,7 @@ lib/
   personalizacao.ts       levar a personalização para outro computador: textoDaPersonalizacao e lerPersonalizacao (funções puras)
   moldura.ts              barra lateral e barra superior do jeito do usuário: useMoldura(), useRecentes(), abrirPersonalizar()
   prompts.ts              prompts do Copilot e parser da resposta
-  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e reunião em andamento (localStorage, só cliente)
+  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e dos prompts e reunião em andamento (localStorage, só cliente)
   paginas.ts              documentação: árvore de páginas, ordem de leitura, sumário, busca por seção, modelos de página (funções puras)
   grafo.ts                mapa das páginas: montarGrafo (nós e ligações), disporGrafo (posições, determinístico) e vizinhosDe (funções puras)
   fechamento.ts           fechamento do dia e daily: montarFechamento, dailyDoFechamento, dailyDaManha, proximoDiaDeTrabalho (funções puras)
@@ -153,6 +161,10 @@ lib/
   notificar.ts            avisos do Windows pelo navegador: preferência, permissão e notificar() (só cliente)
   jornada.ts              rotina e ponto: contarPonto (hora de sair, trabalhado, saldo), resumoDoPlano (hora extra), blocoNoInstante, avisosDoMinuto, bancoDeHoras e as mudanças no dia (funções puras)
   transcricao.ts          transcrição de vídeo: lerTranscricao (VTT, SRT, texto com tempos), falaNoInstante, emTrechos, busca e promptDoVideo (funções puras)
+  biblioteca-prompts.ts   biblioteca de prompts: variáveis {{assim}}, conferirPrompt (boas práticas), promptMelhorar, lerMelhoria, versões, MODELOS_DE_PROMPT (funções puras)
+  mermaid.ts              diagramas Mermaid: ehMermaid, diagramasDoMarkdown, svgAceitavel, svgComTamanho, mensagemDoErro, MODELOS_DE_DIAGRAMA (funções puras)
+  exportar-paginas.ts     baixar páginas: lerPedidoDeExportacao, paginasParaBaixar, nomeDeArquivo, caminhosNoZip, documentoHtml, documentosDoPedido (funções puras)
+  pdf.ts                  PDF pelo Edge ou Chrome do computador, sem janela e numa pasta temporária (só servidor; acharNavegador, htmlParaPdf)
   perguntar.ts            perguntar ao Nexo: buscarFontes, promptPergunta, ligarFontes, paginaDaResposta, normalizarConsulta (funções puras)
   integridade.ts          verificação de integridade: verificarIntegridade(dados, inventário da pasta) (função pura)
   radar.ts                radar das frentes: montarRadar (saúde, números, movimento, prazos, espera média) e textoDoRadar (função pura)
@@ -173,7 +185,7 @@ lib/
   importar-dados.ts       importar um arquivo exportado: lerExportacao, previaDaImportacao, planoDaImportacao, colecaoComPlano, os três modos de conflito (funções puras)
   links.ts                links e documentos como material de trabalho: um link em várias tarefas, status, trava, páginas e folhas ligadas (funções puras)
   visor.ts                visores: o que eles aceitam mostrar (só anexo do app), o jeito de ver cada tipo de arquivo (jeitoDeVer), tetos de tamanho, degraus do zoom (funções puras)
-  zip.ts                  leitor de ZIP feito em casa (índice, descompactação com teto) e o mínimo de XML para os arquivos do Office (funções puras)
+  zip.ts                  leitor de ZIP feito em casa (índice, descompactação com teto), o mínimo de XML para os arquivos do Office e, desde a 3.29, escreverZip e crc32 (funções puras)
   planilha.ts             ler planilha para mostrar: lerXlsx, lerTabelaDeTexto (CSV e TSV), números e datas do Excel, busca e cópia (funções puras)
   documento.ts            ler o texto de um .docx (blocos) e de um .pptx (slides) (funções puras)
   jogo.ts                 gamificação: calcularJogo (XP, nível, meta do dia, conquistas), função pura sobre os dados
@@ -246,7 +258,10 @@ testes/ajuda.test.mjs     testes da ajuda de cada tela e dos primeiros passos (n
 testes/email.test.mjs     testes de colar um e-mail num registro (node testes/email.test.mjs)
 testes/importar.test.mjs  testes de importar um arquivo exportado (node testes/importar.test.mjs)
 testes/arquivos.test.mjs  testes dos leitores de arquivo: ZIP (inclusive cortado e "zip bomba"), XLSX, CSV, DOCX, PPTX e o jeito de ver cada tipo
-testes/zip-de-teste.mjs   monta na memória ZIP, XLSX, DOCX, PPTX e PDF de exemplo para os testes (só para teste: o app nunca escreve ZIP)
+testes/zip-de-teste.mjs   monta na memória ZIP, XLSX, DOCX, PPTX e PDF de exemplo para os testes (independente do escreverZip do app, para um conferir o outro)
+testes/mermaid.test.mjs   testes dos diagramas Mermaid: onde estão no texto, SVG aceito, tamanho natural, mensagens de erro (node testes/mermaid.test.mjs)
+testes/exportar-paginas.test.mjs testes de baixar páginas: pedido, ordem, nomes, pastas do .zip, HTML escapado, o ZIP escrito e lido de volta, argumentos do PDF
+testes/biblioteca-prompts.test.mjs testes da biblioteca de prompts: variáveis, conferência, melhorar (leitura da resposta), versões, modelos e o normalizador
 testes/transcricao.test.mjs testes da leitura de transcrições e do vídeo da página (node testes/transcricao.test.mjs)
 testes/carga.mjs          desempenho com um ano de dados simulados numa pasta vazia; sai com erro se algo passar do teto (--telas mede as telas com Playwright)
 Iniciar Nexo.cmd          abre o Nexo em janela própria (modo aplicativo do Edge) e roda npm start
