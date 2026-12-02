@@ -985,18 +985,18 @@ main() {
 }
 
 # >>> MANIFESTO
-MANIFEST_COMMIT="75f0899"
+MANIFEST_COMMIT="3f69383"
 MANIFEST_VERSAO="3.28.0"
-MANIFEST_CONTEUDO="2ab5ddc766973e9d4ae7f5ba51f131756bebb8f2"
+MANIFEST_CONTEUDO="32ad133250166f80df06b16921c49debf83109e4"
 manifest() {
   cat <<'MANIFESTO'
 100755 ec44197cc92dfb24c38d88f7a17e02e26d461cf9 .githooks/pre-push
 100644 0ba0211040a56a69364d257781eeef239b46d91a .github/workflows/scripts-de-copia.yml
 100644 767a6f46e98ed37466cb0dad15f79dd98cfac96f .gitignore
-100644 cd740eaa68c614b15127873efe26369f5a2e9ef5 AGENTS.md
-100644 a3956e75a7eb876f829596f3471f06fd76fc6111 CLAUDE.md
+100644 08d32556447a1d4e7f069b1d49ac22e318891cad AGENTS.md
+100644 196085c3989738657934bf5aa4547b1c27161d01 CLAUDE.md
 100644 c8e208f1f27f1045381a6cb7ee047bea044c7bf7 Iniciar Nexo.cmd
-100644 4cdee37bdd15a826321260178f9ad31554a502cd README.md
+100644 285add3dc84334c1ab09bfe1aa260c567f22a924 README.md
 100644 5446ae1d0ee2079741683ea7f7f3c60bcc10a510 app/api/arquivos/route.ts
 100644 4ff6063b6877106221de3fccfdf6bbf0b8c86e17 app/api/assuntos/route.ts
 100644 83dd22f13bd37936d542901525e190cd4bec8323 app/api/backup/restaurar/route.ts
@@ -1204,6 +1204,10 @@ manifest() {
 100644 8dd33995e806683372e304a0ae3eddd37d2c7dc9 components/useLembretes.ts
 100644 fdb00b5b919dc2417cd19dff563c7e4374bc10e1 components/useTranscricoes.ts
 100644 96dd4e63cf4fd9ae887e7753eca8811d0d4670c2 components/visor/TabelaDeDados.tsx
+100644 7c6cbd75d8887473dec352986ba6bac2922a49ef docs/decisoes.md
+100644 d8a6fb7c4d4468741df967634794232093386529 docs/estrutura.md
+100644 ec69c4be6e2bbe4b132d5c51bac6c3752bc93d72 docs/funcionalidades.md
+100644 5a53219ae04928fe64d5cd9951d8bc1e9423033c docs/seguranca.md
 100644 9f335adb8ee784704146c6b72ee408ed71b12e76 lib/acoes.ts
 100644 de29df03e254b401a2018166cea38a76a8fdad90 lib/ajuda.ts
 100644 3198e421c5ca7157371f58d197959a2d2849ce76 lib/animacoes.ts
@@ -1268,7 +1272,7 @@ manifest() {
 100644 729e39a1c0e3f50bc6ce07466acf875461b9a3c5 lib/zip.ts
 100644 80e5a6e65db8f3b060bfe8cb3160ada357dee7ae next.config.ts
 100644 ca0f5ca4626a0c28bc8672308fc66e404b63585e package-lock.json
-100644 dfa3b624dc1a83a578155f4340433beb8b8b566b package.json
+100644 6a17e46559789ecd6d9d4771e1f4178f06c621f8 package.json
 100644 61e36849cf7cfa9f1f71b4a3964a4953e3e243d3 postcss.config.mjs
 100644 d83b31bd38f3519c63b1ae93e4d413b7fdcf8954 proxy.ts
 100755 - scripts/baixar-nexo.sh
@@ -1289,6 +1293,7 @@ manifest() {
 100644 1f8bd4db1f1f83ef73754de8cd3b5768e2b95cfe testes/decisoes.test.mjs
 100644 a855dfcec14616ad1656d69562094dc969d34b2f testes/dependencias.test.mjs
 100644 05bf34712725bf7eba2b3b3fefeecb81e0425721 testes/diario.test.mjs
+100644 2fc986645350ad31e0deeda951ddf39b6808a59d testes/documentacao.test.mjs
 100644 c35a45d38eedd3252abafb7a2bc4456829b7ca5e testes/e2e.cjs
 100644 219e377c120090cec006827af1cbdf3e6f88f0bd testes/email.test.mjs
 100644 4f1fe46d39db60ad15393b3037b74adaced589ad testes/exemplo.test.mjs
@@ -1312,6 +1317,7 @@ manifest() {
 100644 ac8c857c070d41697de9b5203a8cdcbbe2ca4630 testes/radar.test.mjs
 100644 d7271f1838ce57c58c428f9e5daf192a726ae247 testes/resumo-periodo.test.mjs
 100644 44e9a38dc1ddb2b50b07a5f7135ebdc51858c5c6 testes/reuniao.test.mjs
+100644 a74ed031541de1d74aebe6b75dfef4c2412bae99 testes/rodar-testes.mjs
 100644 57ed58418fdad4ea4758af1687333383068067af testes/semear.mjs
 100644 aaca604246285b2c27c2c2e26ee99ceecee9bfab testes/tags.test.mjs
 100644 bb1da9e08c6eda37d93d54f75aa182fa1bf1e938 testes/tempo-status.test.mjs
