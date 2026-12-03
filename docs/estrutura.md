@@ -23,7 +23,7 @@ app/
   conquistas/page.tsx     conquistas: nível, XP, meta do dia e conquistas (gamificação)
   paginas/page.tsx        documentação: explorador em árvore, abas, página aberta e as visões Quadro e Lista
   radar/page.tsx          radar das frentes: saúde de cada assunto, linha de prazos e status em texto
-  perguntar/page.tsx      perguntar ao Nexo: trechos do histórico, prompt com fontes e resposta com citações
+  perguntar/page.tsx      perguntar ao Copilot (3.33): conversas sobre as tarefas escolhidas, com fontes, resposta em JSON e levar para a tarefa (?c=<conversa>, ?tarefa=<id>, ?q=)
   prompts/page.tsx        estúdio de prompts (3.29, 3.30): lista com busca, tags e ordem, o prompt aberto (EditorDePrompt), galeria de modelos, importar (?p=<id>&modo=, ?p=novo)
   pessoas/page.tsx        pessoas envolvidas e detalhe (?p=Nome)
   links/page.tsx          banco de links e arquivos
@@ -48,6 +48,7 @@ app/
     jornada/     PUT   { items, revEsperada }   (rotina e ponto: cada id tem que ser uma data de verdade ou "config")
     assuntos/    PUT   { items, revEsperada }   (falar com: assuntos para a próxima conversa com cada pessoa)
     prompts/     PUT   { items, revEsperada }   (biblioteca de prompts, 3.29; ids validados, removidos vão pra lixeira)
+    conversas/   PUT   { items, revEsperada }   (conversas com o Copilot do Perguntar, 3.33; ids validados, removidas vão pra lixeira)
     transcricoes/ GET  as transcrições das páginas de vídeo, para a busca e o Perguntar (só leitura)
     midia/       POST  ?nome=<arquivo>, corpo cru → grava o vídeo em pedaços   GET ?p=<arquivo> ou ?pagina=<id> → toca, com Range
     arquivos/    POST  multipart "arquivo" → { arquivo, nomeArquivo, tamanho }
@@ -124,6 +125,10 @@ components/
                           Checklist (o checklist próprio da tarefa), ColarEmail (janela de colar um e-mail no registro) e Panorama (cartão da lateral, janela com as partes e gerar com prévia);
                           Texto.tsx (TextoRico) desenha Markdown; Diagrama.tsx desenha o bloco de código mermaid na leitura (3.29);
                           Timeline.tsx (a linha do tempo, com os cards que recolhem e os ícones do que têm dentro) e ExibicaoDaLinha.tsx (o botão e o balão de como mostrar os registros; 3.31)
+  perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
+                          Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
+                          Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
+                          LevarParaTarefa (a prévia do registro que vai para a linha do tempo) e pecas (SeloDaFonte, FonteCitadaChip, SeloConfianca, AvatarCopilot)
   pendencias/             tela de pendências: agrupamento e linhas
   notas/                  bloco de notas: EditorNota (grava sozinho) e OrganizarNota (prompt, JSON, prévia, aplicar)
   categorias/             cartões de categoria, emblema, ações e Escolher (useCriarCategoria, SeletorCategoria: escolher criando a que falta)
@@ -174,7 +179,9 @@ lib/
                           MODELOS_DE_PROMPT (funções puras)
   mermaid.ts              diagramas Mermaid: ehMermaid, diagramasDoMarkdown, svgAceitavel, svgComTamanho, mensagemDoErro, MODELOS_DE_DIAGRAMA (funções puras)
   exportar-paginas.ts     baixar páginas: lerPedidoDeExportacao, paginasParaBaixar, nomeDeArquivo, caminhosNoZip, documentoHtml, documentosDoPedido (funções puras)
-  perguntar.ts            perguntar ao Nexo: buscarFontes, promptPergunta, ligarFontes, paginaDaResposta, normalizarConsulta (funções puras)
+  perguntar.ts            perguntar ao Nexo: buscarFontes, fontesDasTarefas, fontesDeNovo, promptPergunta, ligarFontes, paginaDaResposta, normalizarConsulta (funções puras)
+  conversa.ts             conversa com o Copilot (3.33): montarTurno (o prompt de cada pergunta), lerRespostaDaConversa (o JSON colado, tolerante),
+                          comPergunta, comResposta, registroDaResposta, tarefaSugeridaParaLevar, grupos e busca da lista, rascunhos da tela (funções puras)
   integridade.ts          verificação de integridade: verificarIntegridade(dados, inventário da pasta) (função pura)
   radar.ts                radar das frentes: montarRadar (saúde, números, movimento, prazos, espera média) e textoDoRadar (função pura)
   decisoes.ts             registro de decisões: decisoesDe, filtrarDecisoes, decisoesPorMes, textoDasDecisoes (funções puras)
@@ -238,6 +245,7 @@ testes/jogo.test.mjs      testes da gamificação: XP, níveis, meta do dia, con
 testes/ligacoes.test.mjs  testes dos links internos e das citações (node testes/ligacoes.test.mjs)
 testes/reuniao.test.mjs   testes do modo reunião (node testes/reuniao.test.mjs)
 testes/perguntar.test.mjs testes de "Perguntar ao Nexo" (node testes/perguntar.test.mjs)
+testes/conversa.test.mjs  testes da conversa com o Copilot: prompt de cada pergunta, leitura do JSON colado, registro levado para a tarefa, lista e rascunhos
 testes/radar.test.mjs     testes do Radar das frentes (node testes/radar.test.mjs)
 testes/integridade.test.mjs testes da verificação de integridade (node testes/integridade.test.mjs)
 testes/paginas.test.mjs   testes da árvore de páginas, do sumário, da busca e dos modelos (node testes/paginas.test.mjs)

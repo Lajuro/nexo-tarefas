@@ -214,7 +214,7 @@ teste("o que vem do navegador é entrada não confiável: forma conferida, rota 
     ["F4", "tarefa", "", null],
   ]);
   assert.deepEqual(P.destinoDaChave("registro:t1:apagado", dados), { tipo: "registro", rota: "/tarefas/t1", interno: "nexo:tarefa/t1" });
-  assert.deepEqual(P.destinoDaChave("nota:n1", dados), { tipo: "nota", rota: "/notas?n=n1", interno: null });
+  assert.deepEqual(P.destinoDaChave("nota:n1", dados), { tipo: "nota", rota: "/notas?n=n1", interno: "nexo:nota/n1" }); // a folha tem link interno desde a 3.14 (a citação leva até ela)
   for (const mau of ["", "tarefa:", "tarefa:a/b", "x:t1", "registro:t1", "pagina:pg1:extra", "pessoa:nao-existe"]) assert.equal(P.destinoDaChave(mau, dados), null, mau);
 });
 

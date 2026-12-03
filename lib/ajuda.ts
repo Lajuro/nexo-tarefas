@@ -173,9 +173,17 @@ export const AJUDA: AjudaDaTela[] = [
   },
   {
     rota: "/perguntar", titulo: "Perguntar",
-    paraQue: "Acha a resposta no que você já registrou. O Nexo junta os trechos certos num prompt para o Copilot responder com base no seu histórico.",
-    como: ["Escreva a pergunta.", "Confira os trechos que o Nexo separou e copie o prompt.", "Cole no Copilot. A resposta cita de onde veio cada parte."],
-    mostrar: [],
+    paraQue: "Uma conversa com o Copilot sobre o seu trabalho. O Nexo junta o que você registrou das tarefas escolhidas num prompt, o Copilot responde só com isso, e a resposta volta para cá, pronta para ir para a linha do tempo.",
+    como: [
+      "Escolha as tarefas da conversa (ou pergunte sobre o Nexo inteiro) e escreva a pergunta. Enter manda e copia o prompt.",
+      "Cole no Copilot do navegador. Quando ele responder, copie a resposta pelo botão do bloco de código.",
+      "Volte e aperte Ctrl V em qualquer lugar da tela. A resposta chega com as fontes ligadas e as perguntas seguintes.",
+      "Levar para a tarefa mostra antes o que vai para a linha do tempo. Guardar como página vira conhecimento.",
+    ],
+    mostrar: [
+      { rotulo: "Sobre o que é a conversa", alvo: { rota: "/perguntar", seletor: "[data-slot=contexto-da-conversa]", titulo: "Sobre", texto: "As tarefas da conversa. Tudo o que está nelas vai como fonte; com Procurar também no resto do Nexo, o resto entra junto." } },
+      { rotulo: "O que vai para o Copilot", alvo: { rota: "/perguntar", seletor: "[data-slot=o-que-vai]", titulo: "O que vai", texto: "As fontes desta pergunta, numeradas como F1, F2... Dá para tirar alguma, trocar o tamanho e ver o prompt." } },
+    ],
     atalhos: [],
   },
   {

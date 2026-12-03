@@ -77,6 +77,8 @@ export interface Registro {
   referencia?: boolean;
   /** Minutos de uma sessão de foco registrada (0 ou ausente = não veio de uma sessão). */
   duracaoMin?: number;
+  /** Conversa com o Copilot de onde este registro nasceu (3.33). Só existe quando há. */
+  conversaId?: string;
   alteracoes?: {
     status?: Alteracao<string>;
     prioridade?: Alteracao<number>;
@@ -518,6 +520,119 @@ export interface VersaoDoPrompt {
 export const MAX_TEXTO_DO_PROMPT = 50_000;
 export const MAX_VERSOES_DO_PROMPT = 10;
 
+// ---------- conversas com o Copilot (3.33, conversas.json) ----------
+
+/**
+ * Uma fonte que foi mandada ao Copilot numa pergunta da conversa. Só o que a citação precisa para voltar a apontar
+ * para ela ("F3" leva ao registro): o trecho não fica guardado, e a rota é recalculada dos dados de agora.
+ */
+export interface FonteDaConversa {
+  /** "F1", "F2"... Vale para a conversa inteira: a numeração continua de uma pergunta para a outra. */
+  rotulo: string;
+  /** "registro:<tarefaId>:<registroId>", "tarefa:<id>", "pagina:<id>"... (as chaves de lib/perguntar.ts). */
+  chave: string;
+  titulo: string;
+  contexto: string;
+  data: string | null;
+}
+
+export interface PassoProposto {
+  texto: string;
+  responsavel: string;
+  prazo: string | null;
+}
+
+/** O que o Copilot sugeriu guardar na tarefa junto com a resposta. Nada disso vai para a tarefa sem a prévia. */
+export interface ParaATarefa {
+  titulo: string;
+  resumo: string;
+  decisoes: string[];
+  passos: PassoProposto[];
+  impedimentos: string[];
+}
+
+/** Onde uma resposta foi guardada (pode ser em mais de uma tarefa). */
+export interface LevadoPara {
+  tarefaId: string;
+  registroId: string;
+  em: string;
+}
+
+export type PapelNaConversa = "eu" | "copilot";
+export type ConfiancaDaResposta = "alta" | "media" | "baixa";
+export const CONFIANCAS: { id: ConfiancaDaResposta; nome: string }[] = [
+  { id: "alta", nome: "Confiança alta" },
+  { id: "media", nome: "Confiança média" },
+  { id: "baixa", nome: "Confiança baixa" },
+];
+
+export interface MensagemDaConversa {
+  id: string; // novoId("m")
+  papel: PapelNaConversa;
+  /** eu: a pergunta (texto puro); copilot: a resposta em Markdown, com as citações [F1]. */
+  texto: string;
+  /** Carimbo ISO. */
+  em: string;
+  /** eu: as fontes que foram NOVAS no prompt desta pergunta (as de antes continuam valendo). */
+  fontes?: FonteDaConversa[];
+  /** eu: o prompt mandou a conversa inteira de novo (o Copilot tinha perdido a conversa). */
+  recomecou?: boolean;
+  /**
+   * eu: o prompt copiado, só enquanto a resposta não chega (para copiar de novo em outro PC ou depois do F5).
+   * Sai quando a resposta chega: o prompt é conta, não dado.
+   */
+  prompt?: string;
+  /** copilot: a resposta como foi colada. */
+  bruta?: string;
+  /** copilot: "json" (seguiu o formato pedido) ou "livre" (veio em texto e foi mostrada como veio). */
+  formato?: "json" | "livre";
+  confianca?: ConfiancaDaResposta | null;
+  /** copilot: o que as fontes não responderam, segundo o Copilot. */
+  faltou?: string;
+  paraATarefa?: ParaATarefa | null;
+  /** copilot: perguntas que o Copilot sugeriu fazer em seguida (até 3). */
+  seguintes?: string[];
+  levadoPara?: LevadoPara[];
+  /** copilot: a página de conhecimento em que a resposta virou, se virou. */
+  paginaId?: string | null;
+  [extra: string]: unknown;
+}
+
+export type TamanhoDoContexto = "curto" | "medio" | "longo";
+export const TAMANHOS_DO_CONTEXTO: TamanhoDoContexto[] = ["curto", "medio", "longo"];
+
+/**
+ * Uma conversa com o Copilot sobre o trabalho (3.33, conversas.json): as perguntas, as respostas que voltaram e o
+ * contexto (as tarefas). Coleção nova e opcional, sem migração. A conversa é do usuário; o que vai para a tarefa
+ * passa pela prévia de "Levar para a tarefa" e vira um registro comum.
+ */
+export interface Conversa {
+  id: string; // novoId("cv")
+  titulo: string;
+  /** As tarefas sobre as quais se conversa: elas e o que está ligado a elas vão como fontes. */
+  tarefaIds: string[];
+  /** Procurar também no resto do Nexo. Sem tarefa, a conversa procura sempre em tudo. */
+  noNexo: boolean;
+  /** Ao procurar no resto do Nexo, só nesta categoria (null = em tudo). */
+  categoriaId: string | null;
+  /** Quanto texto das fontes vai em cada pergunta. */
+  tamanho: TamanhoDoContexto;
+  mensagens: MensagemDaConversa[];
+  fixada?: boolean;
+  criadaEm: string;
+  atualizadaEm: string;
+  [extra: string]: unknown;
+}
+
+export const MAX_MENSAGENS_DA_CONVERSA = 200;
+export const MAX_TAREFAS_DA_CONVERSA = 10;
+export const MAX_PERGUNTA_DA_CONVERSA = 4000;
+export const MAX_RESPOSTA_DA_CONVERSA = 40_000;
+export const MAX_BRUTA_DA_CONVERSA = 60_000;
+export const MAX_PROMPT_DA_CONVERSA = 300_000;
+/** As citações são F1 a F99 (a forma de lib/perguntar.ts): uma conversa manda no máximo 99 fontes. */
+export const MAX_FONTES_DA_CONVERSA = 99;
+
 /**
  * Assunto para levar a uma pessoa na próxima conversa (assuntos.json, 3.8): "falar com Fulano sobre X".
  * O nome fica como texto, como nos registros e passos; a ligação com o cadastro é feita na leitura.
@@ -761,6 +876,8 @@ export interface Dados {
   assuntos?: Colecao<AssuntoParaFalar>;
   /** Biblioteca de prompts (3.29). Ausente em dados lidos por código antigo: trate como vazio. */
   prompts?: Colecao<PromptGuardado>;
+  /** Conversas com o Copilot (3.33). Ausente em dados lidos por código antigo: trate como vazio. */
+  conversas?: Colecao<Conversa>;
   avisos: string[];
   /** Marca da pasta tirada antes desta leitura (3.27): ao voltar o foco, a interface relê só se ela mudou. */
   marca?: string;
@@ -859,6 +976,9 @@ export function normalizarRegistro(r: Partial<Registro>): Registro {
   // campo opcional: só vai para o arquivo quando tem algo (registro sem junção fica igual ao de antes)
   if (juntados.length) registro.passosJuntados = juntados;
   else delete registro.passosJuntados;
+  // a conversa de onde veio (3.33): o mesmo cuidado, e só um id que serve (ele vira parte de um endereço)
+  if (typeof r.conversaId === "string" && ID_VALIDO.test(r.conversaId)) registro.conversaId = r.conversaId;
+  else delete registro.conversaId;
   return registro;
 }
 
@@ -1306,6 +1426,110 @@ export function normalizarPromptGuardado(p: Partial<PromptGuardado>): PromptGuar
     variaveis: normalizarDefinicoes(p.variaveis),
     criadoEm: str(p.criadoEm) || agoraISO(),
     atualizadoEm: str(p.atualizadoEm) || agoraISO(),
+  };
+}
+
+// ---------- conversas (3.33): o que vem do disco, de um export ou da resposta do Copilot passa por aqui ----------
+
+const ID_DA_CHAVE = "[a-zA-Z0-9_-]{1,80}";
+/** A chave de uma fonte do Perguntar (lib/perguntar.ts usa a mesma): tipo e ids, nunca um caminho. */
+export const CHAVE_DE_FONTE = new RegExp(`^(?:registro:${ID_DA_CHAVE}:${ID_DA_CHAVE}|video:${ID_DA_CHAVE}:\\d{1,6}|(?:tarefa|pagina|nota|link|pessoa):${ID_DA_CHAVE})$`);
+export const ROTULO_DE_FONTE = /^F([1-9]\d?)$/;
+
+const linha = (v: unknown, max: number) => str(v).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const lista = <T,>(v: unknown, max: number, fn: (x: unknown) => T | null): T[] =>
+  (Array.isArray(v) ? v : []).map(fn).filter((x): x is T => x !== null).slice(0, max);
+
+export function normalizarFonteDaConversa(f: unknown): FonteDaConversa | null {
+  if (!f || typeof f !== "object") return null;
+  const x = f as Record<string, unknown>;
+  if (typeof x.rotulo !== "string" || !ROTULO_DE_FONTE.test(x.rotulo) || typeof x.chave !== "string" || !CHAVE_DE_FONTE.test(x.chave)) return null;
+  return { rotulo: x.rotulo, chave: x.chave, titulo: linha(x.titulo, 300), contexto: linha(x.contexto, 400), data: dataReal(x.data) ? x.data : null };
+}
+
+export function normalizarParaATarefa(p: unknown): ParaATarefa | null {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  const x = p as Record<string, unknown>;
+  const frase = (v: unknown) => { const s = linha(v, 1000); return s && !vazioDoPanorama(s) ? s : null; };
+  const out: ParaATarefa = {
+    titulo: linha(x.titulo, 200),
+    resumo: vazioDoPanorama(str(x.resumo)) ? "" : str(x.resumo).trim().slice(0, 3000),
+    decisoes: lista(x.decisoes, 20, frase),
+    passos: lista(x.passos, 20, (v) => {
+      const o = typeof v === "string" ? { texto: v } : v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+      const texto = o ? linha(o.texto, 500) : "";
+      if (!texto || vazioDoPanorama(texto)) return null;
+      const resp = linha(o!.responsavel, 120);
+      return { texto, responsavel: vazioDoPanorama(resp) ? "" : resp, prazo: dataDoPanorama(o!.prazo) };
+    }),
+    impedimentos: lista(x.impedimentos, 10, frase),
+  };
+  return out.titulo || out.resumo || out.decisoes.length || out.passos.length || out.impedimentos.length ? out : null;
+}
+
+export function normalizarMensagemDaConversa(m: Partial<MensagemDaConversa>): MensagemDaConversa {
+  const papel: PapelNaConversa = m.papel === "copilot" ? "copilot" : "eu";
+  const msg: MensagemDaConversa = {
+    ...m,
+    id: typeof m.id === "string" && ID_VALIDO.test(m.id) ? m.id : novoId("m"),
+    papel,
+    texto: str(m.texto).slice(0, papel === "eu" ? MAX_PERGUNTA_DA_CONVERSA : MAX_RESPOSTA_DA_CONVERSA),
+    em: str(m.em).slice(0, 40) || agoraISO(),
+  };
+  // os campos de cada lado só existem quando têm algo: a mensagem fica pequena no arquivo
+  const apagar = (...k: string[]) => k.forEach((c) => delete msg[c]);
+  if (papel === "eu") {
+    const fontes = lista(m.fontes, MAX_FONTES_DA_CONVERSA, normalizarFonteDaConversa);
+    if (fontes.length) msg.fontes = fontes; else apagar("fontes");
+    if (m.recomecou === true) msg.recomecou = true; else apagar("recomecou");
+    if (typeof m.prompt === "string" && m.prompt) msg.prompt = m.prompt.slice(0, MAX_PROMPT_DA_CONVERSA); else apagar("prompt");
+    apagar("bruta", "formato", "confianca", "faltou", "paraATarefa", "seguintes", "levadoPara", "paginaId");
+  } else {
+    if (typeof m.bruta === "string" && m.bruta) msg.bruta = m.bruta.slice(0, MAX_BRUTA_DA_CONVERSA); else apagar("bruta");
+    msg.formato = m.formato === "json" ? "json" : "livre";
+    const confianca = CONFIANCAS.find((c) => c.id === m.confianca)?.id;
+    if (confianca) msg.confianca = confianca; else apagar("confianca");
+    const faltou = str(m.faltou).trim().slice(0, 2000);
+    if (faltou && !vazioDoPanorama(faltou)) msg.faltou = faltou; else apagar("faltou");
+    const para = normalizarParaATarefa(m.paraATarefa);
+    if (para) msg.paraATarefa = para; else apagar("paraATarefa");
+    const seguintes = lista(m.seguintes, 3, (v) => { const s = linha(v, 300); return s && !vazioDoPanorama(s) ? s : null; });
+    if (seguintes.length) msg.seguintes = seguintes; else apagar("seguintes");
+    const levado = lista(m.levadoPara, 20, (v) => {
+      const x = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+      if (!x || typeof x.tarefaId !== "string" || !ID_VALIDO.test(x.tarefaId) || typeof x.registroId !== "string" || !ID_VALIDO.test(x.registroId)) return null;
+      return { tarefaId: x.tarefaId, registroId: x.registroId, em: str(x.em).slice(0, 40) || agoraISO() };
+    });
+    if (levado.length) msg.levadoPara = levado; else apagar("levadoPara");
+    if (typeof m.paginaId === "string" && ID_VALIDO.test(m.paginaId)) msg.paginaId = m.paginaId; else apagar("paginaId");
+    apagar("fontes", "recomecou", "prompt");
+  }
+  return msg;
+}
+
+export function normalizarConversa(c: Partial<Conversa>): Conversa {
+  const mensagens = (Array.isArray(c.mensagens) ? c.mensagens : [])
+    .filter((m): m is MensagemDaConversa => !!m && typeof m === "object")
+    .map(normalizarMensagemDaConversa)
+    .slice(-MAX_MENSAGENS_DA_CONVERSA);
+  // um id de mensagem repetido (cópia de conflito, export mexido à mão) ganha outro: a tela usa o id como chave
+  const vistos = new Set<string>();
+  for (const m of mensagens) {
+    if (vistos.has(m.id)) m.id = novoId("m");
+    vistos.add(m.id);
+  }
+  return {
+    ...c,
+    id: str(c.id) || novoId("cv"),
+    titulo: linha(c.titulo, 200) || linha(mensagens.find((m) => m.papel === "eu")?.texto, 80) || "Conversa",
+    tarefaIds: normalizarDependencias(c.tarefaIds).slice(0, MAX_TAREFAS_DA_CONVERSA),
+    noNexo: c.noNexo === true,
+    categoriaId: typeof c.categoriaId === "string" && ID_VALIDO.test(c.categoriaId) ? c.categoriaId : null,
+    tamanho: TAMANHOS_DO_CONTEXTO.includes(c.tamanho as TamanhoDoContexto) ? (c.tamanho as TamanhoDoContexto) : "medio",
+    mensagens,
+    fixada: c.fixada === true,
+    criadaEm: str(c.criadaEm) || agoraISO(),
+    atualizadaEm: str(c.atualizadaEm) || agoraISO(),
   };
 }
 

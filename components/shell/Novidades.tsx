@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
 import {
-  ArrowRight, BookText, FoldVertical, UsersRound, PenTool, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
+  ArrowRight, BookText, FoldVertical, UsersRound, PenTool, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, MessagesSquare, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.32";
+export const VERSAO_NOVIDADES = "3.33";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,13 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.33", icone: MessagesSquare, titulo: "Converse com o Copilot sobre as suas tarefas", texto: "O Perguntar virou uma conversa. Escolha as tarefas, pergunte, cole o prompt no Copilot e traga a resposta de volta com Ctrl V. Ela chega com as fontes ligadas, a confiança e as perguntas seguintes, e vai para a linha do tempo da tarefa depois de você conferir.", href: "/perguntar", rotulo: "Abrir Perguntar",
+    pontos: [
+      "Enter manda: o prompt já vai para a área de transferência. Da segunda pergunta em diante, só vai o que é novo.",
+      "A resposta volta em JSON: Ctrl V em qualquer lugar da tela, ou Colar o que copiei.",
+      "Levar para a tarefa mostra antes o título, as decisões e os passos, e os passos que já existem vêm desmarcados.",
+      "As conversas ficam guardadas, com fixar, renomear e busca. No menu da tarefa: Conversar sobre esta tarefa.",
+    ] },
   { versao: "3.32", icone: UsersRound, titulo: "Esperar mais de uma pessoa na mesma tarefa", texto: "Em Esperando quem?, cada pessoa é uma linha com o que você espera dela, e Mais alguém acrescenta outra. Cada uma tem a sua contagem de dias e os seus botões: Copiar cobrança, Cobrei hoje e Recebi.", href: "/tarefas", rotulo: "Abrir Tarefas",
     pontos: [
       "Mais alguém na janela, ou Esperar mais alguém... no menu da tarefa.",
@@ -299,7 +306,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "Prompt grande vai em partes no tamanho que o seu Copilot aceita, há um botão de colar a resposta e a tela Hoje repete menos.",
+          description: "O Perguntar virou uma conversa com o Copilot: pergunte sobre as tarefas, traga a resposta com Ctrl V e leve para a linha do tempo.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

@@ -244,6 +244,45 @@ export function gerarExemplo(hoje: string) {
       usos: 3, usadoEm: carimbo(-1), criadoEm: carimbo(-15), atualizadoEm: carimbo(-15),
     },
   ];
+  // ---------- uma conversa com o Copilot sobre a tarefa 1 (3.33), com a resposta já colada ----------
+  const registrosDe1 = (tarefas[0] as { registros: { id: string; titulo: string; data: string }[] }).registros;
+  const kickoff = registrosDe1.find((r) => r.titulo === "Kickoff com o squad")!;
+  const revisao = registrosDe1.find((r) => r.titulo === "Revisão dos primeiros resultados")!;
+  const contexto1 = "Onboarding do squad de Pagamentos na Ferramenta X, Ferramenta X";
+  const resposta1 = {
+    nexo: "conversa",
+    resposta: "Falta a **triagem dos 3 críticos**: foi a condição combinada na revisão para ligar o bloqueio [F3]. E, no começo, o bloqueio vale só para severidade crítica [F2].\n\nO que ainda está em aberto:\n- Agendar a sessão de triagem, com você, para hoje [F3]\n- Corrigir os críticos do checkout, com o Bruno [F3]\n- Montar o guia rápido de falso positivo, que ajuda na triagem [F3]",
+    confianca: "alta",
+    faltou: "As fontes não dizem quando o bloqueio deve ser ligado depois da triagem.",
+    para_a_tarefa: {
+      titulo: "O que falta para ligar o bloqueio", resumo: "Falta a triagem dos 3 críticos; o bloqueio começa só para severidade crítica.", decisoes: [],
+      proximos_passos: [{ texto: "Combinar a data para ligar o bloqueio depois da triagem", responsavel: "Eu", prazo: "" }], impedimentos: [],
+    },
+    perguntas_seguintes: ["Quem precisa estar na sessão de triagem?", "Escreva uma mensagem curta para a Marina com o que falta."],
+  };
+  const conversas = [
+    {
+      id: "cvex1", titulo: "O que falta para ligar o bloqueio no squad de Pagamentos?", tarefaIds: ["tex1"], noNexo: false, categoriaId: null, tamanho: "medio",
+      criadaEm: carimbo(-1, 16), atualizadaEm: carimbo(-1, 16),
+      mensagens: [
+        {
+          id: "mex1", papel: "eu", texto: "O que falta para ligar o bloqueio no squad de Pagamentos?", em: carimbo(-1, 16),
+          fontes: [
+            { rotulo: "F1", chave: "tarefa:tex1", titulo: "Tarefa: Onboarding do squad de Pagamentos na Ferramenta X", contexto: "Ferramenta X", data: null },
+            { rotulo: "F2", chave: `registro:tex1:${kickoff.id}`, titulo: kickoff.titulo, contexto: contexto1, data: kickoff.data },
+            { rotulo: "F3", chave: `registro:tex1:${revisao.id}`, titulo: revisao.titulo, contexto: contexto1, data: revisao.data },
+          ],
+        },
+        {
+          id: "mex2", papel: "copilot", em: carimbo(-1, 16), formato: "json", confianca: "alta",
+          texto: resposta1.resposta, faltou: resposta1.faltou,
+          paraATarefa: { titulo: resposta1.para_a_tarefa.titulo, resumo: resposta1.para_a_tarefa.resumo, decisoes: [], passos: [{ texto: resposta1.para_a_tarefa.proximos_passos[0].texto, responsavel: "Eu", prazo: null }], impedimentos: [] },
+          seguintes: resposta1.perguntas_seguintes,
+          bruta: "```json\n" + JSON.stringify(resposta1, null, 2) + "\n```",
+        },
+      ],
+    },
+  ];
   const assuntos = [
     { id: "asex1", pessoa: "Marina Souza", texto: "Combinar a data da sessão de triagem", tarefaId: "tex1", criadoEm: carimbo(-1), atualizadoEm: carimbo(-1) },
   ];
@@ -286,5 +325,6 @@ export function gerarExemplo(hoje: string) {
     jornada: colecao(jornada),
     assuntos: colecao(assuntos),
     prompts: colecao(prompts),
+    conversas: colecao(conversas),
   };
 }

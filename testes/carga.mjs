@@ -238,7 +238,7 @@ if (COM_TELAS) {
   await abrir("Diário", "/diario", "[data-slot=pagina]");
   await abrir("Radar", "/radar", "[data-slot=frente]");
   await abrir("Busca por um termo comum", "/busca?q=squad", "[data-slot=contagem]");
-  await abrir("Perguntar com a pergunta escrita", "/perguntar?q=" + encodeURIComponent("O que ficou decidido sobre o gate de bloqueio?"), "[data-slot=fonte]");
+  await abrir("Perguntar com a pergunta escrita", "/perguntar?q=" + encodeURIComponent("O que ficou decidido sobre o gate de bloqueio?"), "[data-slot=o-que-vai][data-fontes]:not([data-fontes='0'])");
   await abrir("Conquistas", "/conquistas", "[data-slot=xp]");
   await abrir("Pessoas", "/pessoas", "[data-slot=pagina]");
   // digitar na busca: cada tecla refaz a busca em tudo

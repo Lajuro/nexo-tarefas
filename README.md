@@ -82,6 +82,18 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.33: converse com o Copilot sobre as suas tarefas
+
+O **Perguntar** (`G U`) virou uma conversa. Continua sem API: o Nexo monta o prompt, você cola no Copilot do navegador e traz a resposta de volta.
+
+- **Sobre o que é a conversa.** Escolha uma ou mais tarefas (no começo da conversa, os cartões das tarefas mais à mão; depois, na barra **Sobre**). Tudo o que está nelas vai junto: os registros, os links, as páginas e as folhas ligadas. Sem tarefa, ou com **Procurar também no resto do Nexo**, a busca olha o Nexo inteiro. No menu da tarefa: **Conversar sobre esta tarefa**.
+- **Pergunte e aperte Enter.** O prompt já vai para a área de transferência. O botão "6 fontes novas" mostra o que vai (F1, F2...), deixa tirar alguma e ver o prompt. Da segunda pergunta em diante, só vai o que é novo, porque o Copilot lembra da conversa dele. Se ele perder a conversa, **Mandar tudo de novo** manda tudo, com os mesmos números.
+- **A resposta volta em JSON.** Quando o Copilot responder, copie pelo botão do bloco de código, volte ao Nexo e aperte **Ctrl V** em qualquer lugar da tela (ou **Colar o que copiei**). Se a resposta vier cortada ou sem o formato, **Pedir de novo no formato** copia o pedido certo; se for texto solto, **Usar assim mesmo**.
+- **A resposta chega organizada**: as citações viram etiquetas que levam à fonte, com a confiança (alta, média ou baixa), o que as fontes não responderam e até três perguntas para seguir a conversa com um clique.
+- **Levar para a tarefa.** Abre uma prévia do que vai para a linha do tempo: a tarefa (a da conversa, ou a mais citada na resposta), o tipo, o título, o resumo, as decisões, os próximos passos com responsável e prazo, e os impedimentos. Os passos que já estão em aberto na tarefa vêm desmarcados. O registro mostra de qual conversa veio. **Guardar como página** vira página de conhecimento.
+- **As conversas ficam guardadas** na pasta de dados, à esquerda da tela, por data, com fixar, renomear, excluir (vai para a lixeira) e busca. O que você está escrevendo fica no navegador até mandar, e a pergunta que espera resposta sobrevive ao F5.
+- **Seus dados de antes continuam iguais**: a pergunta e a resposta que estavam na tela antiga viram a primeira conversa.
+
 ## 3.32: esperar mais de uma pessoa na mesma tarefa
 
 - **Uma tarefa pode esperar várias pessoas, cada uma sobre um assunto.** Na janela **Esperando quem?**, cada pessoa é uma linha: quem ficou de responder e o que você está esperando dela. **Mais alguém** acrescenta outra; o X tira. Também pelo menu da tarefa: **Esperar mais alguém...**.
@@ -502,6 +514,8 @@ Em **Radar** (`G F`) cada categoria aparece com a saúde calculada na hora:
 Cada cartão diz o porquê, mostra o movimento das últimas 8 semanas e o próximo prazo. Embaixo, a linha de **prazos das próximas semanas** (tarefas, passos e lembretes de voltar, por categoria). **Copiar status** gera um texto simples para mandar ao gestor, só com o que está registrado, sem IA.
 
 ## Perguntar ao Nexo (2.13)
+
+Desde a 3.33 o Perguntar é uma conversa (ver acima); a busca dos trechos continua a mesma.
 
 Tem uma dúvida cuja resposta está em algum lugar do seu histórico? Em **Perguntar** (`G U`):
 

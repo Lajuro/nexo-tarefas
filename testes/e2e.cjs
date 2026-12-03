@@ -37,7 +37,8 @@
 // (próxima ação, reunião como campo do bloco da rotina, reuniões de hoje com pauta e modo reunião), as da 3.22 (boas-vindas,
 // primeiros passos, holofote e ajuda de cada tela; o exemplo em pasta separada é coberto pelo testes/api.sh), as da 3.18 (modelo de tarefa com
 // checklist, tarefa nova a partir de um e-mail), as da 3.29 (diagrama Mermaid, baixar páginas em HTML, .zip e PDF,
-// biblioteca de prompts com modelos, variáveis, conferência e melhorar com o Copilot) e tema escuro (pelo menu "Mais").
+// biblioteca de prompts com modelos, variáveis, conferência e melhorar com o Copilot), as da 3.33 (conversa com o Copilot no
+// Perguntar: mandar, colar o JSON com Ctrl V, F5, guardar como página, levar para a tarefa, pergunta seguinte e desistir) e tema escuro (pelo menu "Mais").
 
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -1790,49 +1791,111 @@ async function main() {
     }
   });
 
-  // ---------- perguntar ao Nexo ----------
-  await etapa("perguntar: achar os trechos, copiar o prompt, colar a resposta e guardar como página", async () => {
+  // ---------- perguntar: conversa com o Copilot ----------
+  await etapa("perguntar: conversar com o Copilot, colar a resposta em JSON, guardar como página e levar para a tarefa", async () => {
     await pg.locator("[data-slot=pagina] h1").first().click();
     await pg.keyboard.press("g");
     await pg.keyboard.press("u");
     await pg.waitForURL(/\/perguntar$/);
+    await pg.locator("[data-slot=comecar-conversa]").waitFor();
     const pergunta = "O que ficou decidido no alinhamento do onboarding?";
-    await pg.locator("[data-slot=pergunta]").fill(pergunta);
+    const campo = pg.locator("[data-slot=pergunta]");
+    await campo.fill(pergunta);
+    // F5 antes de mandar não perde a pergunta escrita
+    await pg.reload();
+    await campo.waitFor();
+    afirmar((await campo.inputValue()) === pergunta, "a pergunta escrita se perdeu no F5");
+    // o que vai para o Copilot: tirar uma fonte e pôr de volta
+    await pg.locator("[data-slot=o-que-vai]").click();
     const fonte = pg.locator(`[data-slot=fonte][data-chave^="registro:${idDoModelo}:"]`).first();
     await fonte.waitFor();
-    const rotulo = await fonte.getAttribute("data-rotulo");
+    const chave = await fonte.getAttribute("data-chave");
     const total = await pg.locator("[data-slot=fonte]").count();
-    // tirar uma fonte do prompt e pôr de volta
     if (total > 1) {
-      const outra = pg.locator(`[data-slot=fonte]:not([data-rotulo=${rotulo}])`).first();
+      const outra = pg.locator(`[data-slot=fonte]:not([data-chave="${chave}"])`).first();
       await outra.getByRole("checkbox").click();
       await pg.locator("[data-slot=fonte][data-fora]").waitFor();
-      afirmar((await pg.locator("[data-slot=resumo-fontes]").innerText()).startsWith(`${total - 1} de ${total}`), "a fonte desmarcada continuou contando no prompt");
+      afirmar((await pg.locator("[data-slot=o-que-vai]").getAttribute("data-fontes")) === String(total - 1), "a fonte tirada continuou contando no prompt");
       await outra.getByRole("checkbox").click();
+      await pg.locator("[data-slot=fonte][data-fora]").waitFor({ state: "detached" });
     }
-    await pg.locator("[data-slot=copiar-prompt-pergunta]").click();
+    const rotulo = await pg.locator(`[data-slot=fonte][data-chave="${chave}"]`).getAttribute("data-rotulo");
+    await pg.keyboard.press("Escape");
+    // Enter manda: a pergunta entra na conversa, o prompt vai para a área de transferência e a tela espera a resposta
+    await campo.press("Enter");
+    await pg.waitForURL(/\/perguntar\?c=/);
+    await pg.locator("[data-slot=pergunta-pendente]").waitFor();
     const prompt = await pg.evaluate(() => navigator.clipboard.readText());
-    afirmar(prompt.includes(`Pergunta: ${pergunta}`) && prompt.includes("SOMENTE as fontes") && prompt.includes(`[${rotulo}] Reunião: Alinhamento do onboarding`), "o prompt não tem a pergunta, as regras e a fonte");
-    afirmar(prompt.includes("Começar pelo squad de Pagamentos"), "o trecho da decisão não foi para o prompt");
-    // a resposta colada: citação vira link interno; HTML não é interpretado
-    const colada = pg.locator("[data-slot=resposta-colada]");
-    await colada.fill(`Ficou decidido começar pelo squad de Pagamentos [${rotulo}]. <img src=x onerror="window.__xss=1">`);
-    const resposta = pg.locator("[data-slot=resposta]");
+    afirmar(prompt.includes(`Minha pergunta: ${pergunta}`) && prompt.includes("SOMENTE as fontes") && prompt.includes(`[${rotulo}] Reunião: Alinhamento do onboarding`), "o prompt não tem a pergunta, as regras e a fonte");
+    afirmar(prompt.includes("Começar pelo squad de Pagamentos") && prompt.includes('"nexo": "conversa"'), "o prompt não tem o trecho da decisão ou o formato da resposta");
+    afirmar((await campo.inputValue()) === "", "o campo não ficou vazio depois de mandar");
+    let d = await dados();
+    afirmar(d.conversas.items.length === 1 && d.conversas.items[0].mensagens.length === 1 && d.conversas.items[0].mensagens[0].fontes.some((f) => f.chave === chave && f.rotulo === rotulo), "a pergunta não foi gravada na conversa com as fontes mandadas");
+    // colar o próprio prompt é recusado
+    await pg.locator("[data-slot=conversa]").click({ position: { x: 20, y: 20 } });
+    await pg.keyboard.press("Control+V");
+    await pg.locator("[data-slot=pergunta-pendente]").waitFor();
+    afirmar((await pg.locator("[data-slot=resposta-da-conversa]").count()) === 0, "o prompt colado de volta virou resposta");
+    // F5 com a pergunta esperando: ela continua esperando, com o prompt
+    await pg.reload();
+    await pg.locator("[data-slot=pergunta-pendente]").waitFor();
+    // a resposta em JSON, colada com Ctrl V em qualquer lugar da tela: a citação vira link interno; HTML não é interpretado
+    const json = "```json\n" + JSON.stringify({
+      nexo: "conversa",
+      resposta: `Ficou decidido começar pelo squad de Pagamentos [${rotulo}]. <img src=x onerror="window.__xss=1">`,
+      confianca: "alta",
+      faltou: "",
+      para_a_tarefa: { titulo: "Por onde começar o onboarding", resumo: "Começar pelo squad de Pagamentos.", decisoes: ["Começar pelo squad de Pagamentos"], proximos_passos: [{ texto: "Avisar o squad de Pagamentos", responsavel: "Marina", prazo: "" }], impedimentos: [] },
+      perguntas_seguintes: ["Quem vai avisar o squad?"],
+    }, null, 2) + "\n```";
+    await pg.evaluate((t) => navigator.clipboard.writeText(t), json);
+    await pg.locator("[data-slot=conversa]").click({ position: { x: 20, y: 20 } });
+    await pg.keyboard.press("Control+V");
+    const resposta = pg.locator("[data-slot=resposta-da-conversa]");
     await resposta.locator("[data-slot=link-interno]").first().waitFor();
     afirmar((await resposta.locator("img").count()) === 0 && !(await pg.evaluate(() => window.__xss)), "HTML da resposta colada foi interpretado");
     afirmar((await pg.locator("[data-slot=citada]").count()) === 1, "a fonte citada não apareceu na lista");
-    // F5 não perde a pergunta nem a resposta
+    afirmar((await pg.locator("[data-slot=pergunta-pendente]").count()) === 0, "a pergunta continuou esperando depois da resposta");
+    await pg.locator("[data-slot=confianca]").waitFor();
+    // F5 não perde a conversa
     await pg.reload();
-    await resposta.waitFor();
-    afirmar((await pg.locator("[data-slot=pergunta]").inputValue()) === pergunta, "a pergunta se perdeu no F5");
+    await resposta.locator("[data-slot=link-interno]").first().waitFor();
+    // guardar como página
     await pg.locator("[data-slot=guardar-resposta]").click();
-    await pg.locator("[data-slot=editor-pagina]").waitFor();
-    const d = await dados();
+    await ateOsDados((x) => x.paginas.items.some((p) => p.titulo === pergunta), "a resposta não virou página");
+    d = await dados();
     const pagina = d.paginas.items.find((x) => x.titulo === pergunta);
-    afirmar(pagina && pagina.texto.includes(`[${rotulo}](nexo:tarefa/${idDoModelo})`) && pagina.texto.includes("**Fontes**"), "a resposta não virou página com as fontes ligadas");
+    afirmar(pagina.texto.includes(`[${rotulo}](nexo:tarefa/${idDoModelo})`) && pagina.texto.includes("**Fontes**"), "a página não tem as fontes ligadas");
     afirmar(!pagina.texto.includes("<img"), "o HTML colado foi gravado sem escapar na página");
-    const guardado = await pg.evaluate(() => JSON.parse(localStorage.getItem("nexo:pergunta") || "{}"));
-    afirmar(!guardado.resposta && !guardado.pergunta, "a consulta não foi limpa depois de guardar");
+    await pg.locator(`[data-slot=levado] a[href="/paginas?p=${pagina.id}"]`).waitFor();
+    // levar para a tarefa: a tarefa mais citada já vem escolhida, com a decisão e o passo sugeridos
+    await pg.locator("[data-slot=levar-para-tarefa]").click();
+    const janela = pg.locator("[data-slot=levar-para-tarefa-janela]");
+    await janela.waitFor();
+    await janela.locator("[data-slot=decisoes-sugeridas] input").first().waitFor();
+    afirmar((await janela.locator("[data-slot=decisoes-sugeridas] input").first().inputValue()) === "Começar pelo squad de Pagamentos", "a decisão sugerida não veio na prévia");
+    afirmar((await janela.getByRole("combobox", { name: "Tarefa" }).innerText()).includes(d.tarefas.find((t) => t.id === idDoModelo).titulo), "a tarefa mais citada não veio escolhida");
+    await pg.locator("[data-slot=guardar-na-tarefa]").click();
+    await ateOsDados((x) => x.tarefas.some((t) => t.id === idDoModelo && t.registros.some((r) => r.conversaId)), "a resposta não foi para a linha do tempo da tarefa");
+    d = await dados();
+    const reg = d.tarefas.find((t) => t.id === idDoModelo).registros.find((r) => r.conversaId);
+    afirmar(reg.conversaId === d.conversas.items[0].id && reg.titulo === "Por onde começar o onboarding" && reg.decisoes.includes("Começar pelo squad de Pagamentos"), "o registro levado não tem a conversa, o título e a decisão");
+    afirmar(reg.proximosPassos.some((x) => x.texto === "Avisar o squad de Pagamentos" && x.responsavel === "Marina"), "o passo sugerido não foi para o registro");
+    await pg.locator(`[data-slot=levado] a[href="/tarefas/${idDoModelo}?r=${reg.id}"]`).waitFor();
+    // a pergunta seguinte: manda só a continuação, e o registro levado não volta como fonte nova
+    await pg.locator("[data-slot=seguinte]").first().click();
+    afirmar((await campo.inputValue()) === "Quem vai avisar o squad?", "a pergunta seguinte não foi para o campo");
+    await campo.press("Enter");
+    await pg.locator("[data-slot=pergunta-pendente]").waitFor();
+    const segundo = await pg.evaluate(() => navigator.clipboard.readText());
+    afirmar(segundo.startsWith("Continuando a nossa conversa") && !segundo.includes(`[${rotulo}] Reunião`), "a segunda pergunta mandou o prompt inteiro de novo");
+    d = await dados();
+    afirmar(!(d.conversas.items[0].mensagens.at(-1).fontes || []).some((f) => f.chave === `registro:${idDoModelo}:${reg.id}`), "o registro levado voltou como fonte da mesma conversa");
+    // desistir devolve a pergunta para o campo
+    await pg.locator("[data-slot=pergunta-pendente]").getByRole("button", { name: "Desistir" }).click();
+    await pg.locator("[data-slot=pergunta-pendente]").waitFor({ state: "detached" });
+    afirmar((await campo.inputValue()) === "Quem vai avisar o squad?", "desistir não devolveu a pergunta para o campo");
+    await ateOsDados((x) => x.conversas.items[0].mensagens.length === 2, "desistir não tirou a pergunta da conversa");
   });
 
   // ---------- radar das frentes ----------
@@ -3435,7 +3498,7 @@ async function main() {
   await etapa("3.22: ajuda desta tela (tecla ?) e mostrar na tela em cada tela que tem alvo", async () => {
     const ajuda = pg.locator("[data-slot=ajuda]");
     const idDaTarefa = (await dados()).tarefas.find((t) => t.status !== "concluida").id;
-    const telas = [["/", "/"], ["/tarefas", "/tarefas"], [`/tarefas/${idDaTarefa}`, "/tarefas/[id]"], ["/rotina", "/rotina"], ["/pendencias", "/pendencias"], ["/categorias", "/categorias"]];
+    const telas = [["/", "/"], ["/tarefas", "/tarefas"], [`/tarefas/${idDaTarefa}`, "/tarefas/[id]"], ["/rotina", "/rotina"], ["/pendencias", "/pendencias"], ["/categorias", "/categorias"], ["/perguntar", "/perguntar"]];
     let mostrados = 0;
     for (const [endereco, rota] of telas) {
       await pg.goto(B + endereco);

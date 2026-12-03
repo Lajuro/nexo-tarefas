@@ -568,6 +568,32 @@ checa "prompt removido vai para a lixeira" 'Para apagar' "$(cat "$TMP/dados/_lix
 checa "prompt: gravar só o título não apaga o texto (mescla com o disco)" 'Resuma {{texto}}' "$(cat "$TMP/dados/prompts.json")"
 checa "exportar inclui prompts" '"prompts": {' "$(curl -s $B/api/exportar)"
 
+# ---------- 3.33: conversas com o Copilot ----------
+checa "dados trazem conversas vazias" '"conversas":{"rev":0,"items":[]}' "$(curl -s $B/api/dados)"
+R=$(printf '%s' '{"items":[{"id":"cv1","titulo":"  Onboarding   do squad ","tarefaIds":["t1","../x","t1"],"tamanho":"enorme","mensagens":[{"id":"m1","papel":"sistema","texto":"O que ficou decidido?","fontes":[{"rotulo":"F1","chave":"tarefa:t1","titulo":"Tarefa"},{"rotulo":"F100","chave":"tarefa:t2"},{"rotulo":"F2","chave":"../../x"}]},{"id":"m2","papel":"copilot","texto":"Começar pelo squad [F1].","confianca":"certeza","levadoPara":[{"tarefaId":"../x","registroId":"r1"},{"tarefaId":"t1","registroId":"r1"}],"paginaId":"../p","fontes":[{"rotulo":"F3","chave":"tarefa:t3"}]}],"campoFuturo":"x"},{"id":"cv2","titulo":"Para apagar"}],"revEsperada":0}' | curl -s -X PUT $B/api/conversas -H "$J" --data-binary @-)
+checa "cria conversas" '"rev":1' "$R"
+checa "conversa: título aparado" '"titulo":"Onboarding do squad"' "$R"
+checa "conversa: tarefa com id torto ou repetida fica de fora" '"tarefaIds":["t1"]' "$R"
+checa "conversa: tamanho desconhecido vira medio" '"tamanho":"medio"' "$R"
+checa "conversa: papel desconhecido vira eu" '"papel":"eu"' "$R"
+checa "conversa: só fontes com rótulo e chave válidos" '"fontes":[{"rotulo":"F1","chave":"tarefa:t1","titulo":"Tarefa","contexto":"","data":null}]' "$R"
+checa "conversa: levado para tarefa com id torto fica de fora" '"levadoPara":[{"tarefaId":"t1","registroId":"r1"' "$R"
+checa "conversa preserva campo desconhecido" '"campoFuturo":"x"' "$R"
+naoTem() { # nome texto-que-não-pode-estar obtido
+  if [[ "$3" == *"$2"* ]]; then echo "FALHA $1 -> não podia ter '$2'"; FALHAS=$((FALHAS+1)); else echo "ok   $1"; fi
+}
+naoTem "conversa: confiança desconhecida fica de fora" '"certeza"' "$R"
+naoTem "conversa: página com id torto fica de fora" '"paginaId"' "$R"
+naoTem "conversa: resposta do Copilot não guarda fontes" '"tarefa:t3"' "$R"
+checa "conversas: recusa rev velha (409)" '409' "$(curl -s -o /dev/null -w '%{http_code}' -X PUT $B/api/conversas -H "$J" -d '{"items":[],"revEsperada":0}')"
+checa "conversas: recusa id inválido" 'inválid' "$(curl -s -X PUT $B/api/conversas -H "$J" -d '{"items":[{"id":"../x"}],"revEsperada":1}')"
+checa "conversas: CSRF, recusa Origin de outro site" '403' "$(curl -s -o /dev/null -w '%{http_code}' -X PUT $B/api/conversas -H "$J" -H 'Origin: https://evil.example' -d '{"items":[],"revEsperada":1}')"
+checa "conversas: recusa pedido de outra página aberta no navegador" '403' "$(curl -s -o /dev/null -w '%{http_code}' -X PUT $B/api/conversas -H "$J" -H 'Sec-Fetch-Site: cross-site' -d '{"items":[],"revEsperada":1}')"
+curl -s -X PUT $B/api/conversas -H "$J" -d '{"items":[{"id":"cv1","titulo":"Onboarding do squad"}],"revEsperada":1}' >/dev/null
+checa "conversa removida vai para a lixeira" 'Para apagar' "$(cat "$TMP/dados/_lixeira/"conversas-removidos-*.json 2>/dev/null)"
+checa "conversa: gravar só o título não apaga as mensagens (mescla com o disco)" 'Começar pelo squad' "$(cat "$TMP/dados/conversas.json")"
+checa "exportar inclui conversas" '"conversas": {' "$(curl -s $B/api/exportar)"
+
 # ---------- 3.29: baixar páginas em HTML e PDF ----------
 # Uma página com título que parece HTML, um anexo de imagem, um diagrama, um link para a filha e outro para fora.
 mkdir -p "$TMP/dados/arquivos/2026"

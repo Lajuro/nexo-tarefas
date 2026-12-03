@@ -10,7 +10,7 @@ import { quemSouEu } from "./prompts";
 import { type Fala, emTrechos, formatarTempo } from "./transcricao";
 import { resumoDoEstado, tarefasDoLink } from "./links";
 import { hrefInterno, paraTextoPlano } from "./texto-rico";
-import { type Dados, type Registro, type Tarefa, formatarData, hojeISO, nomeStatus, semAcento, tipoInfo } from "./tipos";
+import { CHAVE_DE_FONTE, type Dados, type Registro, type Tarefa, formatarData, hojeISO, nomeStatus, semAcento, tipoInfo } from "./tipos";
 
 export type TipoFonte = "registro" | "tarefa" | "pagina" | "nota" | "link" | "pessoa" | "video";
 
@@ -103,6 +103,8 @@ interface Candidata {
   peso: number;
   /** Para as dicas de intenção da pergunta. */
   tem?: { decisoes?: boolean; pendencias?: boolean; impedimentos?: boolean };
+  /** As tarefas a que esta fonte pertence ou serve (para a conversa sobre uma tarefa, 3.33). */
+  tarefas?: string[];
 }
 
 const buscaDoRegistro = (r: Registro) =>
@@ -175,7 +177,7 @@ function candidatas(dados: Dados, categoriaId: string | null): Candidata[] {
     const corpoTarefa = [...cab, paraTextoPlano(t.descricao), t.panoramaIA?.texto ? `Panorama (${formatarData(t.panoramaIA.geradoEm)}): ${paraTextoPlano(t.panoramaIA.texto)}` : ""].filter(Boolean).join("\n");
     out.push({
       tipo: "tarefa", chave: `tarefa:${t.id}`, titulo: `Tarefa: ${t.titulo}`, contexto: cat ? `categoria "${cat}"` : "", data: (t.atualizadaEm || t.criadaEm || "").slice(0, 10) || null,
-      rota: `/tarefas/${t.id}`, interno: hrefInterno("tarefa", t.id), corpo: corpoTarefa, peso: 1,
+      rota: `/tarefas/${t.id}`, interno: hrefInterno("tarefa", t.id), corpo: corpoTarefa, peso: 1, tarefas: [t.id],
       busca: [paraTextoPlano(t.descricao), paraTextoPlano(t.panoramaIA?.texto ?? ""), ...esperasDe(t).flatMap((e) => [e.quem, e.oQue]), t.tags.join(" "), textoDoChecklist(t)].join("\n"),
     });
     for (const r of t.registros) {
@@ -184,7 +186,7 @@ function candidatas(dados: Dados, categoriaId: string | null): Candidata[] {
       if (r.tipo === "marco" && !corpo) continue; // "Tarefa criada", "Status alterado": não respondem nada
       out.push({
         tipo: "registro", chave: `registro:${t.id}:${r.id}`, titulo: `${tipoInfo(r.tipo).nome}${r.titulo ? `: ${r.titulo}` : ""}`, contexto: ctx, data: r.data || null,
-        rota: `/tarefas/${t.id}?r=${r.id}`, interno: hrefInterno("tarefa", t.id), corpo, busca, peso: r.referencia ? 1.25 : 1,
+        rota: `/tarefas/${t.id}?r=${r.id}`, interno: hrefInterno("tarefa", t.id), corpo, busca, peso: r.referencia ? 1.25 : 1, tarefas: [t.id],
         tem: { decisoes: !!r.decisoes.trim(), pendencias: r.proximosPassos.some((p) => !p.feito), impedimentos: !!r.impedimentos.trim() || r.tipo === "impedimento" },
       });
     }
@@ -194,7 +196,7 @@ function candidatas(dados: Dados, categoriaId: string | null): Candidata[] {
     const cat = nomeCat(p.categoriaId);
     out.push({
       tipo: "pagina", chave: `pagina:${p.id}`, titulo: `Página: ${p.titulo || "sem título"}`, contexto: cat ? `categoria "${cat}"` : "", data: (p.atualizadaEm || "").slice(0, 10) || null,
-      rota: `/paginas?p=${p.id}`, interno: hrefInterno("pagina", p.id), corpo: paraTextoPlano(p.texto), peso: 1.15,
+      rota: `/paginas?p=${p.id}`, interno: hrefInterno("pagina", p.id), corpo: paraTextoPlano(p.texto), peso: 1.15, tarefas: p.tarefaIds ?? [],
     });
   }
   if (!categoriaId)
@@ -203,7 +205,8 @@ function candidatas(dados: Dados, categoriaId: string | null): Candidata[] {
       if (!corpo) continue;
       out.push({
         tipo: "nota", chave: `nota:${n.id}`, titulo: `Folha do bloco de notas${n.titulo ? `: ${n.titulo}` : ""}`, contexto: n.arquivadaEm ? "arquivada" : "", data: (n.atualizadaEm || "").slice(0, 10) || null,
-        rota: `/notas?n=${n.id}`, interno: null, corpo, peso: n.arquivadaEm ? 0.8 : 1, // a folha arquivada já virou registro: vale menos que ele
+        rota: `/notas?n=${n.id}`, interno: hrefInterno("nota", n.id), corpo, peso: n.arquivadaEm ? 0.8 : 1, // a folha arquivada já virou registro: vale menos que ele
+        tarefas: n.tarefaIds ?? [],
       });
     }
   for (const l of dados.links.items) {
@@ -213,7 +216,7 @@ function candidatas(dados: Dados, categoriaId: string | null): Candidata[] {
     const corpo = [l.descricao, l.url ?? l.nomeArquivo ?? "", l.tags.length ? `Tags: ${l.tags.join(", ")}` : "", l.estado ? `Status: ${resumoDoEstado(l)}` : ""].filter(Boolean).join("\n");
     out.push({
       tipo: "link", chave: `link:${l.id}`, titulo: `${l.tipo === "arquivo" ? "Documento" : "Link"}: ${l.titulo}`, contexto: ts.length ? ts.map((t) => `tarefa "${t.titulo}"`).join(", ") : "", data: (l.criadoEm || "").slice(0, 10) || null,
-      rota: "/links", interno: null, corpo, peso: 0.9,
+      rota: "/links", interno: null, corpo, peso: 0.9, tarefas: ts.map((t) => t.id),
     });
   }
   for (const p of dados.pessoas?.items ?? []) {
@@ -323,21 +326,8 @@ function prepararVideo(dados: Dados, transcricoes: { paginaId: string; falas: Fa
   return p;
 }
 
-export function buscarFontes(
-  pergunta: string,
-  dados: Dados,
-  opcoes: { categoriaId?: string | null; limite?: number; maxFontes?: number; hoje?: string; transcricoes?: { paginaId: string; falas: Fala[] }[] } = {},
-): ResultadoDaBusca {
-  const termos = termosDaPergunta(pergunta);
-  if (!termos.length) return { termos: [], fontes: [], deFora: 0 };
-  const limite = opcoes.limite ?? TAMANHOS.medio;
-  const maxFontes = opcoes.maxFontes ?? Math.max(6, Math.round(limite / 900));
-  const hoje = opcoes.hoje ?? hojeISO();
-  const base = preparar(dados, opcoes.categoriaId ?? null);
-  const video = opcoes.transcricoes?.length ? prepararVideo(dados, opcoes.transcricoes, opcoes.categoriaId ?? null) : null;
-  const todas = video ? [...base.todas, ...video.todas] : base.todas;
-  const normalizadas = video ? [...base.normalizadas, ...video.normalizadas] : base.normalizadas;
-
+/** A pontuação de cada candidata para as palavras da pergunta (null = não tem nenhuma palavra). */
+function pontuar(pergunta: string, termos: { palavra: string; radical: string }[], todas: Candidata[], normalizadas: Preparadas["normalizadas"], hoje: string) {
   // Em quantas fontes cada palavra aparece: palavra rara vale mais do que palavra que está em todo lugar.
   const emQuantas = termos.map((t) => normalizadas.filter((n) => contar(n.titulo, t.radical, 1) || contar(n.contexto, t.radical, 1) || contar(n.corpo, t.radical, 1)).length);
   const raridade = emQuantas.map((n) => Math.log(1 + todas.length / Math.max(1, n)));
@@ -350,49 +340,140 @@ export function buscarFontes(
     impedimentos: /\bimpedi|\bbloque|\btrav|\bproblema|\brisco/.test(p),
   };
 
-  const pontuadas = todas
-    .map((c, i) => {
-      const n = normalizadas[i];
-      let pontos = 0;
-      const achados: string[] = [];
-      termos.forEach((t, j) => {
-        const noTitulo = contar(n.titulo, t.radical, 1);
-        const noContexto = contar(n.contexto, t.radical, 1);
-        const noCorpo = contar(n.corpo, t.radical, 3);
-        if (!noTitulo && !noContexto && !noCorpo) return;
-        achados.push(t.palavra);
-        pontos += raridade[j] * (noCorpo + 3 * noTitulo + 1.5 * noContexto);
-      });
-      if (!achados.length) return null;
-      pontos *= (achados.length / termos.length) ** 1.5; // quem tem mais palavras da pergunta sobe
-      pontos *= c.peso;
-      if (c.data) pontos *= 1 + 0.2 * Math.max(0, 1 - Math.max(0, diasEntre(c.data, hoje)) / 365); // o recente desempata
-      if (c.tem && ((quer.decisoes && c.tem.decisoes) || (quer.pendencias && c.tem.pendencias) || (quer.impedimentos && c.tem.impedimentos))) pontos *= 1.3;
-      return { c, pontos, achados };
-    })
-    .filter((x): x is NonNullable<typeof x> => !!x)
-    .sort((a, b) => b.pontos - a.pontos || (b.c.data ?? "").localeCompare(a.c.data ?? "") || a.c.chave.localeCompare(b.c.chave));
+  return todas.map((c, i) => {
+    const n = normalizadas[i];
+    let pontos = 0;
+    const achados: string[] = [];
+    termos.forEach((t, j) => {
+      const noTitulo = contar(n.titulo, t.radical, 1);
+      const noContexto = contar(n.contexto, t.radical, 1);
+      const noCorpo = contar(n.corpo, t.radical, 3);
+      if (!noTitulo && !noContexto && !noCorpo) return;
+      achados.push(t.palavra);
+      pontos += raridade[j] * (noCorpo + 3 * noTitulo + 1.5 * noContexto);
+    });
+    if (!achados.length) return null;
+    pontos *= (achados.length / termos.length) ** 1.5; // quem tem mais palavras da pergunta sobe
+    pontos *= c.peso;
+    if (c.data) pontos *= 1 + 0.2 * Math.max(0, 1 - Math.max(0, diasEntre(c.data, hoje)) / 365); // o recente desempata
+    if (c.tem && ((quer.decisoes && c.tem.decisoes) || (quer.pendencias && c.tem.pendencias) || (quer.impedimentos && c.tem.impedimentos))) pontos *= 1.3;
+    return { c, pontos, achados };
+  });
+}
 
-  const melhor = pontuadas[0]?.pontos ?? 0;
-  const relevantes = pontuadas.filter((x) => x.pontos >= melhor * 0.12);
-  const radicais = termos.map((t) => t.radical);
-  const tetoPorFonte = Math.max(700, Math.round(limite / 5));
-
+/** Monta as fontes na ordem dada, recortando cada uma, até o tamanho escolhido. */
+function encher(ordem: { c: Candidata; pontos: number; achados: string[] }[], radicais: string[], limite: number, maxFontes: number, tetoDe: (c: Candidata) => number) {
   const fontes: Fonte[] = [];
   let usado = 0;
   let deFora = 0;
-  for (const x of relevantes) {
+  for (const x of ordem) {
     if (fontes.length >= maxFontes) { deFora++; continue; }
     const resto = limite - usado;
     if (resto < 250) { deFora++; continue; }
-    const trecho = recortar(x.c.corpo, radicais, Math.min(tetoPorFonte, resto));
+    const trecho = recortar(x.c.corpo, radicais, Math.min(tetoDe(x.c), resto));
     usado += trecho.length + x.c.titulo.length + x.c.contexto.length + 30;
     fontes.push({
       rotulo: `F${fontes.length + 1}`, tipo: x.c.tipo, chave: x.c.chave, titulo: x.c.titulo, contexto: x.c.contexto, data: x.c.data,
       trecho, rota: x.c.rota, interno: x.c.interno, pontos: Math.round(x.pontos * 100) / 100, termos: x.achados,
     });
   }
+  return { fontes, deFora };
+}
+
+export function buscarFontes(
+  pergunta: string,
+  dados: Dados,
+  opcoes: {
+    categoriaId?: string | null; limite?: number; maxFontes?: number; hoje?: string; transcricoes?: { paginaId: string; falas: Fala[] }[];
+    /** Chaves que não entram (a conversa já mandou, ou já vieram das tarefas dela). */
+    excluir?: ReadonlySet<string>;
+  } = {},
+): ResultadoDaBusca {
+  const termos = termosDaPergunta(pergunta);
+  if (!termos.length) return { termos: [], fontes: [], deFora: 0 };
+  const limite = opcoes.limite ?? TAMANHOS.medio;
+  const maxFontes = opcoes.maxFontes ?? Math.max(6, Math.round(limite / 900));
+  const hoje = opcoes.hoje ?? hojeISO();
+  const base = preparar(dados, opcoes.categoriaId ?? null);
+  const video = opcoes.transcricoes?.length ? prepararVideo(dados, opcoes.transcricoes, opcoes.categoriaId ?? null) : null;
+  const todas = video ? [...base.todas, ...video.todas] : base.todas;
+  const normalizadas = video ? [...base.normalizadas, ...video.normalizadas] : base.normalizadas;
+
+  const pontuadas = pontuar(pergunta, termos, todas, normalizadas, hoje)
+    .filter((x): x is NonNullable<typeof x> => !!x && !opcoes.excluir?.has(x.c.chave))
+    .sort((a, b) => b.pontos - a.pontos || (b.c.data ?? "").localeCompare(a.c.data ?? "") || a.c.chave.localeCompare(b.c.chave));
+
+  const melhor = pontuadas[0]?.pontos ?? 0;
+  const relevantes = pontuadas.filter((x) => x.pontos >= melhor * 0.12);
+  const tetoPorFonte = Math.max(700, Math.round(limite / 5));
+  const { fontes, deFora } = encher(relevantes, termos.map((t) => t.radical), limite, maxFontes, () => tetoPorFonte);
   return { termos: termos.map((t) => t.palavra), fontes, deFora };
+}
+
+/**
+ * As fontes de uma conversa sobre tarefas (3.33): cada tarefa escolhida, os registros dela e o que está ligado a ela
+ * (links, páginas e folhas). Diferente de buscarFontes, não precisa de palavra na pergunta ("Resuma a situação"):
+ * tudo da tarefa conta, e as palavras só decidem o que entra primeiro quando não cabe tudo. Sem palavras, valem os
+ * mais recentes. Saem na ordem de ler: as tarefas, depois o resto do mais antigo para o mais novo.
+ */
+export function fontesDasTarefas(
+  pergunta: string,
+  dados: Dados,
+  tarefaIds: readonly string[],
+  opcoes: { limite?: number; maxFontes?: number; hoje?: string; excluir?: ReadonlySet<string> } = {},
+): ResultadoDaBusca {
+  const ids = new Set(tarefaIds);
+  if (!ids.size) return { termos: [], fontes: [], deFora: 0 };
+  const termos = termosDaPergunta(pergunta);
+  const limite = opcoes.limite ?? TAMANHOS.medio;
+  const maxFontes = opcoes.maxFontes ?? Math.max(8, Math.round(limite / 700));
+  const hoje = opcoes.hoje ?? hojeISO();
+  const base = preparar(dados, null);
+  const dentro: number[] = [];
+  base.todas.forEach((c, i) => { if (c.tarefas?.some((id) => ids.has(id)) && !opcoes.excluir?.has(c.chave)) dentro.push(i); });
+  const todas = dentro.map((i) => base.todas[i]);
+  const pontos = termos.length ? pontuar(pergunta, termos, todas, dentro.map((i) => base.normalizadas[i]), hoje) : [];
+  const ordem = todas
+    .map((c, i) => pontos[i] ?? { c, pontos: 0, achados: [] as string[] })
+    .sort((a, b) =>
+      Number(b.c.tipo === "tarefa") - Number(a.c.tipo === "tarefa")
+      || b.pontos - a.pontos
+      || (b.c.data ?? "").localeCompare(a.c.data ?? "")
+      || a.c.chave.localeCompare(b.c.chave));
+  const ordemDeLer = (f: Fonte) => (f.tipo === "tarefa" ? 0 : 1);
+  const { fontes, deFora } = encher(ordem, termos.map((t) => t.radical), limite, maxFontes, (c) => Math.max(900, Math.round(limite / (c.tipo === "tarefa" ? 3 : 6))));
+  const tarefaPrimeiro = [...tarefaIds];
+  fontes.sort((a, b) =>
+    ordemDeLer(a) - ordemDeLer(b)
+    || (a.tipo === "tarefa" ? tarefaPrimeiro.indexOf(a.chave.slice(7)) - tarefaPrimeiro.indexOf(b.chave.slice(7)) : 0)
+    || (a.data ?? "").localeCompare(b.data ?? "")
+    || a.chave.localeCompare(b.chave));
+  fontes.forEach((f, i) => (f.rotulo = `F${i + 1}`));
+  return { termos: termos.map((t) => t.palavra), fontes, deFora };
+}
+
+/**
+ * As fontes de antes, com o texto de agora, para mandar de novo quando o Copilot perdeu a conversa (3.33). Cada uma
+ * mantém o rótulo que já tinha. A que não existe mais vai só com o título, avisando que sumiu.
+ */
+export function fontesDeNovo(
+  dados: Dados,
+  antigas: readonly { rotulo: string; chave: string; titulo: string; contexto: string; data: string | null }[],
+  opcoes: { pergunta?: string; limite?: number; transcricoes?: { paginaId: string; falas: Fala[] }[] } = {},
+): Fonte[] {
+  const limite = opcoes.limite ?? TAMANHOS.medio;
+  const base = preparar(dados, null);
+  const porChave = new Map(base.todas.map((c) => [c.chave, c]));
+  if (opcoes.transcricoes?.length) for (const c of prepararVideo(dados, opcoes.transcricoes, null).todas) porChave.set(c.chave, c);
+  const radicais = termosDaPergunta(opcoes.pergunta ?? "").map((t) => t.radical);
+  const teto = Math.max(500, Math.round(limite / Math.max(1, antigas.length)));
+  return antigas.map((f) => {
+    const c = porChave.get(f.chave);
+    return {
+      rotulo: f.rotulo, tipo: (c?.tipo ?? f.chave.split(":")[0]) as TipoFonte, chave: f.chave, titulo: c?.titulo ?? f.titulo, contexto: c?.contexto ?? f.contexto,
+      data: c?.data ?? f.data, trecho: c ? recortar(c.corpo, radicais, teto) : "(esta fonte não existe mais no Nexo)", rota: c?.rota ?? "", interno: c?.interno ?? null, pontos: 0, termos: [],
+    };
+  });
 }
 
 const cabecalhoDaFonte = (f: Pick<Fonte, "rotulo" | "titulo" | "contexto" | "data">) =>
@@ -491,7 +572,7 @@ export interface Consulta {
 export const CONSULTA_VAZIA: Consulta = { pergunta: "", categoriaId: "", tamanho: "medio", fora: [], resposta: "", perguntaCopiada: "", copiadas: [] };
 
 const ID = "[a-zA-Z0-9_-]{1,80}";
-const CHAVE = new RegExp(`^(?:registro:${ID}:${ID}|video:${ID}:\\d{1,6}|(?:tarefa|pagina|nota|link|pessoa):${ID})$`);
+const CHAVE = CHAVE_DE_FONTE;
 const texto = (x: unknown, max: number) => (typeof x === "string" ? x.slice(0, max) : "");
 
 /** A consulta vem do localStorage: só entra o que tem a forma certa. Rotas e links nunca são guardados, são recalculados. */
@@ -531,7 +612,7 @@ export function destinoDaChave(chave: string, dados: Dados): { tipo: TipoFonte; 
   if (tipo === "tarefa") return dados.tarefas.some((x) => x.id === a) ? { tipo, rota: `/tarefas/${a}`, interno: hrefInterno("tarefa", a) } : null;
   if (tipo === "pagina") return (dados.paginas?.items ?? []).some((x) => x.id === a) ? { tipo, rota: `/paginas?p=${a}`, interno: hrefInterno("pagina", a) } : null;
   if (tipo === "video") return (dados.paginas?.items ?? []).some((x) => x.id === a) ? { tipo, rota: `/paginas?p=${a}&t=${Number(b) || 0}`, interno: hrefInterno("pagina", a) } : null;
-  if (tipo === "nota") return (dados.notas?.items ?? []).some((x) => x.id === a) ? { tipo, rota: `/notas?n=${a}`, interno: null } : null;
+  if (tipo === "nota") return (dados.notas?.items ?? []).some((x) => x.id === a) ? { tipo, rota: `/notas?n=${a}`, interno: hrefInterno("nota", a) } : null;
   if (tipo === "link") return dados.links.items.some((x) => x.id === a) ? { tipo, rota: "/links", interno: null } : null;
   const pessoa = (dados.pessoas?.items ?? []).find((x) => x.id === a);
   return pessoa ? { tipo, rota: `/pessoas?p=${encodeURIComponent(pessoa.nome)}`, interno: hrefInterno("pessoa", pessoa.nome) } : null;

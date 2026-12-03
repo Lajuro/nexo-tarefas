@@ -14,7 +14,7 @@ import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRightLeft, BookMarked, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CodeXml, Ellipsis, ExternalLink, Gavel,
-  ImageIcon, Link2, ListChecks, type LucideIcon, NotebookPen, OctagonAlert, Paperclip, PenTool, Pencil, Plus, Sparkles, Table2, Timer, Trash2, Workflow,
+  ImageIcon, Link2, ListChecks, type LucideIcon, MessagesSquare, NotebookPen, OctagonAlert, Paperclip, PenTool, Pencil, Plus, Sparkles, Table2, Timer, Trash2, Workflow,
 } from "lucide-react";
 import { pedirMoverRegistro } from "@/components/MoverEJuntar";
 import { useNexo } from "@/components/Provider";
@@ -384,6 +384,15 @@ function CardRegistro({
                 <Link href={`/notas?n=${encodeURIComponent(r.notaId)}`} data-slot="registro-folha"
                   className="-ml-1.5 inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none sem-selecao hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
                   <NotebookPen className="size-3.5" /> Veio do bloco de notas: abrir a folha original
+                </Link>
+              </div>
+            )}
+
+            {r.conversaId && (
+              <div className="mt-2.5 px-4">
+                <Link href={`/perguntar?c=${encodeURIComponent(r.conversaId)}`} data-slot="registro-conversa"
+                  className="-ml-1.5 inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none sem-selecao hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
+                  <MessagesSquare className="size-3.5" /> Veio de uma conversa com o Copilot: abrir a conversa
                 </Link>
               </div>
             )}

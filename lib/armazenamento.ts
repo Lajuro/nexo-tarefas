@@ -5,9 +5,9 @@ import os from "node:os";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import {
-  AssuntoParaFalar, Categoria, Colecao, Dados, EstadoApp, ItemDaJornada, LinkDoc, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, ID_VALIDO,
+  AssuntoParaFalar, Categoria, Colecao, Conversa, Dados, EstadoApp, ItemDaJornada, LinkDoc, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, ID_VALIDO,
   agoraISO, hojeISO, slugify, normalizarCategoria, normalizarItemDaJornada, normalizarLink, normalizarModelo, normalizarNota, normalizarPagina, normalizarPessoa, normalizarTarefa,
-  normalizarAssunto, normalizarPromptGuardado, normalizarTime,
+  normalizarAssunto, normalizarConversa, normalizarPromptGuardado, normalizarTime,
 } from "./tipos";
 import {
   type ArquivoExportado, type DadosDaqui, type GrupoDaPrevia, type ModoDeImportacao, type ResumoDoGrupo,
@@ -31,6 +31,7 @@ import { tarefaParaMarkdown } from "./markdown";
   paginas.json           -> páginas de conhecimento (ausente = nenhuma)
   assuntos.json          -> assuntos para falar com alguém na próxima conversa (ausente = nenhum)
   prompts.json           -> biblioteca de prompts para o Copilot (ausente = nenhum)
+  conversas.json         -> conversas com o Copilot, do Perguntar (ausente = nenhuma)
   tarefas/<id>.json      -> uma tarefa por arquivo, com toda a timeline dentro
   arquivos/AAAA/...      -> documentos anexados (nunca são sobrescritos)
   markdown/*.md          -> espelho legível das tarefas (gerado, pode apagar)
@@ -43,10 +44,10 @@ import { tarefaParaMarkdown } from "./markdown";
 */
 
 /** Coleções gravadas como arquivo único { rev, items } na raiz da pasta de dados. */
-export const COLECOES = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts"] as const;
+export const COLECOES = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas"] as const;
 export type NomeColecao = (typeof COLECOES)[number];
 /** Coleções novas: cada item precisa ter id válido (ID_VALIDO) e único para ser gravado. */
-const COLECOES_COM_ID_ESTRITO: NomeColecao[] = ["pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts"];
+const COLECOES_COM_ID_ESTRITO: NomeColecao[] = ["pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas"];
 
 const CONFIG_DIR = path.join(os.homedir(), ".nexo");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
@@ -411,7 +412,8 @@ export async function lerTudo(): Promise<Dados> {
   const jornada = await lerColecao<ItemDaJornada>(dir, "jornada", normalizarItemDaJornada, avisos);
   const assuntos = await lerColecao<AssuntoParaFalar>(dir, "assuntos", normalizarAssunto, avisos);
   const prompts = await lerColecao<PromptGuardado>(dir, "prompts", normalizarPromptGuardado, avisos);
-  return { tarefas, categorias, links, pessoas, times, notas, modelos, paginas, jornada, assuntos, prompts, avisos };
+  const conversas = await lerColecao<Conversa>(dir, "conversas", normalizarConversa, avisos);
+  return { tarefas, categorias, links, pessoas, times, notas, modelos, paginas, jornada, assuntos, prompts, conversas, avisos };
 }
 
 /**

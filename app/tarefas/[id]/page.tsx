@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownNarrowWide, ArrowLeft, ArrowUpNarrowWide, Check, ChevronDown, Gavel, History, Pencil, Plus, Presentation, SearchX, Sparkles, Target, WandSparkles } from "lucide-react";
+import { ArrowDownNarrowWide, ArrowLeft, ArrowUpNarrowWide, Check, ChevronDown, Gavel, History, MessagesSquare, Pencil, Plus, Presentation, SearchX, Sparkles, Target, WandSparkles } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { useConfirmar } from "@/components/Raiz";
 import { BotaoMenuTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
@@ -20,7 +20,7 @@ import { ExibicaoDaLinhaDoTempo } from "@/components/tarefa/ExibicaoDaLinha";
 import { ItensNovoRegistro, Timeline } from "@/components/tarefa/Timeline";
 import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/controles";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menu";
 import { Dica } from "@/components/ui/popover";
 import { ehFocoHoje, semRegistro } from "@/lib/acoes";
 import { aberta, dataLocal } from "@/lib/lembretes";
@@ -257,6 +257,14 @@ function Conteudo() {
                   <span className="flex flex-col">
                     Preparar próxima reunião
                     <span className="text-xs text-muted-foreground">Pauta a partir do histórico e das pendências</span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => router.push(`/perguntar?tarefa=${encodeURIComponent(tarefa.id)}`)} className="items-start" data-acao="conversar">
+                  <MessagesSquare className="mt-0.5 !text-primary" />
+                  <span className="flex flex-col">
+                    Conversar sobre esta tarefa
+                    <span className="text-xs text-muted-foreground">Pergunte o que quiser; a resposta pode voltar para a linha do tempo</span>
                   </span>
                 </DropdownMenuItem>
               </DropdownMenuContent>

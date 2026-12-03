@@ -6,7 +6,7 @@ import { useHoje } from "./useHoje";
 import { oferecerDesfazer } from "./desfazer";
 import { definirMeusNomes } from "@/lib/lembretes";
 import { porPrefsDeLado, trazerPrefsDeVolta, usePref } from "@/lib/preferencias";
-import { AssuntoParaFalar, Categoria, Dados, EstadoApp, ItemDaJornada, LinkDoc, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, normalizarTarefa } from "@/lib/tipos";
+import { AssuntoParaFalar, Categoria, Dados, EstadoApp, ItemDaJornada, LinkDoc, Conversa, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, normalizarTarefa } from "@/lib/tipos";
 
 type Toast = { texto: string; tipo: "ok" | "erro" | "info" };
 
@@ -49,6 +49,8 @@ interface Ctx {
   salvarAssuntos: (fn: (items: AssuntoParaFalar[]) => AssuntoParaFalar[]) => Promise<boolean>;
   /** Biblioteca de prompts (prompts.json, 3.29). */
   salvarPrompts: (fn: (items: PromptGuardado[]) => PromptGuardado[]) => Promise<boolean>;
+  /** Conversas com o Copilot (conversas.json, 3.33). */
+  salvarConversas: (fn: (items: Conversa[]) => Conversa[]) => Promise<boolean>;
   enviarArquivo: (f: File) => Promise<{ arquivo: string; nomeArquivo: string; tamanho: number } | null>;
   /** Vídeo ou áudio: vai em pedaços para a pasta de dados, avisando o progresso (0 a 1). */
   enviarMidia: (f: File, aoProgresso?: (parte: number) => void) => Promise<{ arquivo: string; nomeArquivo: string; tamanho: number } | null>;
@@ -362,7 +364,7 @@ export function Provider({ children }: { children: ReactNode }) {
   );
 
   const salvarColecao = useCallback(
-    <T,>(nome: "categorias" | "links" | "pessoas" | "times" | "notas" | "modelos" | "paginas" | "jornada" | "assuntos" | "prompts", fn: (items: T[]) => T[]) =>
+    <T,>(nome: "categorias" | "links" | "pessoas" | "times" | "notas" | "modelos" | "paginas" | "jornada" | "assuntos" | "prompts" | "conversas", fn: (items: T[]) => T[]) =>
       enfileirar(nome, async () => {
         // Duas voltas no máximo: se a lista mudou em outro lugar (409), relê a pasta e aplica `fn` de novo sobre a
         // versão nova. As funções de mudança das coleções partem sempre da lista que recebem, então isso é seguro.
@@ -442,6 +444,11 @@ export function Provider({ children }: { children: ReactNode }) {
 
   const salvarPrompts = useCallback(
     (fn: (items: PromptGuardado[]) => PromptGuardado[]) => salvarColecao<PromptGuardado>("prompts", fn),
+    [salvarColecao],
+  );
+
+  const salvarConversas = useCallback(
+    (fn: (items: Conversa[]) => Conversa[]) => salvarColecao<Conversa>("conversas", fn),
     [salvarColecao],
   );
 
@@ -527,7 +534,7 @@ export function Provider({ children }: { children: ReactNode }) {
     <Contexto.Provider
       value={{
         estado, dados, erro, recarregar, criarTarefa, atualizarTarefa, atualizarComVolta, dadosAtuais, excluirTarefa, restaurarTarefa,
-        salvarCategorias, salvarLinks, salvarPessoas, salvarTimes, salvarNotas, salvarModelos, salvarPaginas, salvarJornada, salvarAssuntos, salvarPrompts, enviarArquivo, enviarMidia, toast, configurarPasta, entrarNoExemplo, sairDoExemplo, gravando, ultimaGravacao,
+        salvarCategorias, salvarLinks, salvarPessoas, salvarTimes, salvarNotas, salvarModelos, salvarPaginas, salvarJornada, salvarAssuntos, salvarPrompts, salvarConversas, enviarArquivo, enviarMidia, toast, configurarPasta, entrarNoExemplo, sairDoExemplo, gravando, ultimaGravacao,
       }}
     >
       {children}

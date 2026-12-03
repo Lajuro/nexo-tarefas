@@ -18,11 +18,11 @@
 
 import {
   ID_CONFIG_JORNADA, ID_VALIDO, dataReal, normalizarAssunto, normalizarCategoria, normalizarItemDaJornada, normalizarLink, normalizarModelo, normalizarNota,
-  normalizarPagina, normalizarPessoa, normalizarPromptGuardado, normalizarTarefa, normalizarTime,
+  normalizarPagina, normalizarConversa, normalizarPessoa, normalizarPromptGuardado, normalizarTarefa, normalizarTime,
 } from "./tipos";
 
 /** As coleções de arquivo único, na ordem em que a prévia mostra (as mesmas de COLECOES em lib/armazenamento.ts). */
-export const COLECOES_IMPORTAVEIS = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts"] as const;
+export const COLECOES_IMPORTAVEIS = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas"] as const;
 export type ColecaoImportavel = (typeof COLECOES_IMPORTAVEIS)[number];
 export type GrupoImportavel = "tarefas" | ColecaoImportavel;
 export const GRUPOS_IMPORTAVEIS: GrupoImportavel[] = ["tarefas", ...COLECOES_IMPORTAVEIS];
@@ -54,6 +54,7 @@ const NORMALIZAR: Record<GrupoImportavel, (x: Bruto) => Bruto> = {
   jornada: (x) => normalizarItemDaJornada(x as never) as unknown as Bruto,
   assuntos: (x) => normalizarAssunto(x as never) as Bruto,
   prompts: (x) => normalizarPromptGuardado(x as never) as Bruto,
+  conversas: (x) => normalizarConversa(x as never) as Bruto,
 };
 
 export interface ArquivoExportado {
@@ -151,7 +152,7 @@ export const mexidoEm = (x: Bruto): string => {
 export function tituloDoItem(grupo: GrupoImportavel, x: Bruto): string {
   const s = (k: string) => (typeof x[k] === "string" ? (x[k] as string).replace(/\s+/g, " ").trim() : "");
   const nome =
-    grupo === "tarefas" || grupo === "links" || grupo === "notas" || grupo === "paginas" || grupo === "prompts" ? s("titulo")
+    grupo === "tarefas" || grupo === "links" || grupo === "notas" || grupo === "paginas" || grupo === "prompts" || grupo === "conversas" ? s("titulo")
     : grupo === "assuntos" ? [s("pessoa"), s("texto")].filter(Boolean).join(": ")
     : grupo === "jornada" ? (x.id === ID_CONFIG_JORNADA ? "Configuração da jornada" : `Dia ${String(x.id).split("-").reverse().join("/")}`)
     : s("nome");

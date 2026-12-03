@@ -972,6 +972,168 @@ html[data-movimento="sutil"] * {
   --tw-exit-scale: 1 !important;
 }
 
+/* ---------- Perguntar: a conversa com o Copilot (3.33) ----------
+   Três efeitos, todos só de enfeite: a borda que gira na pergunta que espera a resposta, a resposta que se
+   revela de cima para baixo quando chega e o brilho que flutua atrás do começo da conversa. No movimento
+   "sutil" (ou com "reduzir movimento" do sistema) a borda só pulsa e a resposta só esmaece; em "nenhum",
+   nada se mexe (a regra geral zera as animações). */
+@property --nexo-giro {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --nexo-revela {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 112%;
+}
+[data-slot="pergunta-pendente"]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--nexo-giro),
+    transparent 0 55%,
+    color-mix(in oklch, var(--primary) 70%, transparent) 72%,
+    var(--primary) 80%,
+    transparent 92%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: nexo-giro 3.4s linear infinite;
+}
+@keyframes nexo-giro {
+  to {
+    --nexo-giro: 360deg;
+  }
+}
+[data-revelar] {
+  mask-image: linear-gradient(to bottom, #000 calc(var(--nexo-revela) - 12%), transparent var(--nexo-revela));
+  animation: nexo-revela 1.15s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+@keyframes nexo-revela {
+  from {
+    --nexo-revela: 0%;
+  }
+  to {
+    --nexo-revela: 112%;
+  }
+}
+@keyframes nexo-flutua {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(6%, -8%, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(-7%, 5%, 0) scale(0.96);
+  }
+}
+.nexo-orbe {
+  animation: nexo-flutua 14s ease-in-out infinite;
+}
+.nexo-orbe-2 {
+  animation: nexo-flutua 18s ease-in-out infinite reverse;
+}
+@keyframes nexo-ponto {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+.nexo-pontos > span {
+  animation: nexo-ponto 1.2s ease-in-out infinite;
+}
+.nexo-pontos > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.nexo-pontos > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes nexo-aparece {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nexo-pulso-borda {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+html[data-movimento="sutil"] [data-slot="pergunta-pendente"]::before {
+  --nexo-giro: 180deg;
+  animation: nexo-pulso-borda 2.4s ease-in-out infinite;
+}
+html[data-movimento="sutil"] [data-revelar] {
+  mask-image: none;
+  animation: nexo-aparece 0.4s ease both;
+}
+html[data-movimento="sutil"] .nexo-orbe,
+html[data-movimento="sutil"] .nexo-orbe-2,
+html[data-movimento="nenhum"] .nexo-orbe,
+html[data-movimento="nenhum"] .nexo-orbe-2 {
+  animation: none;
+}
+html[data-movimento="nenhum"] [data-revelar] {
+  mask-image: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="pergunta-pendente"]::before {
+    --nexo-giro: 180deg;
+    animation: nexo-pulso-borda 2.4s ease-in-out infinite;
+  }
+  [data-revelar] {
+    mask-image: none;
+    animation: nexo-aparece 0.4s ease both;
+  }
+  .nexo-orbe,
+  .nexo-orbe-2 {
+    animation: none;
+  }
+}
+/* As citações da resposta ([F2]) viram pílulas; a que está sob o mouse acende a fonte e vice-versa. */
+[data-slot="resposta-da-conversa"] a[data-citacao] {
+  display: inline-flex;
+  align-items: center;
+  height: 1.15rem;
+  min-width: 1.6rem;
+  justify-content: center;
+  margin: 0 0.1rem;
+  padding: 0 0.3rem;
+  border-radius: 0.375rem;
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  color: var(--primary-texto);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-decoration: none;
+  vertical-align: 0.1em;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+[data-slot="resposta-da-conversa"] a[data-citacao]:hover,
+[data-slot="resposta-da-conversa"] a[data-citacao][data-realcada] {
+  background: color-mix(in oklch, var(--primary) 22%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--primary) 30%, transparent);
+}
+
 /* Enquanto a largura da barra lateral é arrastada, nada de seleção de texto nem cursor piscando. */
 body:has([data-slot="lateral"][data-arrastando]) {
   cursor: col-resize;
