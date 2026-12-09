@@ -10,8 +10,9 @@
 
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, ArrowUp, Ellipsis, PencilLine, Plus, SquareCheckBig, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, PencilLine, Plus, Sparkles, SquareCheckBig, Trash2 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { Painel } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/controles";
@@ -23,7 +24,7 @@ import { itemRemovivel } from "@/lib/animacoes";
 import {
   checklistDe, comItemAlternado, comItemEditado, comItemMovido, comItensNoChecklist, itensDoTexto, progressoDoChecklist, semItemDoChecklist, textoDoItem, vagasNoChecklist,
 } from "@/lib/checklist";
-import { type ItemDoChecklist, MAX_ITENS_NO_CHECKLIST, MAX_TEXTO_DO_ITEM, type Tarefa } from "@/lib/tipos";
+import { type ItemDoChecklist, MAX_ITENS_NO_CHECKLIST, MAX_TEXTO_DO_ITEM, STATUS_ABERTOS, type Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
@@ -120,6 +121,16 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
     </motion.li>
   );
 
+  // O checklist é o "como fazer" da tarefa; quem não sabe por onde começar pede as etapas ao Copilot (3.35).
+  const montarComOCopilot = STATUS_ABERTOS.includes(tarefa.status) && !travado && (
+    <Dica texto="Não sabe por onde começar? Diga onde travou e o Copilot monta as etapas deste checklist">
+      <Button variant="ghost" size="icon-sm" data-slot="checklist-com-copilot" aria-label="Montar as etapas com o Copilot"
+        className="text-primary" onClick={() => pedirAssistente({ tipo: "destravar", tarefaId: tarefa.id })}>
+        <Sparkles />
+      </Button>
+    </Dica>
+  );
+
   // Painel vazio ocupa uma linha (3.12): sem itens, só o cabeçalho com o botão de começar.
   if (total === 0 && !adicionando) {
     return (
@@ -127,12 +138,15 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
         titulo="Checklist"
         icone={<SquareCheckBig />}
         acoes={
-          <Dica texto="Lista de conferência só desta tarefa: sem responsável nem prazo, e não aparece em Pendências">
-            <Button variant="ghost" size="sm" data-slot="comecar-checklist" disabled={travado}
-              onClick={() => { setAdicionando(true); setTimeout(() => campo.current?.focus(), 40); }}>
-              <Plus /> Adicionar
-            </Button>
-          </Dica>
+          <>
+            {montarComOCopilot}
+            <Dica texto="O seu como fazer desta tarefa: as etapas, na ordem, só para você. Sem responsável nem prazo, e não aparece em Pendências">
+              <Button variant="ghost" size="sm" data-slot="comecar-checklist" disabled={travado}
+                onClick={() => { setAdicionando(true); setTimeout(() => campo.current?.focus(), 40); }}>
+                <Plus /> Adicionar
+              </Button>
+            </Dica>
+          </>
         }
       />
     );
@@ -143,11 +157,16 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
       titulo="Checklist"
       icone={<SquareCheckBig />}
       corpoClassName="py-2.5"
-      acoes={total > 0 && (
-        <span data-slot="progresso-do-checklist" className={cn("px-1 text-xs tabular-nums", feitos === total ? "font-medium text-sucesso" : "text-muted-foreground")}>
-          {feitos} de {total}
-        </span>
-      )}
+      acoes={
+        <>
+          {total > 0 && (
+            <span data-slot="progresso-do-checklist" className={cn("px-1 text-xs tabular-nums", feitos === total ? "font-medium text-sucesso" : "text-muted-foreground")}>
+              {feitos} de {total}
+            </span>
+          )}
+          {montarComOCopilot}
+        </>
+      }
     >
       {total > 0 && <Progress valor={(feitos / total) * 100} className="mb-2 h-1" />}
       <ul className="flex flex-col">
@@ -162,7 +181,7 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
           maxLength={MAX_TEXTO_DO_ITEM * 4}
           data-slot="novo-item-do-checklist"
           aria-label="Novo item do checklist"
-          placeholder={total ? "Mais um item e Enter" : "O que precisa ser feito? Enter adiciona"}
+          placeholder={total ? "Mais uma etapa e Enter" : "Qual é a primeira etapa? Enter adiciona"}
           className="h-7 min-w-0 flex-1 px-1.5"
           onChange={(e) => setNovo(e.target.value)}
           onBlur={() => { if (!novo.trim() && total === 0) setAdicionando(false); }}

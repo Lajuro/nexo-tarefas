@@ -206,6 +206,26 @@ function contextos(d) {
     { nome: "melhorar-prompt", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=melhorar-prompt]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "criar-prompt-copilot", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=menu-da-biblioteca]").click(); await pg.getByRole("menuitem", { name: "Criar com o Copilot" }).click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "importar-prompts", rota: "/prompts?p=lstpr1", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=menu-da-biblioteca]").click(); await pg.locator("[data-slot=importar-prompts]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
+    // os assistentes do Copilot (3.35): as três janelas como abrem e a da semana com uma resposta colada, para os seletores de dia entrarem
+    { nome: "assistente-limpar", rota: "/pendencias", escopo: "dialogo", abrir: evento("nexo:assistente", { tipo: "limpar" }) },
+    { nome: "assistente-destravar", rota: `/tarefas/${t.id}`, escopo: "dialogo", abrir: evento("nexo:assistente", { tipo: "destravar", tarefaId: t.id }) },
+    { nome: "assistente-quebrar", rota: `/tarefas/${t.id}`, escopo: "dialogo", abrir: evento("nexo:assistente", { tipo: "quebrar", tarefaId: t.id }) },
+    {
+      nome: "assistente-semana", rota: "/", escopo: "dialogo",
+      abrir: async (pg) => {
+        await evento("nexo:assistente", { tipo: "semana" })(pg);
+        const j = pg.locator("[role=dialog]", { has: pg.locator("[data-slot=planejar-semana]") });
+        await j.getByRole("radio", { name: "Semana que vem" }).click();
+        await j.getByRole("button", { name: "Ver", exact: true }).click();
+        const prompt = await j.locator("[data-slot=previa-prompt]").innerText();
+        await j.getByRole("button", { name: "Esconder", exact: true }).click();
+        const ref = (/"ref": "([^"]+)"/.exec(prompt) || [])[1];
+        const dias = [...prompt.split("=== DIAS A PLANEJAR ===")[1].split("===")[0].matchAll(/^(\d{4}-\d{2}-\d{2}) /gm)].map((m) => m[1]);
+        const resposta = { nexo: "semana", ref, resumo: "Plano de teste.", dias: [{ data: dias[0], foco: [{ tarefa: "T1", o_que_fazer: "Começar", por_que: "É a primeira." }, { tarefa: "T2", o_que_fazer: "Seguir", por_que: "Vem depois." }] }], fica_para_depois: [], riscos: [] };
+        await j.locator("[data-slot=resposta-do-assistente]").fill("```json\n" + JSON.stringify(resposta) + "\n```");
+        await j.locator("[data-slot=foco-planejado]").first().waitFor();
+      },
+    },
     { nome: "importar-pessoas", rota: "/pessoas", escopo: "dialogo", abrir: async (pg) => { await pg.getByRole("button", { name: /Importar do Outlook/ }).first().click(); await pg.locator("[role=dialog]").first().waitFor(); } },
   ].filter((c) => !filtro || c.nome.includes(filtro));
 }

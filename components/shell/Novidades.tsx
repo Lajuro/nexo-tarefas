@@ -8,8 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import {
-  ArrowRight, BookText, FoldVertical, UsersRound, PenTool, DatabaseBackup, CalendarClock, Check, ChevronDown, ClipboardPaste, Telescope, Clapperboard, Component, Eye, FileAudio, FileSearch, FolderTree, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, Merge, MessageCircleQuestion, MessagesSquare, Navigation, MoonStar, Paintbrush, Palette, PanelTop, PencilLine, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Ticket, Undo2, WandSparkles, Waypoints, Workflow, Download, FormInput, type LucideIcon, Tags } from "lucide-react";
+import { ArrowRight, BookText, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -18,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.34";
+export const VERSAO_NOVIDADES = "3.35";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +32,27 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.35", icone: Compass, titulo: "Não sabe como seguir? O Copilot devolve um caminho", texto: "No menu Copilot da tarefa, Não sei como seguir pergunta onde você travou e o que já tentou, e a resposta volta como um caminho em etapas pequenas. As etapas entram no checklist da tarefa (o seu como fazer), o que depende de alguém vira passo e as perguntas vão para Para falar com a pessoa.", href: "/tarefas", rotulo: "Abrir uma tarefa",
+    pontos: [
+      "Menu Copilot da tarefa > Não sei como seguir. Os atalhos preenchem o motivo com um clique.",
+      "Etapas para você entram no checklist: é o como fazer, só seu. A primeira é a menor, para começar hoje.",
+      "O que depende de alguém vira passo, com responsável e prazo. O que já existe aparece avisado e não entra de novo.",
+      "O caminho inteiro fica num registro da linha do tempo. O que você escreveu não se perde se fechar no meio.",
+    ] },
+  { versao: "3.35", icone: Eraser, titulo: "Limpar as pendências com o Copilot", texto: "Em Pendências (todas as tarefas) ou no painel Pendências de uma tarefa, o Copilot olha os passos em aberto e propõe juntar os repetidos, reescrever os confusos, concluir o que o histórico diz que já foi feito e descartar o que não vale mais. Você marca proposta por proposta, e tudo tem Desfazer.", href: "/pendencias", rotulo: "Abrir Pendências",
+    pontos: [
+      "Juntar e Reescrever já vêm marcados; Concluir e Descartar você marca à mão.",
+      "O texto novo de um passo se ajusta na própria prévia, antes de aplicar.",
+      "Nada é apagado: o que sai fica guardado no registro, como em Juntar e Descartar.",
+    ] },
+  { versao: "3.35", icone: CalendarRange, titulo: "Planejar a semana e quebrar uma tarefa grande", texto: "Na tela Hoje, Planejar a semana manda ao Copilot as tarefas abertas e a sua rotina, e a resposta distribui o foco pelos dias (dá para trocar o dia de cada tarefa antes de aplicar). No menu Copilot da tarefa, Quebrar em tarefas menores cria as partes já ligadas na ordem certa.", href: "/", rotulo: "Abrir Hoje",
+    pontos: [
+      "Planejar a semana: em Próximos 7 dias. Cada tarefa vira foco no dia dela, e Ver o plano mostra o que fazer e por quê.",
+      "No dia, a tarefa aparece no Foco de hoje com a linha do plano.",
+      "Quebrar em tarefas menores: cada parte nasce com checklist, as dependências ligam a ordem e os passos mudam para a parte certa.",
+      "Na linha do tempo da original fica o registro da quebra e, em cada passo que mudou, o link para a tarefa nova.",
+      "Na paleta (Ctrl K): planejar a semana, limpar pendências, destravar e quebrar.",
+    ] },
   { versao: "3.34", icone: PencilLine, titulo: "Passos que você edita onde estão", texto: "Em Pendências e na página da tarefa, clique no texto de um passo para corrigir, troque o responsável na própria linha e, no menu do passo, descarte o que não vai ser feito (fica guardado no registro, com Restaurar). Dá para anotar um passo novo sem abrir um registro.", href: "/pendencias", rotulo: "Abrir Pendências",
     pontos: [
       "Clique no texto do passo para editar: Enter guarda, Esc desiste.",

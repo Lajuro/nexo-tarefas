@@ -271,7 +271,7 @@ function AcaoDoItem({ destino, podeVirar, aoVirar, aoIrPara }: { destino: Destin
   if (destino?.estado === "feito")
     return <span data-slot="passo-feito" className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-xs font-medium text-sucesso"><CircleCheck className="size-3.5" aria-hidden /> Feito</span>;
   if (destino?.estado === "descartado")
-    return <span data-slot="passo-descartado-no-panorama" className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-xs font-medium text-muted-foreground"><CircleSlash className="size-3.5" aria-hidden /> Descartado</span>;
+    return <span data-slot="passo-descartado-no-panorama" className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-xs font-medium text-muted-foreground"><CircleSlash className="size-3.5" aria-hidden /> {destino.passo.movidoPara ? "Em outra tarefa" : "Descartado"}</span>;
   if (!podeVirar) return null;
   return (
     <Dica texto="Cria este passo na tarefa (vai para Pendências)">
@@ -306,7 +306,7 @@ function OQueFaltaAgora({
                   <CircleSlash aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">
                     <span className="line-through decoration-muted-foreground/50">{d.passo.texto}</span>
-                    <span className="ml-1.5 text-xs">descartado</span>
+                    <span className="ml-1.5 text-xs">{d.passo.movidoPara ? "foi para outra tarefa" : "descartado"}</span>
                   </p>
                 </div>
               ) : (

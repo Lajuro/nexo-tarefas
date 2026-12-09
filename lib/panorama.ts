@@ -52,7 +52,7 @@ export interface PromptDoPanorama {
 const diasAtras = (n: number) => (n <= 0 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`);
 
 /** A linha do tempo no prompt, dentro do orçamento: inteira; se não couber, o mais antigo resumido; se ainda não couber, o mais antigo de fora. */
-function linhaDoTempoNoPrompt(regs: Registro[], orcamento: number) {
+export function linhaDoTempoNoPrompt(regs: Registro[], orcamento: number) {
   const linhas = regs.map((r) => ({ texto: linhaRegistro(r, true), resumido: false }));
   const tamanho = () => linhas.reduce((n, l) => n + l.texto.length + 2, 0);
   for (let i = 0; i < linhas.length - SEMPRE_INTEIROS && tamanho() > orcamento; i++) {
@@ -72,7 +72,7 @@ function linhaDoTempoNoPrompt(regs: Registro[], orcamento: number) {
 }
 
 /** O que a tarefa espera de fora: retorno de alguém, outras tarefas, chamados que a travam. */
-function esperasDaTarefa(t: Tarefa, tarefas: Tarefa[], links: LinkDoc[]) {
+export function esperasDaTarefa(t: Tarefa, tarefas: Tarefa[], links: LinkDoc[]) {
   const L: string[] = [];
   for (const e of esperasDe(t))
     L.push(`Esperando retorno${e.quem ? ` de ${e.quem}` : ""}${e.oQue ? `: ${e.oQue}` : ""} (desde ${formatarData(e.desde)}${e.cobradoEm ? `; última cobrança em ${formatarData(e.cobradoEm)}` : ""})`);
@@ -112,7 +112,7 @@ export function refDosPassos(t: Tarefa): string {
   return `n${(h >>> 0).toString(36)}`;
 }
 
-function passosNoPrompt(t: Tarefa, hoje: string) {
+export function passosNoPrompt(t: Tarefa, hoje: string) {
   const ab = apelidosDosPassos(t);
   if (!ab.length) return "Nenhum";
   return ab

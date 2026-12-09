@@ -4517,6 +4517,235 @@ async function main() {
     await ateOsDados((x) => (x.tarefas.find((t) => t.id === ID).registros[0].passosDescartados || []).some((p) => p.id === "ppl1"), "descartar em Pendências não guardou o passo");
   });
 
+  await etapa("3.35: assistentes do Copilot (limpar pendências, destravar, quebrar a tarefa e planejar a semana)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const agora = new Date().toISOString();
+    const d0 = new Date();
+    const hoje = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
+    const criar = async (t) => afirmar((await pg.request.put(`${B}/api/tarefas/${t.id}`, { headers: J, data: { tarefa: { rev: 0, descricao: "", categoriaId: null, tags: [], criadaEm: agora, atualizadaEm: agora, ...t }, revEsperada: null } })).ok(), `não consegui criar ${t.id}`);
+    const registro = (id, titulo, passos, extra = {}) => ({ id, tipo: "reuniao", data: hoje, titulo, participantes: ["Bruno"], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", criadoEm: agora, atualizadoEm: agora, proximosPassos: passos, ...extra });
+    const passo = (id, texto, responsavel = "") => ({ id, texto, feito: false, responsavel });
+    const aTarefa = async (id) => (await dados()).tarefas.find((t) => t.id === id);
+    // a janela inteira (com o rodapé, que fica fora do corpo), achada pelo corpo dela
+    const janela = (slot) => pg.locator("[role=dialog]", { has: pg.locator(`[data-slot=${slot}]`) });
+    // o prompt é lido da prévia ("Ver"), que mostra o texto inteiro mesmo quando ele vai em partes
+    const oPrompt = async (slot) => {
+      const j = janela(slot);
+      await j.getByRole("button", { name: "Ver", exact: true }).click();
+      const texto = await j.locator("[data-slot=previa-prompt]").innerText();
+      await j.getByRole("button", { name: "Esconder", exact: true }).click();
+      return texto;
+    };
+    const aRef = (prompt) => (/"ref": "([^"]+)"/.exec(prompt) || [])[1];
+    const colar = async (slot, obj) => janela(slot).locator("[data-slot=resposta-do-assistente]").fill(typeof obj === "string" ? obj : "Claro! Aqui está:\n```json\n" + JSON.stringify(obj, null, 2) + "\n```");
+    const previa = (slot) => janela(slot).locator("[data-slot=previa-do-assistente]");
+
+    // ---------- limpar pendências ----------
+    const L = "te2elimpar";
+    await criar({
+      id: L, titulo: "Limpeza no e2e", status: "em_andamento", prioridade: 6, prazo: null,
+      registros: [
+        registro("rlp1", "Kickoff", [passo("plp1", "Pedir acesso ao ambiente de testes", "Bruno"), passo("plp2", "Solicitar o acesso ao ambiente", "Bruno"), passo("plp3", "ver isso"), passo("plp4", "Enviar o cronograma"), passo("plp5", "Montar a planilha antiga")]),
+      ],
+    });
+    await pg.goto(`${B}/tarefas/${L}`);
+    await pg.locator("[data-slot=tarefa-lateral] [data-slot=limpar-com-copilot]").click();
+    await previa("limpar-pendencias").and(pg.locator("[data-estado=vazia]")).waitFor();
+    afirmar(await janela("limpar-pendencias").locator("[data-slot=aplicar-limpeza]").isDisabled(), "aplicar tinha que estar desligado sem resposta");
+    const pl = await oPrompt("limpar-pendencias");
+    afirmar(pl.includes("[P1] Pedir acesso ao ambiente de testes") && pl.includes("[P5] Montar a planilha antiga") && pl.includes('"nexo": "limpeza"') && aRef(pl), "o prompt da limpeza não levou os passos com código e a conferência");
+    // o próprio prompt colado de volta e uma resposta de outra lista são recusados
+    await colar("limpar-pendencias", pl);
+    await janela("limpar-pendencias").locator("[data-slot=erro-leitura]").waitFor();
+    await colar("limpar-pendencias", { nexo: "limpeza", ref: "outra", juntar: [], reescrever: [{ passo: "P3", texto: "x" }], descartar: [], ja_feitos: [] });
+    await janela("limpar-pendencias").locator("[data-slot=erro-leitura]", { hasText: "outra lista" }).waitFor();
+    await colar("limpar-pendencias", {
+      nexo: "limpeza", ref: aRef(pl),
+      juntar: [{ passos: ["P1", "P2"], fica: "P1", motivo: "É o mesmo pedido <img src=x onerror=window.__xss35=1>" }],
+      reescrever: [{ passo: "[P3]", texto: "Conferir o relatório do scan com o squad", motivo: "Não dizia o quê." }, { passo: "P99", texto: "passo que não existe" }],
+      ja_feitos: [{ passo: "P4", motivo: "O registro seguinte diz que foi enviado." }],
+      descartar: [{ passo: "P5", motivo: "A planilha foi trocada pelo painel." }],
+      observacoes: "Dois passos estão sem responsável.",
+    });
+    await previa("limpar-pendencias").and(pg.locator("[data-estado=ok]")).waitFor();
+    const prop = (tipo) => janela("limpar-pendencias").locator(`[data-slot=proposta][data-tipo=${tipo}]`);
+    afirmar((await janela("limpar-pendencias").locator("[data-slot=proposta]").count()) === 4, "eram 4 propostas na prévia da limpeza");
+    afirmar((await prop("juntar").getAttribute("data-marcado")) && (await prop("reescrever").getAttribute("data-marcado")), "juntar e reescrever vêm marcados");
+    afirmar(!(await prop("feito").getAttribute("data-marcado")) && !(await prop("descartar").getAttribute("data-marcado")), "concluir e descartar não podem vir marcados");
+    afirmar(!(await pg.evaluate(() => window.__xss35)) && (await janela("limpar-pendencias").locator("img").count()) === 0, "o motivo do Copilot não pode virar HTML");
+    await janela("limpar-pendencias").locator("[data-slot=avisos-leitura]").waitFor();
+    // o texto novo se ajusta antes de aplicar; "já feito" é marcado à mão; "descartar" fica de fora
+    await prop("reescrever").locator("[data-slot=texto-novo-do-passo]").fill("Conferir o relatório do scan com o squad de Pagamentos");
+    await prop("feito").getByRole("checkbox").click();
+    await janela("limpar-pendencias").locator("[data-slot=aplicar-limpeza]", { hasText: "Aplicar 3 mudanças" }).click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Pendências limpas" }).waitFor();
+    await janela("limpar-pendencias").waitFor({ state: "detached" });
+    let t = await aTarefa(L);
+    let r = t.registros.find((x) => x.id === "rlp1");
+    afirmar(!r.proximosPassos.some((p) => p.id === "plp2") && (r.passosJuntados || []).some((p) => p.id === "plp2"), "o passo repetido tinha que sair para passosJuntados");
+    afirmar(r.proximosPassos.find((p) => p.id === "plp3").texto === "Conferir o relatório do scan com o squad de Pagamentos", "o passo não foi reescrito com o texto ajustado");
+    afirmar(r.proximosPassos.find((p) => p.id === "plp4").feito, "o passo marcado como já feito não foi concluído");
+    afirmar(r.proximosPassos.some((p) => p.id === "plp5" && !p.feito) && !(r.passosDescartados || []).length, "a proposta desmarcada não pode ser aplicada");
+    // desfazer devolve a tarefa inteira
+    await pg.locator("[data-sonner-toast]", { hasText: "Pendências limpas" }).getByRole("button", { name: "Desfazer" }).click();
+    await ateOsDados((x) => {
+      const rr = x.tarefas.find((y) => y.id === L).registros.find((y) => y.id === "rlp1");
+      return rr.proximosPassos.length === 5 && rr.proximosPassos.every((p) => !p.feito) && rr.proximosPassos.find((p) => p.id === "plp3").texto === "ver isso";
+    }, "desfazer a limpeza não devolveu os passos");
+
+    // ---------- destravar ----------
+    const D = "te2edestravar";
+    await criar({
+      id: D, titulo: "Destravar no e2e", status: "bloqueada", prioridade: 7, prazo: null,
+      checklist: [{ id: "ckd1", texto: "Listar os servidores", feito: false }],
+      registros: [registro("rds1", "Pedido de janela", [passo("pds1", "Aprovar a janela de manutenção", "Bruno")])],
+    });
+    await pg.goto(`${B}/tarefas/${D}`);
+    await pg.locator("[data-slot=copilot-tarefa]").click();
+    await pg.locator("[data-acao=destravar]").click();
+    const jd = janela("destravar");
+    await jd.locator("[data-slot=motivos-de-travar] button", { hasText: "Dependo de alguém que não responde" }).click();
+    afirmar((await jd.locator("[data-slot=onde-travou]").inputValue()).includes("Dependo de alguém"), "o atalho não preencheu onde travou");
+    await jd.locator("[data-slot=ja-tentei]").fill("Mandei duas mensagens no canal.");
+    const pd = await oPrompt("destravar");
+    afirmar(pd.includes("Dependo de alguém que não responde.") && pd.includes("Mandei duas mensagens no canal.") && pd.includes("Aprovar a janela de manutenção") && pd.includes('"nexo": "destravar"'), "o prompt do destravar não levou o que foi escrito e os passos");
+    // o que foi escrito sobrevive a um F5: fecha, recarrega e reabre
+    await pg.reload();
+    await pg.locator("[data-slot=tarefa-lateral] [data-slot=checklist-com-copilot]").click();
+    afirmar((await janela("destravar").locator("[data-slot=ja-tentei]").inputValue()) === "Mandei duas mensagens no canal.", "o rascunho do destravar não voltou depois do F5");
+    await colar("destravar", {
+      nexo: "destravar",
+      diagnostico: "Falta um dono para a aprovação.",
+      etapas: [{ texto: "Listar os servidores.", detalhe: "Já estava no checklist." }, { texto: "Escrever o pedido em 5 linhas", detalhe: "O que muda e quando." }, { texto: "Propor duas datas", detalhe: "" }],
+      depende_de_alguem: [{ texto: "Aprovar a janela de manutenção", responsavel: "Bruno", prazo: null }, { texto: "Confirmar o congelamento de mudanças", responsavel: "Carla Dias", prazo: "2031-02-30" }],
+      perguntas: [{ pergunta: "Quem aprova quando o dono está fora?", para_quem: "Carla Dias" }, { pergunta: "Existe congelamento no fim do mês?", para_quem: "" }],
+      se_nao_der: "Levar para a reunião semanal.",
+    });
+    await previa("destravar").and(pg.locator("[data-estado=ok]")).waitFor();
+    afirmar((await jd.locator("[data-slot=etapa]").count()) === 3 && (await jd.locator("[data-slot=etapa]", { hasText: "Já está no checklist" }).count()) === 1, "a etapa que já está no checklist tinha que aparecer avisada");
+    afirmar((await jd.locator("[data-slot=pedido]", { hasText: "Já é um passo em aberto" }).count()) === 1, "o pedido que já é passo tinha que aparecer avisado");
+    await jd.locator("[data-slot=etapa]", { hasText: "Propor duas datas" }).getByRole("checkbox").click();
+    await jd.locator("[data-slot=aplicar-destravar]").click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Caminho guardado na tarefa" }).waitFor();
+    await ateOsDados((x) => x.tarefas.find((y) => y.id === D).registros.some((y) => y.titulo.startsWith("Destravar:")), "o registro do destravar não foi criado");
+    t = await aTarefa(D);
+    afirmar(t.checklist.length === 2 && t.checklist[1].texto === "Escrever o pedido em 5 linhas", "só a etapa nova e marcada entra no checklist");
+    r = t.registros.find((x) => x.titulo.startsWith("Destravar:"));
+    afirmar(r.tipo === "nota" && r.resumoIA === "Falta um dono para a aprovação." && r.anotacoes.includes("Mandei duas mensagens") && r.anotacoes.includes("Propor duas datas") && r.anotacoes.includes("Levar para a reunião semanal"), "o registro tinha que guardar o caminho inteiro e o que foi escrito");
+    afirmar(r.proximosPassos.length === 1 && r.proximosPassos[0].texto === "Confirmar o congelamento de mudanças" && r.proximosPassos[0].responsavel === "Carla Dias" && !r.proximosPassos[0].prazo, "só o pedido novo vira passo, e a data impossível não entra");
+    const assuntos = (await dados()).assuntos.items.filter((a) => a.tarefaId === D);
+    afirmar(assuntos.length === 1 && assuntos[0].pessoa === "Carla Dias" && assuntos[0].texto.startsWith("Quem aprova"), "a pergunta com destinatário tinha que virar assunto para falar");
+    afirmar(!(await pg.evaluate((id) => localStorage.getItem("nexo:destravar:" + id), D)), "o rascunho do destravar tinha que sumir ao aplicar");
+    await pg.locator("[data-slot=item-do-checklist]", { hasText: "Escrever o pedido em 5 linhas" }).waitFor();
+
+    // ---------- quebrar em tarefas menores ----------
+    const Q = "te2equebrar";
+    await criar({
+      id: Q, titulo: "Quebrar no e2e", status: "em_andamento", prioridade: 8, prazo: null, tags: ["onboarding"],
+      registros: [registro("rqb1", "Kickoff", [passo("pqb1", "Liberar os acessos", "Bruno"), passo("pqb2", "Ligar o repositório piloto"), passo("pqb3", "Reportar para a gestão")])],
+    });
+    await pg.goto(`${B}/tarefas/${Q}`);
+    await pg.locator("[data-slot=copilot-tarefa]").click();
+    await pg.locator("[data-acao=quebrar]").click();
+    const pq = await oPrompt("quebrar-tarefa");
+    afirmar(pq.includes("[P1]") && pq.includes("Liberar os acessos") && pq.includes('"nexo": "quebrar"') && aRef(pq), "o prompt de quebrar não levou os passos com código");
+    await colar("quebrar-tarefa", { nexo: "quebrar", ref: aRef(pq), tarefas: [{ ref: "N1", titulo: "Só uma", passos: [], como_fazer: [] }] });
+    await janela("quebrar-tarefa").locator("[data-slot=erro-leitura]").waitFor();
+    await colar("quebrar-tarefa", {
+      nexo: "quebrar", ref: aRef(pq), por_que: "São três ritmos diferentes.",
+      tarefas: [
+        { ref: "N1", titulo: "Acessos do squad no e2e", descricao: "Tudo o que depende de acesso.", prioridade: 9, prazo: null, depende_de: [], passos: ["P1"], como_fazer: ["Conferir a lista", "Abrir o pedido"] },
+        { ref: "N2", titulo: "Repositórios do squad no e2e", descricao: "", prioridade: 99, prazo: "2031-02-30", depende_de: ["N1", "N3"], passos: ["P2", "P1"], como_fazer: ["Escolher o piloto"] },
+        { ref: "N3", titulo: "Treino do squad no e2e", descricao: "", prioridade: 5, prazo: null, depende_de: ["N2"], passos: [], como_fazer: [] },
+      ],
+      fica_na_original: "O reporte para a gestão.",
+    });
+    await previa("quebrar-tarefa").and(pg.locator("[data-estado=ok]")).waitFor();
+    const jq = janela("quebrar-tarefa");
+    afirmar((await jq.locator("[data-slot=parte]").count()) === 3, "eram 3 partes na prévia");
+    await jq.getByRole("checkbox", { name: "Criar a tarefa: Treino do squad no e2e" }).click();
+    await jq.locator("[data-slot=aplicar-quebra]", { hasText: "Criar 2 tarefas" }).click();
+    await pg.locator("[data-sonner-toast]", { hasText: "2 tarefas criadas" }).waitFor();
+    const todas = (await dados()).tarefas;
+    const n1 = todas.find((x) => x.titulo === "Acessos do squad no e2e");
+    const n2 = todas.find((x) => x.titulo === "Repositórios do squad no e2e");
+    afirmar(n1 && n2 && !todas.some((x) => x.titulo === "Treino do squad no e2e"), "só as partes marcadas viram tarefa");
+    afirmar(n1.status === "a_fazer" && n1.prioridade === 9 && n1.tags.includes("onboarding") && n1.checklist.length === 2, "a tarefa nova tinha que nascer com prioridade, tags e checklist");
+    afirmar(n2.prioridade === 8 && !n2.prazo && n2.dependeDe.length === 1 && n2.dependeDe[0] === n1.id, "prioridade torta vira a da original, data impossível não entra e a dependência é só da parte que existe");
+    afirmar(n1.registros.some((x) => x.proximosPassos.some((p) => p.texto === "Liberar os acessos" && p.responsavel === "Bruno" && !p.feito)), "o passo movido tinha que estar em aberto na tarefa nova, com o dono");
+    afirmar(n2.registros.flatMap((x) => x.proximosPassos).length === 1, "um passo atribuído a duas partes fica só na primeira");
+    t = await aTarefa(Q);
+    r = t.registros.find((x) => x.id === "rqb1");
+    afirmar(r.proximosPassos.length === 1 && r.proximosPassos[0].id === "pqb3", "os passos movidos tinham que sair das pendências da original");
+    afirmar((r.passosDescartados || []).length === 2 && r.passosDescartados.every((p) => p.movidoPara && [n1.id, n2.id].includes(p.movidoPara.tarefaId)), "o passo movido fica guardado no registro com o endereço novo");
+    afirmar(t.dependeDe.includes(n1.id) && t.dependeDe.includes(n2.id), "a original tinha que passar a esperar as menores");
+    afirmar(t.registros.some((x) => x.titulo === "Quebrada em 2 tarefas menores" && x.anotacoes.includes(`nexo:tarefa/${n1.id}`)), "faltou o registro da quebra com os links");
+    // na linha do tempo, o passo movido leva à tarefa nova em vez de oferecer restaurar
+    const movidos = pg.locator("[data-slot=registro-descartados]", { hasText: "2 passos foram para outra tarefa" });
+    await movidos.locator("button").first().click();
+    afirmar((await movidos.locator("[data-slot=passo-movido]").count()) === 2 && (await movidos.locator("[data-slot=restaurar-passo]").count()) === 0, "o passo movido não pode oferecer restaurar enquanto a outra tarefa existe");
+    await movidos.locator("[data-slot=ir-para-o-passo]", { hasText: "Acessos do squad no e2e" }).first().click();
+    await pg.waitForURL((u) => u.pathname === `/tarefas/${n1.id}`);
+    await pg.locator("[data-slot=passo-da-tarefa]", { hasText: "Liberar os acessos" }).first().waitFor();
+
+    // ---------- planejar a semana ----------
+    await pg.goto(B + "/");
+    await pg.locator("[data-slot=planejar-semana-botao]").click();
+    const js = janela("planejar-semana");
+    // a semana que vem tem sempre os cinco dias de trabalho pela frente
+    await js.getByRole("radio", { name: "Semana que vem" }).click();
+    const ps = await oPrompt("planejar-semana");
+    afirmar(ps.includes('"nexo": "semana"') && ps.includes("Limpeza no e2e") && aRef(ps), "o prompt da semana não levou as tarefas abertas");
+    const diasDoPlano = [...ps.split("=== DIAS A PLANEJAR ===")[1].split("===")[0].matchAll(/^(\d{4}-\d{2}-\d{2}) /gm)].map((m) => m[1]);
+    afirmar(diasDoPlano.length === 5, "a semana que vem tinha que oferecer cinco dias de trabalho, vieram " + diasDoPlano.length);
+    const apelido = (titulo) => new RegExp(`\\[(T\\d+)\\] ${titulo}`).exec(ps)[1];
+    const [tA, tB, tC] = [apelido("Limpeza no e2e"), apelido("Destravar no e2e"), apelido("Quebrar no e2e")];
+    await colar("planejar-semana", {
+      nexo: "semana", ref: aRef(ps), resumo: "Começo pela limpeza.",
+      dias: [
+        { data: diasDoPlano[0], foco: [{ tarefa: tA, o_que_fazer: "Fechar os passos repetidos", por_que: "É rápido." }, { tarefa: "T999", o_que_fazer: "não existe" }] },
+        { data: diasDoPlano[1], foco: [{ tarefa: tB, o_que_fazer: "Cobrar a aprovação", por_que: "Está bloqueada." }, { tarefa: tA, o_que_fazer: "repetida" }] },
+        { data: "2020-01-01", foco: [{ tarefa: tC, o_que_fazer: "dia que não foi oferecido" }] },
+      ],
+      fica_para_depois: [{ tarefa: tC, motivo: "Depende das menores." }],
+      riscos: ["A aprovação não tem data."],
+    });
+    await previa("planejar-semana").and(pg.locator("[data-estado=ok]")).waitFor();
+    afirmar((await js.locator("[data-slot=foco-planejado]").count()) === 2, "só os dois focos válidos entram na prévia");
+    afirmar((await js.locator("[data-slot=avisos-leitura] li").count()) >= 2, "a tarefa que não existe, a repetida e o dia de fora tinham que virar aviso");
+    // troca o dia de uma tarefa antes de aplicar
+    await js.locator("[data-slot=foco-planejado]", { hasText: "Destravar no e2e" }).getByRole("combobox").click();
+    await pg.getByRole("option").nth(2).click();
+    await js.locator(`[data-slot=foco-planejado][data-data="${diasDoPlano[2]}"]`, { hasText: "Destravar no e2e" }).waitFor();
+    await js.locator("[data-slot=aplicar-semana]", { hasText: "Aplicar o foco de 2 tarefas" }).click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Semana planejada" }).waitFor();
+    await ateOsDados((x) => x.tarefas.find((y) => y.id === L).focoEm === diasDoPlano[0] && x.tarefas.find((y) => y.id === D).focoEm === diasDoPlano[2], "o foco não foi gravado no dia de cada tarefa");
+    afirmar(!(await aTarefa(Q)).focoEm, "a tarefa que ficou para depois não pode ganhar foco");
+    const plano = await pg.evaluate(() => JSON.parse(localStorage.getItem("nexo:planoDaSemana")));
+    afirmar(plano && plano.v === 1 && plano.itens.length === 2 && plano.itens.some((i) => i.oQue === "Cobrar a aprovação"), "o plano não foi guardado no navegador");
+    // o plano guardado abre da tela Hoje, e copia em texto
+    await pg.locator("[data-slot=ver-plano]").click();
+    await pg.locator("[data-slot=plano-da-semana] [data-slot=plano-item]", { hasText: "Fechar os passos repetidos" }).waitFor();
+    afirmar((await pg.locator("[data-slot=plano-da-semana] [data-slot=plano-dia]").count()) === 5, "o plano tinha que mostrar os cinco dias");
+    await dialogo().locator("[data-slot=copiar-plano]").click();
+    const textoDoPlano = await pg.evaluate(() => navigator.clipboard.readText());
+    afirmar(textoDoPlano.startsWith("Plano de ") && textoDoPlano.includes("Limpeza no e2e: Fechar os passos repetidos") && textoDoPlano.includes("Riscos da semana"), "o plano copiado não veio em texto");
+    await pg.keyboard.press("Escape");
+    // plano torto no navegador é ignorado (entrada não confiável)
+    await pg.evaluate(() => localStorage.setItem("nexo:planoDaSemana", JSON.stringify({ v: 1, dias: ["<script>"], itens: [{ tarefaId: "../x", data: "ontem" }] })));
+    await pg.reload();
+    await pg.locator("[data-slot=planejar-semana-botao]").waitFor();
+    afirmar((await pg.locator("[data-slot=ver-plano]").count()) === 0, "um plano torto no navegador não pode aparecer");
+    await pg.evaluate(() => localStorage.removeItem("nexo:planoDaSemana"));
+    // a paleta abre o assistente de qualquer tela
+    await pg.keyboard.press("Control+k");
+    await pg.keyboard.type("limpar pendências");
+    await pg.locator("[data-paleta-item='copilot:limpar']").click();
+    await janela("limpar-pendencias").waitFor();
+    await pg.keyboard.press("Escape");
+    await janela("limpar-pendencias").waitFor({ state: "detached" });
+  });
+
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {
     const t = (await dados()).tarefas[0];
     await pg.goto(`${B}/tarefas/${t.id}`);

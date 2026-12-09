@@ -57,7 +57,14 @@ export interface PassoJuntado extends Passo {
  */
 export interface PassoDescartado extends Passo {
   descartadoEm: string;
+  /**
+   * O passo não foi abandonado: foi para outra tarefa (3.35, ao quebrar uma tarefa em menores). Diz onde ele
+   * está agora. Uma versão antiga mostra o passo como descartado, que para ela é o efeito certo (saiu daqui).
+   */
+  movidoPara?: DestinoDoPassoMovido;
 }
+
+export interface DestinoDoPassoMovido { tarefaId: string; registroId: string; passoId: string }
 
 export interface Alteracao<T = string | number | null> {
   de: T;
@@ -996,7 +1003,12 @@ export function normalizarPassoJuntado(p: Partial<PassoJuntado>): PassoJuntado {
 }
 
 export function normalizarPassoDescartado(p: Partial<PassoDescartado>): PassoDescartado {
-  return { ...normalizarPasso(p), feito: false, feitoEm: null, descartadoEm: str(p.descartadoEm) || agoraISO() };
+  const { movidoPara: bruto, ...resto } = p;
+  const m = bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as unknown as Record<string, unknown>) : null;
+  const id = (v: unknown) => (typeof v === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v) ? v : "");
+  // o destino de um passo movido só vale inteiro e com ids no formato do app
+  const movidoPara = m && id(m.tarefaId) && id(m.registroId) && id(m.passoId) ? { tarefaId: id(m.tarefaId), registroId: id(m.registroId), passoId: id(m.passoId) } : null;
+  return { ...normalizarPasso(resto), feito: false, feitoEm: null, descartadoEm: str(p.descartadoEm) || agoraISO(), ...(movidoPara ? { movidoPara } : {}) };
 }
 
 export function normalizarRegistro(r: Partial<Registro>): Registro {

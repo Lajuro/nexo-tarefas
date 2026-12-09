@@ -126,6 +126,10 @@ components/
                           Texto.tsx (TextoRico) desenha Markdown; Diagrama.tsx desenha o bloco de código mermaid na leitura (3.29);
                           Timeline.tsx (a linha do tempo, com os cards que recolhem e os ícones do que têm dentro) e ExibicaoDaLinha.tsx (o botão e o balão de como mostrar os registros; 3.31);
                           Passos.tsx (3.34: um passo editável no lugar, com o texto, o responsável e o menu; o campo de passo solto e os descartados do registro) e PassosRepetidos.tsx (3.19)
+  assistentes/            assistentes do Copilot (3.35): Janela (JanelaDoAssistente: a janela comum, com copiar o prompt, colar a resposta e a prévia;
+                          GrupoDaPrevia, ItemDaPrevia, MotivoDoCopilot, useMarcadas, useAplicarEmTarefas), Limpar (JanelaLimpar), Destravar (JanelaDestravar),
+                          Semana (JanelaSemana, JanelaPlano, usePlanoDaSemana), Quebrar (JanelaQuebrar), evento.ts (pedirAssistente) e
+                          Assistentes (o anfitrião, montado no Shell, que abre a janela pedida de qualquer tela)
   perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
@@ -163,7 +167,7 @@ lib/
   personalizacao.ts       levar a personalização para outro computador: textoDaPersonalizacao e lerPersonalizacao (funções puras)
   moldura.ts              barra lateral e barra superior do jeito do usuário: useMoldura(), useRecentes(), abrirPersonalizar()
   prompts.ts              prompts do Copilot e parser da resposta
-  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e dos prompts, valores preenchidos dos prompts e reunião em andamento (localStorage, só cliente)
+  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e dos prompts, valores preenchidos dos prompts, reunião em andamento e o que foi escrito no Destravar (3.35) (localStorage, só cliente)
   paginas.ts              documentação: árvore de páginas, ordem de leitura, sumário, busca por seção, modelos de página (funções puras)
   grafo.ts                mapa das páginas: montarGrafo (nós e ligações), disporGrafo (posições, determinístico) e vizinhosDe (funções puras)
   fechamento.ts           fechamento do dia e daily: montarFechamento, dailyDoFechamento, dailyDaManha, proximoDiaDeTrabalho (funções puras)
@@ -189,7 +193,12 @@ lib/
   copilot.ts              o limite do Copilot: partesDoPrompt (prompt em partes dentro do teto), tamanhoDaParte (transcrições) e os limites oferecidos (funções puras)
   posicao-da-lista.ts     onde uma lista presa a um campo abre: embaixo ou em cima, com a altura que cabe na janela (posicaoDaLista, função pura)
   panorama.ts             panorama da tarefa: promptPanorama, lerPanorama (JSON, títulos, livre), panoramaEmMarkdown, textoDoPanorama, comPanorama, comPassoDoPanorama; desde a 3.34, os códigos dos passos no prompt (apelidosDosPassos, refDosPassos), ligarPassos, passoDaRef, oQueFalta e sugestoesNaTela (funções puras)
-  passos.ts               passos da tarefa: sem repetição (3.19: passosRepetidos, separarPassosNovos, comPassoJuntado, comPassoSeparado) e mexidos no lugar (3.34: comPassoEditado, comPassoDescartado, comPassoRestaurado, comPassoAvulso); funções puras
+  passos.ts               passos da tarefa: sem repetição (3.19: passosRepetidos, separarPassosNovos, comPassoJuntado, comPassoSeparado), mexidos no lugar (3.34: comPassoEditado, comPassoDescartado, comPassoRestaurado, comPassoAvulso) e levados para outra tarefa (3.35: comPassoMovido); funções puras
+  assistente.ts           peças comuns dos quatro assistentes do Copilot (3.35): lerRaiz (acha o JSON colado e confere o "nexo"), codigo, refDosIds, linha, paragrafo, lista, dataValida (funções puras)
+  limpeza.ts              limpar pendências (3.35): passosParaLimpar, promptLimpeza, lerLimpeza (juntar, reescrever, descartar, já feito), comLimpeza, resumoDaLimpeza
+  destravar.ts            destravar (3.35): promptDestravar, lerDestravar, comDestravado (etapas no checklist, passos e o registro "Destravar: ..."), assuntosDoDestravar
+  semana.ts               planejar a semana (3.35): diasParaPlanejar, promptSemana, lerSemana, comFocoPlanejado, planoAplicado, normalizarPlanoDaSemana, doPlano, textoDoPlano
+  quebrar.ts              quebrar a tarefa (3.35): promptQuebrar, lerQuebra, quebraDaTarefa (as tarefas novas, os passos movidos e o que muda na original)
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
   resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
   reuniao.ts              modo reunião: montarPauta, normalizarReuniao, registroDaReuniao, comReuniao, textoDaPauta, textoDaAta (funções puras)
@@ -268,6 +277,7 @@ testes/decisoes.test.mjs  testes do registro de decisões (node testes/decisoes.
 testes/tempo-status.test.mjs testes do tempo em cada status e da média de espera (node testes/tempo-status.test.mjs)
 testes/resumo-periodo.test.mjs testes do resumo do período e do roteiro do 1:1 (node testes/resumo-periodo.test.mjs)
 testes/panorama.test.mjs  testes do panorama da tarefa (node testes/panorama.test.mjs)
+testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): prompt, leitura do JSON colado e o que cada um grava, mais o passo movido e o plano da semana (node testes/assistentes.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
 testes/posicao-da-lista.test.mjs testes de onde uma lista presa a um campo abre (embaixo, em cima, altura que cabe, nunca some)
 testes/listas.cjs         listas de seleção que aparecem inteiras: abre cada tela e janela em 1366x768, abre cada seletor, menu, balão, campo com

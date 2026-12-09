@@ -19,7 +19,7 @@
 // Funções puras, usadas dentro de atualizarTarefa(id, fn). Testadas em testes/passos.test.mjs.
 
 import { acharPessoa, chaveNome, nomeEhMeu } from "./pessoas";
-import { dataReal,
+import { dataReal, type DestinoDoPassoMovido,
   type Passo, type PassoDescartado, type PassoJuntado, type Pessoa, type Registro, type Tarefa,
   agoraISO, formatarData, hojeISO, normalizarPasso, normalizarRegistro, novoId, semAcento,
 } from "./tipos";
@@ -314,12 +314,31 @@ export function comPassoDescartado(t: Tarefa, registroId: string, passoId: strin
   };
 }
 
+/**
+ * O passo mudou de tarefa (3.35, ao quebrar uma tarefa em menores): aqui ele sai das pendências e fica guardado
+ * no registro, como um descartado que sabe para onde foi (`movidoPara`). Não é apagado, não conta como feito, e
+ * a linha do tempo mostra "foi para ...". Restaurar o traz de volta para cá (e aí ele existe nos dois lugares:
+ * quem restaura decide). Passo que já não está em aberto devolve a mesma tarefa.
+ */
+export function comPassoMovido(t: Tarefa, registroId: string, passoId: string, para: DestinoDoPassoMovido, agora = agoraISO()): Tarefa {
+  const r = t.registros.find((x) => x.id === registroId);
+  const passo = r?.proximosPassos.find((p) => p.id === passoId && !p.feito);
+  if (!r || !passo) return t;
+  const guardado: PassoDescartado = { ...passo, descartadoEm: agora, movidoPara: { tarefaId: para.tarefaId, registroId: para.registroId, passoId: para.passoId } };
+  return {
+    ...t,
+    registros: t.registros.map((x) =>
+      x.id !== registroId ? x : { ...x, proximosPassos: x.proximosPassos.filter((p) => p.id !== passoId), passosDescartados: [...passosDescartadosDe(x), guardado] },
+    ),
+  };
+}
+
 /** Desfaz um descarte: o passo guardado volta a ser um passo em aberto do registro dele, como era. */
 export function comPassoRestaurado(t: Tarefa, registroId: string, passoId: string): Tarefa {
   const r = t.registros.find((x) => x.id === registroId);
   const guardado = r ? passosDescartadosDe(r).find((p) => p.id === passoId) : undefined;
   if (!r || !guardado) return t;
-  const { descartadoEm: _quando, ...passo } = guardado;
+  const { descartadoEm: _quando, movidoPara: _paraOnde, ...passo } = guardado;
   // se, por algum caminho, o id voltou a existir entre os passos, não duplica
   const jaEsta = r.proximosPassos.some((p) => p.id === passoId);
   return {

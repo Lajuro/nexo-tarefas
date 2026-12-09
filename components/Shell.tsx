@@ -41,6 +41,7 @@ import { Novidades } from "./shell/Novidades";
 import { Esperando } from "./Esperando";
 import { JanelaAssunto, pedirAssunto } from "./Assuntos";
 import { AvisosDoSistema } from "./AvisosDoSistema";
+import { Assistentes } from "./assistentes/Assistentes";
 import { CriarAqui } from "./Criar";
 import { Impressao } from "./Impressao";
 import { ModeloForm } from "./Modelos";
@@ -285,6 +286,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Esperando />
       <JanelaAssunto />
       <CriarAqui />
+      <Assistentes />
       <ModeloForm />
       <Celebracao />
       <AvisosDaJornada />

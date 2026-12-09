@@ -14,9 +14,10 @@
 //   PassosDescartadosDoRegistro: na linha do tempo, o que foi descartado, com Restaurar.
 // As regras (o que é editar, descartar, restaurar, criar) estão em lib/passos.ts.
 
+import Link from "next/link";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { toast as aviso } from "sonner";
-import { ArrowUpRight, ChevronRight, CircleSlash, Ellipsis, PencilLine, Plus, Undo2, UserRound } from "lucide-react";
+import { ArrowUpRight, ChevronRight, CircleSlash, CornerUpRight, Ellipsis, PencilLine, Plus, Undo2, UserRound } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { AvatarPessoa, ItemPasso } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -337,35 +338,53 @@ export function NovoPasso({
 
 /** Os passos deste registro que foram descartados, com Restaurar. Recolhido: não é pendência, é histórico. */
 export function PassosDescartadosDoRegistro({ tarefa, registro }: { tarefa: Tarefa; registro: Registro }) {
-  const { atualizarComVolta, estado } = useNexo();
+  const { atualizarComVolta, estado, dados } = useNexo();
   const [aberto, setAberto] = useState(false);
   const descartados = passosDescartadosDe(registro);
   if (!descartados.length) return null;
+  // 3.35: o passo que mudou de tarefa (ao quebrar uma tarefa grande) fica guardado aqui com o endereço novo
+  const destino = (p: (typeof descartados)[number]) => (p.movidoPara ? dados?.tarefas.find((t) => t.id === p.movidoPara!.tarefaId) : undefined);
+  const movidos = descartados.filter((p) => p.movidoPara).length;
+  const soDescartados = descartados.length - movidos;
+  const rotulo = [
+    soDescartados ? (soDescartados === 1 ? "1 passo descartado" : `${soDescartados} passos descartados`) : "",
+    movidos ? (movidos === 1 ? "1 passo foi para outra tarefa" : `${movidos} passos foram para outra tarefa`) : "",
+  ].filter(Boolean).join(" · ");
   return (
     <Collapsible open={aberto} onOpenChange={setAberto} data-slot="registro-descartados" className="mt-2.5 px-4">
       <CollapsibleTrigger asChild>
         <button type="button"
           className="group/descartados -ml-1.5 inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none sem-selecao hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
           <ChevronRight className="size-3.5 transition-transform duration-200 group-data-[state=open]/descartados:rotate-90" />
-          {descartados.length === 1 ? "1 passo descartado" : `${descartados.length} passos descartados`}
+          {rotulo}
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent>
         <ul className="mt-1.5 flex flex-col gap-1.5">
-          {descartados.map((p) => (
-            <li key={p.id} data-slot="passo-descartado" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed px-2.5 py-1.5 text-xs leading-snug">
-              <span className="min-w-0 flex-1 basis-56 text-muted-foreground">
-                <span className="text-foreground [overflow-wrap:anywhere]">{p.texto}</span>
-                {p.responsavel ? ` · ${p.responsavel}` : ""}
-                {/* o carimbo é UTC: o dia mostrado é o do relógio do usuário */}
-                {` · descartado em ${dataCurta(dataLocal(p.descartadoEm))}`}
-              </span>
-              <Button variant="ghost" size="sm" data-slot="restaurar-passo" disabled={!!estado?.somenteLeitura}
-                onClick={() => void atualizarComVolta(tarefa.id, (t) => comPassoRestaurado(t, registro.id, p.id), "Passo restaurado: voltou para as pendências.")}>
-                <Undo2 /> Restaurar
-              </Button>
-            </li>
-          ))}
+          {descartados.map((p) => {
+            const para = destino(p);
+            return (
+              <li key={p.id} data-slot={p.movidoPara ? "passo-movido" : "passo-descartado"} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed px-2.5 py-1.5 text-xs leading-snug">
+                <span className="min-w-0 flex-1 basis-56 text-muted-foreground">
+                  <span className="text-foreground [overflow-wrap:anywhere]">{p.texto}</span>
+                  {p.responsavel ? ` · ${p.responsavel}` : ""}
+                  {/* o carimbo é UTC: o dia mostrado é o do relógio do usuário */}
+                  {p.movidoPara ? ` · mudou de tarefa em ${dataCurta(dataLocal(p.descartadoEm))}` : ` · descartado em ${dataCurta(dataLocal(p.descartadoEm))}`}
+                </span>
+                {para ? (
+                  // o passo continua vivo na outra tarefa: restaurar aqui criaria o mesmo passo duas vezes
+                  <Button asChild variant="ghost" size="sm" data-slot="ir-para-o-passo">
+                    <Link href={`/tarefas/${para.id}`}><CornerUpRight /> <span className="max-w-48 truncate">{para.titulo}</span></Link>
+                  </Button>
+                ) : (
+                  <Button variant="ghost" size="sm" data-slot="restaurar-passo" disabled={!!estado?.somenteLeitura}
+                    onClick={() => void atualizarComVolta(tarefa.id, (t) => comPassoRestaurado(t, registro.id, p.id), "Passo restaurado: voltou para as pendências.")}>
+                    <Undo2 /> Restaurar
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </CollapsibleContent>
     </Collapsible>

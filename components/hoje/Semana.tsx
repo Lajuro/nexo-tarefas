@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { CalendarDays, CircleDashed } from "lucide-react";
+import { CalendarDays, CircleDashed, Sparkles, Target } from "lucide-react";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
+import { usePlanoDaSemana } from "@/components/assistentes/Semana";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { PontoCor, Secao } from "@/components/comum";
+import { Button } from "@/components/ui/button";
 import { deISO, somarDias } from "@/components/ui/data";
 import { Dica } from "@/components/ui/popover";
 import { aberta, passosAbertosDe } from "@/lib/lembretes";
@@ -19,15 +22,23 @@ interface ItemDoDia {
   tarefa: Tarefa;
   /** Presente quando o item é um passo com prazo próprio (e não o prazo da tarefa). */
   passo?: Passo;
+  /** O item é o foco planejado para o dia (3.35), não um prazo. `oQue` é o que o plano diz para fazer. */
+  foco?: { oQue: string };
 }
 
-/** Mini agenda: hoje e os próximos 6 dias, com os prazos de tarefas e de passos que caem em cada um. */
+/** Mini agenda: hoje e os próximos 6 dias, com os prazos de tarefas e de passos e o foco planejado de cada dia. */
 export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: Tarefa[]; categorias: Categoria[] }) {
+  const { plano } = usePlanoDaSemana();
   const dias = useMemo(() => {
     const passos = passosAbertosDe(tarefas);
     return Array.from({ length: 7 }, (_, i) => {
       const data = somarDias(hoje, i);
       const itens: ItemDoDia[] = [
+        // o foco de hoje já tem o bloco dele; aqui entram os dias seguintes
+        ...(i === 0 ? [] : tarefas
+          .filter((t) => aberta(t) && t.focoEm === data)
+          .sort((a, b) => b.prioridade - a.prioridade)
+          .map((t) => ({ chave: `foco:${t.id}`, tarefa: t, foco: { oQue: plano?.itens.find((x) => x.tarefaId === t.id && x.data === data)?.oQue ?? "" } }))),
         ...tarefas
           .filter((t) => aberta(t) && t.prazo === data)
           .sort((a, b) => b.prioridade - a.prioridade)
@@ -36,10 +47,11 @@ export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: T
       ];
       return { data, itens };
     });
-  }, [hoje, tarefas]);
+  }, [hoje, tarefas, plano]);
 
   const total = dias.reduce((n, d) => n + d.itens.length, 0);
   const cor = (t: Tarefa) => categorias.find((c) => c.id === t.categoriaId)?.cor;
+  const temAbertas = tarefas.some(aberta);
 
   return (
     <Secao
@@ -47,9 +59,23 @@ export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: T
       icone={<CalendarDays />}
       contagem={total || undefined}
       acoes={
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {dataCurta(hoje)} a {dataCurta(dias[6].data)}
-        </span>
+        <>
+          <span className="mr-1 text-xs text-muted-foreground tabular-nums">
+            {dataCurta(hoje)} a {dataCurta(dias[6].data)}
+          </span>
+          {plano && (
+            <Button variant="ghost" size="sm" data-slot="ver-plano" onClick={() => pedirAssistente({ tipo: "plano" })}>
+              <Target /> Ver o plano
+            </Button>
+          )}
+          {temAbertas && (
+            <Dica texto="O Copilot distribui o foco pelos dias, olhando prazos, prioridade e o tempo livre da rotina">
+              <Button variant="ghost" size="sm" data-slot="planejar-semana-botao" onClick={() => pedirAssistente({ tipo: "semana" })}>
+                <Sparkles className="text-primary" /> {plano ? "Planejar de novo" : "Planejar a semana"}
+              </Button>
+            </Dica>
+          )}
+        </>
       }
     >
       <div data-slot="semana" className="overflow-x-auto rounded-xl border bg-card shadow-xs">
@@ -96,14 +122,19 @@ export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: T
   );
 }
 
-function ItemSemana({ item: { tarefa, passo }, cor }: { item: ItemDoDia; cor?: string }) {
+function ItemSemana({ item: { tarefa, passo, foco }, cor }: { item: ItemDoDia; cor?: string }) {
   return (
     <MenuContextoTarefa tarefa={tarefa}>
       <span className="block min-w-0">
         <Dica
           side="top"
           texto={
-            passo ? (
+            foco ? (
+              <span className="flex max-w-64 flex-col gap-0.5 py-0.5">
+                <span>Foco planejado para este dia</span>
+                <span className="font-normal opacity-70">{foco.oQue || tarefa.titulo}</span>
+              </span>
+            ) : passo ? (
               <span className="flex flex-col gap-0.5 py-0.5">
                 <span>Passo: {passo.texto}</span>
                 <span className="font-normal opacity-70">{tarefa.titulo}</span>
@@ -119,13 +150,14 @@ function ItemSemana({ item: { tarefa, passo }, cor }: { item: ItemDoDia; cor?: s
           <Link
             href={`/tarefas/${tarefa.id}`}
             data-slot="semana-item"
-            data-tipo={passo ? "passo" : "tarefa"}
+            data-tipo={foco ? "foco" : passo ? "passo" : "tarefa"}
             className={cn(
               "flex items-start gap-1.5 rounded-md px-1.5 py-1 text-xs leading-snug transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35",
-              passo ? "text-muted-foreground hover:text-foreground" : "bg-background font-medium ring-1 ring-border ring-inset dark:bg-muted/60",
+              foco ? "bg-primary/10 font-medium text-primary-texto hover:bg-primary/15"
+                : passo ? "text-muted-foreground hover:text-foreground" : "bg-background font-medium ring-1 ring-border ring-inset dark:bg-muted/60",
             )}
           >
-            {passo ? <CircleDashed className="mt-[2px] size-3 shrink-0" /> : <PontoCor cor={cor} className="mt-[5px] size-1.5" />}
+            {foco ? <Target className="mt-[2px] size-3 shrink-0" /> : passo ? <CircleDashed className="mt-[2px] size-3 shrink-0" /> : <PontoCor cor={cor} className="mt-[5px] size-1.5" />}
             <span className="line-clamp-3 min-w-0 break-words">{passo ? passo.texto : tarefa.titulo}</span>
           </Link>
         </Dica>

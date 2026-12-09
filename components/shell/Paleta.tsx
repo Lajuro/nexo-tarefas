@@ -1,10 +1,11 @@
 "use client";
 
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  Bookmark, CornerDownLeft, Crosshair, type LucideIcon, Maximize, MessagesSquare, Monitor, Moon, MoonStar, PanelLeft, PenLine, Plus, Search, SearchX, SlidersHorizontal, Sun, Sunrise, Tags,
+  Bookmark, CalendarRange, Compass, CornerDownLeft, Crosshair, Eraser, GitFork, type LucideIcon, Maximize, MessagesSquare, Monitor, Moon, MoonStar, PanelLeft, PenLine, Plus, Search, SearchX, SlidersHorizontal, Sun, Sunrise, Tags,
 } from "lucide-react";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { COISAS_PARA_CRIAR, pedirCriar } from "@/components/Criar";
 import { useNexo } from "@/components/Provider";
 import { type Tema, useTema } from "@/components/Raiz";
@@ -53,6 +54,15 @@ const ACOES: Comando[] = [
 const ACOES_DA_BUSCA: Comando[] = [
   ...COISAS_PARA_CRIAR.map((c) => ({ id: `criar:${c.tipo}`, nome: c.nome, palavras: c.palavras, icone: c.icone })),
   { id: "acao:tags", nome: "Gerenciar tags", palavras: "tags etiquetas renomear juntar tirar gerenciar organizar tag", icone: Tags },
+  // os assistentes do Copilot (3.35)
+  { id: "copilot:semana", nome: "Planejar a semana com o Copilot", palavras: "planejar semana copilot foco dias plano ia organizar", icone: CalendarRange },
+  { id: "copilot:limpar", nome: "Limpar pendências com o Copilot", palavras: "limpar pendencias passos repetidos faxina copilot ia juntar reescrever descartar", icone: Eraser },
+];
+
+// Só na página de uma tarefa aberta: os assistentes que falam dela.
+const ACOES_DA_TAREFA: Comando[] = [
+  { id: "copilot:destravar", nome: "Destravar esta tarefa", palavras: "destravar nao sei como seguir travado travei copilot ia caminho etapas ajuda", icone: Compass },
+  { id: "copilot:quebrar", nome: "Quebrar esta tarefa em menores", palavras: "quebrar dividir tarefa grande menores subtarefas copilot ia", icone: GitFork },
 ];
 
 const TEMAS: { tema: Tema; nome: string; icone: LucideIcon; palavras: string }[] = [
@@ -75,6 +85,7 @@ export function Paleta({
   const { dados } = useNexo();
   const { tema, definirTema } = useTema();
   const router = useRouter();
+  const caminho = usePathname();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string | null>(null);
   const listaRef = useRef<HTMLDivElement>(null);
@@ -117,6 +128,10 @@ export function Paleta({
   }, [dados?.tarefas, buscando, termo, hoje, cats]);
   const tarefasVisiveis = buscando ? tarefas.slice(0, LIMITE_BUSCA) : tarefas;
 
+  // a tarefa aberta na tela, se houver: os assistentes que falam de uma tarefa só aparecem nela
+  const idNaRota = /^\/tarefas\/([^/]+)/.exec(caminho ?? "")?.[1];
+  const tarefaDaTela = idNaRota ? (dados?.tarefas ?? []).find((t) => t.id === decodeURIComponent(idNaRota) && aberta(t)) : undefined;
+
   const telas = TODOS_NAV.map((n) => ({ id: `tela:${n.href}`, nav: n }));
   const casa = (texto: string) => filtroSemAcento(texto, termo) > 0;
   // Perfis de uso (3.20): "perfil foco", "modo reunião"... trocam o arranjo sem abrir menu nenhum.
@@ -125,7 +140,7 @@ export function Paleta({
         .map((p) => ({ id: `perfil:${p.id}`, nome: `Perfil: ${p.nome}`, palavras: `perfil de uso modo arranjo espaco de trabalho trocar ${p.descricao}`, icone: iconeDoPerfil(p) }))
         .filter((a) => casa(`${a.nome} ${a.palavras}`))
     : [];
-  const acoesVis = buscando ? [...[...ACOES, ...ACOES_DA_BUSCA].filter((a) => casa(`${a.nome} ${a.palavras}`)), ...perfisVis] : ACOES;
+  const acoesVis = buscando ? [...[...ACOES, ...ACOES_DA_BUSCA, ...(tarefaDaTela ? ACOES_DA_TAREFA : [])].filter((a) => casa(`${a.nome} ${a.palavras}`)), ...perfisVis] : ACOES;
   const temasVis = buscando ? TEMAS.filter((t) => casa(t.palavras)) : TEMAS;
   const telasVis = buscando ? telas.filter((t) => casa(`ir para ${t.nav.nome}`)) : telas;
   const catsVis = buscando ? cats.filter((c) => casa(`categoria ${c.nome}`)) : [];
@@ -165,6 +180,10 @@ export function Paleta({
     "acao:anotar": () => fazer(acoes.anotar),
     "acao:personalizar": () => fazer(acoes.personalizar),
     "acao:tags": () => ir("/categorias?aba=tags"),
+    "copilot:semana": () => fazer(() => pedirAssistente({ tipo: "semana" })),
+    "copilot:limpar": () => fazer(() => pedirAssistente({ tipo: "limpar" })),
+    "copilot:destravar": () => fazer(() => tarefaDaTela && pedirAssistente({ tipo: "destravar", tarefaId: tarefaDaTela.id })),
+    "copilot:quebrar": () => fazer(() => tarefaDaTela && pedirAssistente({ tipo: "quebrar", tarefaId: tarefaDaTela.id })),
     ...Object.fromEntries(perfisVis.map((p) => [p.id, () => fazer(() => void trocarDePerfil(p.id.slice("perfil:".length)))])),
     ...Object.fromEntries(COISAS_PARA_CRIAR.map((c) => [`criar:${c.tipo}`, () => fazer(() => pedirCriar(c.tipo))])),
   };

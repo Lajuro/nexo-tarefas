@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CircleMinus, Info, Plus, Sunrise, Target } from "lucide-react";
+import { CircleMinus, Info, Plus, Sparkles, Sunrise, Target } from "lucide-react";
 import { useNexo } from "@/components/Provider";
+import { usePlanoDaSemana } from "@/components/assistentes/Semana";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { abrirPlanejarDia } from "@/components/Shell";
 import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { CatTag, ItemPasso, PrazoTag, PrioBadge, Secao, SeletorStatus } from "@/components/comum";
@@ -16,6 +18,7 @@ import { Dica } from "@/components/ui/popover";
 import { comFoco, comPassoAlternado } from "@/lib/acoes";
 import { itemRemovivel } from "@/lib/animacoes";
 import { SugestaoFoco, dataLocal, dataRelativa, passoEhMeu, sugestoesDeFoco, ultimaAtividade } from "@/lib/lembretes";
+import { doPlano } from "@/lib/semana";
 import { Categoria, Passo, Registro, Tarefa, hojeISO } from "@/lib/tipos";
 import { EtiquetasMotivo } from "./apoio";
 
@@ -102,6 +105,9 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
   const { visiveis, abertos, feitosHoje } = passosDoFoco(t);
   const mostrados = visiveis.slice(0, MAX_PASSOS);
   const escondidos = visiveis.length - mostrados.length;
+  // o que o plano da semana (3.35) diz para fazer nesta tarefa hoje
+  const { plano } = usePlanoDaSemana();
+  const doDia = doPlano(plano, t, hojeISO());
 
   const tirar = async () => {
     if (await atualizarTarefa(t.id, (x) => comFoco(x, false))) toast("Saiu do foco de hoje.", "info");
@@ -132,7 +138,17 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
             >
               {t.titulo}
             </Link>
-            {t.descricao.trim() && <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{t.descricao.trim()}</p>}
+            {doDia?.oQue ? (
+              <Dica texto={doDia.porQue ? `Do plano da semana. ${doDia.porQue}` : "Do plano da semana"}>
+                <button type="button" data-slot="foco-do-plano" onClick={() => pedirAssistente({ tipo: "plano" })}
+                  className="flex w-fit max-w-full items-start gap-1.5 rounded-md bg-primary/8 px-2 py-1 text-left text-xs leading-snug outline-none transition-colors hover:bg-primary/12 focus-visible:ring-[3px] focus-visible:ring-ring/35">
+                  <Sparkles className="mt-px size-3 shrink-0 text-primary" aria-hidden />
+                  <span className="line-clamp-2 min-w-0">{doDia.oQue}</span>
+                </button>
+              </Dica>
+            ) : (
+              t.descricao.trim() && <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{t.descricao.trim()}</p>
+            )}
             <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1">
               <SeletorStatus status={t.status} aoMudar={(s) => acoes.mudarStatus(t, s)} />
               <PrazoTag prazo={t.prazo} />

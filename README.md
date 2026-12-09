@@ -66,7 +66,7 @@ Atalhos: `N` nova tarefa · `Ctrl K` ou `/` paleta de comandos · `D` planejar o
 3. Cole no Copilot, copie a resposta e cole de volta no app.
 4. **Preencher campos**: resumo, decisões, próximos passos (com responsável), impedimentos e participantes são separados sozinhos. Passos antigos que a resposta disser que foram resolvidos já vêm marcados para concluir.
 
-Também tem prompts de **panorama da tarefa** e **preparar próxima reunião** (no botão **Copilot** do cabeçalho da tarefa), **panorama da categoria** e **relatório do período**.
+Também tem prompts de **panorama da tarefa** e **preparar próxima reunião** (no botão **Copilot** do cabeçalho da tarefa), **panorama da categoria** e **relatório do período**. No mesmo botão estão **Não sei como seguir**, **Quebrar em tarefas menores** e **Limpar as pendências** (ver 3.35, abaixo).
 
 Na página da tarefa, categoria, status, prioridade, prazo, lembrete de voltar e tags mudam ali mesmo: tudo que tem a setinha ao lado abre um seletor. Cada registro da linha do tempo tem o botão "..." com editar, guardar como referência, mover e remover, e ele também é alcançado pelo Tab.
 
@@ -81,6 +81,22 @@ O Nexo lembra você do que fazer:
 - **Sino de lembretes**: as tarefas que merecem atenção, com a opção de adiar até uma data. O número do sino é o mesmo da tela Hoje e do menu: conta tarefas, não avisos (uma tarefa atrasada, com passo vencido e sem retorno é uma coisa só).
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
+
+## 3.35: quatro pedidos ao Copilot para quando o trabalho emperra
+
+Os quatro funcionam do mesmo jeito, sem API: o Nexo monta o prompt, você cola no Copilot do navegador, traz a resposta e confere a prévia. **Nada muda antes de você aplicar**, e cada proposta tem uma caixa de marcar.
+
+- **Não sei como seguir** (na tarefa, botão **Copilot**). Diga onde travou e o que já tentou (ou escolha um dos motivos prontos). O Copilot devolve um diagnóstico e um caminho em etapas pequenas; a primeira é algo para fazer hoje, em poucos minutos. Ao guardar:
+  - as **etapas** vão para o **checklist** da tarefa, que é o seu "como fazer";
+  - o que **depende de alguém** vira **passo**, com responsável e prazo;
+  - as **perguntas** com destinatário vão para "para falar com" a pessoa;
+  - e tudo fica num registro da linha do tempo ("Destravar: ..."), com o que você escreveu.
+- **Limpar com o Copilot** (em **Pendências**, no painel Pendências da tarefa e no botão Copilot). Ele lê os passos em aberto com o histórico de cada tarefa e propõe: **juntar** os que são o mesmo, **reescrever** os vagos (você ajusta o texto na prévia), o que **parece já feito** e o que dá para **descartar**. Juntar e reescrever vêm marcados; concluir e descartar, você decide. Um Desfazer volta tudo.
+- **Planejar a semana** (na tela Hoje, bloco **Semana**). O prompt leva os dias de trabalho com os compromissos da rotina e as tarefas abertas com prazo e prioridade. A resposta é um foco por dia: em que tarefa mexer, o que fazer nela e por quê. Na prévia dá para trocar o dia de cada uma. Ao aplicar, cada tarefa vira o foco do dia dela, e a tela Hoje mostra o plano nos dias seguintes. **Ver o plano** tem o texto para copiar.
+- **Quebrar em tarefas menores** (na tarefa, botão **Copilot**). Para a tarefa que ficou grande demais: o Copilot propõe de 2 a 8 tarefas, a ordem entre elas e o "como fazer" de cada uma. Ao criar, os passos em aberto que pertencem a cada parte **mudam de tarefa** (não ficam repetidos), e a original continua existindo, esperando as menores, com os links para elas na linha do tempo.
+- **Passo ou checklist, de novo.** Passo é o que foi combinado com alguém: tem dono e prazo, aparece em Pendências. Checklist são as etapas que você mesmo segue para fazer a tarefa. O Destravar preenche os dois, cada coisa no seu lugar.
+- A paleta (`Ctrl K`) abre os quatro: procure por "semana", "limpar", "seguir" ou "quebrar".
+- **Seus dados de antes continuam iguais.** Uma versão antiga do Nexo mostra o passo que mudou de tarefa como fora das pendências, sem perder nada.
 
 ## 3.34: passos que você edita onde estão, e panorama que não repete passo
 

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownNarrowWide, ArrowLeft, ArrowUpNarrowWide, Check, ChevronDown, Gavel, History, MessagesSquare, Pencil, Plus, Presentation, SearchX, Sparkles, Target, WandSparkles } from "lucide-react";
+import { ArrowDownNarrowWide, ArrowLeft, ArrowUpNarrowWide, Check, ChevronDown, Compass, Eraser, Gavel, GitFork, History, MessagesSquare, Pencil, Plus, Presentation, SearchX, Sparkles, Target, WandSparkles } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { useConfirmar } from "@/components/Raiz";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { BotaoMenuTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { TarefaForm } from "@/components/TarefaForm";
 import { RegistroEditor } from "@/components/RegistroEditor";
@@ -29,7 +30,7 @@ import { usePref } from "@/lib/preferencias";
 import { promptPrepararReuniao } from "@/lib/prompts";
 import { Rascunho, apagarRascunho, apagarReuniao, lerReuniao, listarRascunhos } from "@/lib/rascunhos";
 import { type Reuniao, reuniaoTemConteudo } from "@/lib/reuniao";
-import { Registro, TipoRegistro, dataCurta, formatarDataHora, ordenarRegistros, tipoInfo } from "@/lib/tipos";
+import { Registro, TipoRegistro, dataCurta, formatarDataHora, ordenarRegistros, passosAbertos, tipoInfo } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 // Filtro rápido da linha do tempo. "Atividades" junta tudo que não é reunião nem marco
@@ -259,6 +260,35 @@ function Conteudo() {
                     <span className="text-xs text-muted-foreground">Pauta a partir do histórico e das pendências</span>
                   </span>
                 </DropdownMenuItem>
+                {aberta(tarefa) && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Quando a tarefa não anda</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => pedirAssistente({ tipo: "destravar", tarefaId: tarefa.id })} className="items-start" data-acao="destravar">
+                      <Compass className="mt-0.5 !text-primary" />
+                      <span className="flex flex-col">
+                        Não sei como seguir
+                        <span className="text-xs text-muted-foreground">Diga onde travou e receba um caminho em etapas pequenas</span>
+                      </span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => pedirAssistente({ tipo: "quebrar", tarefaId: tarefa.id })} className="items-start" data-acao="quebrar">
+                      <GitFork className="mt-0.5 !text-primary" />
+                      <span className="flex flex-col">
+                        Quebrar em tarefas menores
+                        <span className="text-xs text-muted-foreground">Pedaços que dão para terminar, ligados na ordem certa</span>
+                      </span>
+                    </DropdownMenuItem>
+                    {passosAbertos(tarefa).length > 1 && (
+                      <DropdownMenuItem onSelect={() => pedirAssistente({ tipo: "limpar", tarefaIds: [tarefa.id] })} className="items-start" data-acao="limpar">
+                        <Eraser className="mt-0.5 !text-primary" />
+                        <span className="flex flex-col">
+                          Limpar as pendências
+                          <span className="text-xs text-muted-foreground">Juntar repetidos, reescrever os confusos e tirar o que não vale mais</span>
+                        </span>
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => router.push(`/perguntar?tarefa=${encodeURIComponent(tarefa.id)}`)} className="items-start" data-acao="conversar">
                   <MessagesSquare className="mt-0.5 !text-primary" />

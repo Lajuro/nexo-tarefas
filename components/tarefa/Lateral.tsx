@@ -5,8 +5,9 @@
 import { ReactNode, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { ChevronRight, ListChecks, Plus, Users } from "lucide-react";
+import { ChevronRight, Eraser, ListChecks, Plus, Users } from "lucide-react";
 import { useNexo } from "@/components/Provider";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { AvatarPessoa, ChipPessoa, Painel, STATUS_VISUAL } from "@/components/comum";
 import { useHoje } from "@/components/useHoje";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,15 @@ function Pendencias({ tarefa, aoIrPara }: { tarefa: Tarefa; aoIrPara: (registroI
   }
 
   return (
-    <Painel titulo="Pendências" icone={<ListChecks />} contagem={abertos.length} corpoClassName="py-2.5">
+    <Painel titulo="Pendências" icone={<ListChecks />} contagem={abertos.length} corpoClassName="py-2.5"
+      acoes={abertos.length > 1 && !travado && aberta(tarefa) && (
+        <Dica texto="Limpar com o Copilot: juntar repetidos, reescrever os confusos e tirar o que não vale mais">
+          <Button variant="ghost" size="icon-sm" data-slot="limpar-com-copilot" aria-label="Limpar as pendências com o Copilot"
+            className="text-primary" onClick={() => pedirAssistente({ tipo: "limpar", tarefaIds: [tarefa.id] })}>
+            <Eraser />
+          </Button>
+        </Dica>
+      )}>
       {/* o mesmo passo anotado duas vezes: avisa e deixa juntar, sem perder nada (3.19) */}
       <AvisoDeRepetidos tarefas={soEsta} className="mb-2" />
       <AnimatePresence initial={false}>

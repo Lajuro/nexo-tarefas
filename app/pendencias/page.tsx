@@ -3,8 +3,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { CalendarDays, Copy, FilterX, ListTodo, PartyPopper, Search, Users, X } from "lucide-react";
+import { CalendarDays, Copy, Eraser, FilterX, ListTodo, PartyPopper, Search, Users, X } from "lucide-react";
 import { useNexo } from "@/components/Provider";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { Pagina, Vazio, copiarTexto } from "@/components/comum";
 import { GrupoPendencias } from "@/components/pendencias/GrupoPendencias";
 import { PainelPrazos, PainelProgresso } from "@/components/pendencias/Lateral";
@@ -24,7 +25,7 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const resumir = (s: string, n = 90) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 export default function Pendencias() {
-  const { dados, atualizarTarefa } = useNexo();
+  const { dados, atualizarTarefa, estado } = useNexo();
   const [agrupamento, setAgrupamento, prefCarregada] = usePref<Agrupamento>("agrupamentoPendencias", "tarefa");
   const [soMeus, setSoMeus] = usePref("soMeus", false);
   const [filtro, setFiltro] = useState("");
@@ -105,6 +106,14 @@ export default function Pendencias() {
     <Pagina
       titulo="Pendências"
       descricao="Todos os passos em aberto, de todas as tarefas. Bata o olho e vá marcando."
+      acoes={pronto && nVisiveis > 1 && !estado?.somenteLeitura && (
+        <Dica texto={filtrando ? "O Copilot olha os passos das tarefas desta lista: junta repetidos, reescreve os confusos e aponta o que já foi feito" : "O Copilot olha todos os passos em aberto: junta repetidos, reescreve os confusos e aponta o que já foi feito"}>
+          <Button variant="outline" data-slot="limpar-com-copilot" aria-label="Limpar com o Copilot"
+            onClick={() => pedirAssistente({ tipo: "limpar", tarefaIds: filtrando ? tarefasNaLista.map((t) => t.id) : undefined })}>
+            <Eraser className="text-primary" /> <span className="hidden @3xl/cabecalho:inline">Limpar com o Copilot</span>
+          </Button>
+        </Dica>
+      )}
       barra={
         <>
           <Segmentado<Agrupamento>

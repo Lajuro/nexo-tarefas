@@ -244,3 +244,50 @@ export function apagarReuniao(tarefaId: string) {
     localStorage.removeItem(PREFIXO_REUNIAO + tarefaId);
   } catch {}
 }
+
+// O que foi escrito no Destravar (3.35): onde travou, o que já tentou e a resposta colada. O usuário escreve,
+// vai ao Copilot e volta; se a aba fechar no meio, o texto volta ao reabrir o Destravar da mesma tarefa.
+// Some ao aplicar, ao limpar, ou depois de 14 dias. Entrada não confiável: só texto, com teto.
+const PREFIXO_DESTRAVAR = "nexo:destravar:";
+const MAX_TEXTO_DO_DESTRAVAR = 4000;
+const MAX_RESPOSTA_GUARDADA = 200_000;
+
+export interface DestravarPendente { onde: string; tentei: string; resposta: string }
+
+export function lerDestravarPendente(tarefaId: string): DestravarPendente | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(PREFIXO_DESTRAVAR + tarefaId) || "null") as Record<string, unknown> | null;
+    if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+    const em = typeof x.em === "string" ? Date.parse(x.em) : NaN;
+    if (!Number.isFinite(em) || Date.now() - em > VALORES_VALEM_MS) {
+      localStorage.removeItem(PREFIXO_DESTRAVAR + tarefaId);
+      return null;
+    }
+    const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+    const r = { onde: texto(x.onde, MAX_TEXTO_DO_DESTRAVAR), tentei: texto(x.tentei, MAX_TEXTO_DO_DESTRAVAR), resposta: texto(x.resposta, MAX_RESPOSTA_GUARDADA) };
+    return r.onde.trim() || r.tentei.trim() || r.resposta.trim() ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+export function gravarDestravarPendente(tarefaId: string, v: DestravarPendente): boolean {
+  try {
+    if (!v.onde.trim() && !v.tentei.trim() && !v.resposta.trim()) {
+      localStorage.removeItem(PREFIXO_DESTRAVAR + tarefaId);
+      return true;
+    }
+    localStorage.setItem(PREFIXO_DESTRAVAR + tarefaId, JSON.stringify({
+      em: agoraISO(), onde: v.onde.slice(0, MAX_TEXTO_DO_DESTRAVAR), tentei: v.tentei.slice(0, MAX_TEXTO_DO_DESTRAVAR), resposta: v.resposta.slice(0, MAX_RESPOSTA_GUARDADA),
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function apagarDestravarPendente(tarefaId: string) {
+  try {
+    localStorage.removeItem(PREFIXO_DESTRAVAR + tarefaId);
+  } catch {}
+}

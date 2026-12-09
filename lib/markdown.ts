@@ -39,9 +39,16 @@ export function tarefaParaMarkdown(t: Tarefa, categoria?: string) {
     }
     // 3.34: o que o usuário decidiu não fazer continua legível no espelho, sem caixa de marcar (não é pendência)
     const descartados = Array.isArray(r.passosDescartados) ? r.passosDescartados.filter((p) => p?.texto) : [];
-    if (descartados.length) {
+    // 3.35: o passo que mudou de tarefa (ao quebrar uma tarefa grande) não foi descartado: continua na outra
+    const foram = descartados.filter((p) => p.movidoPara);
+    const naoVao = descartados.filter((p) => !p.movidoPara);
+    if (naoVao.length) {
       L.push("", "**Passos descartados (não vão ser feitos):**");
-      for (const p of descartados) L.push(`- ${p.texto}${p.responsavel ? ` (${p.responsavel})` : ""}`);
+      for (const p of naoVao) L.push(`- ${p.texto}${p.responsavel ? ` (${p.responsavel})` : ""}`);
+    }
+    if (foram.length) {
+      L.push("", "**Passos que foram para outra tarefa:**");
+      for (const p of foram) L.push(`- ${p.texto}${p.responsavel ? ` (${p.responsavel})` : ""}`);
     }
     if (r.impedimentos) L.push("", "**Impedimentos:**", r.impedimentos);
     const a = r.alteracoes;

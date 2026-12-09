@@ -1,5 +1,5 @@
 // Auditoria visual (3.24): abre cada tela em 1366x768, nos dois temas, e mede o que dá para medir sem olho humano.
-// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas e novo prompt).
+// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas, novo prompt e os quatro assistentes do Copilot).
 //
 // O que acusa, em cada tela:
 //   - rolagem horizontal da página e barra superior transbordando (o sino e o "Mais" ficariam cortados);
@@ -178,6 +178,11 @@ const AUDITORIA = () => {
       ["planejar", async () => { await pg.keyboard.press("d"); await pg.locator("[role=dialog]").first().waitFor(); }],
       ["baixar-paginas", async () => { await pg.goto(B + "/paginas"); await pg.locator("[data-slot=baixar-paginas-topo]").click(); await pg.locator("[data-slot=baixar-arvore]").waitFor(); }],
       ["novo-prompt", async () => { await pg.goto(B + "/prompts"); await pg.locator("[data-slot=novo-prompt]").click(); await pg.locator("[data-slot=galeria-de-prompts]").first().waitFor(); }],
+      // os assistentes do Copilot (3.35): as quatro janelas como abrem (o prompt à esquerda, a prévia vazia à direita)
+      ...[["limpar", { tipo: "limpar" }, "limpar-pendencias"], ["destravar", { tipo: "destravar", tarefaId: tarefa.id }, "destravar"], ["quebrar", { tipo: "quebrar", tarefaId: tarefa.id }, "quebrar-tarefa"], ["semana", { tipo: "semana" }, "planejar-semana"]].map(([nome, pedido, slot]) => [
+        "assistente-" + nome,
+        async () => { await pg.evaluate((x) => window.dispatchEvent(new CustomEvent("nexo:assistente", { detail: x })), pedido); await pg.locator(`[data-slot=${slot}]`).first().waitFor(); },
+      ]),
     ].filter(([nome]) => !filtro || nome.includes(filtro) || filtro === "abertos");
     for (const [nome, abrir] of ABERTOS) {
       errosDaPagina.length = 0;
