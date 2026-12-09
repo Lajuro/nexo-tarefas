@@ -51,6 +51,14 @@ export interface PassoJuntado extends Passo {
   juntadoCom?: { registroId: string; passoId: string } | null;
 }
 
+/**
+ * Um passo que foi descartado (3.34): não foi feito e não vai ser. Sai das pendências sem contar como concluído,
+ * e fica guardado no registro de onde veio, com a data, para dar para restaurar.
+ */
+export interface PassoDescartado extends Passo {
+  descartadoEm: string;
+}
+
 export interface Alteracao<T = string | number | null> {
   de: T;
   para: T;
@@ -69,6 +77,8 @@ export interface Registro {
   proximosPassos: Passo[];
   /** Passos deste registro que foram juntados com outro igual da mesma tarefa (3.19). Só existe quando há algum. */
   passosJuntados?: PassoJuntado[];
+  /** Passos deste registro que foram descartados: não são pendência nem contam como feitos (3.34). Só existe quando há algum. */
+  passosDescartados?: PassoDescartado[];
   impedimentos: string;
   respostaIABruta?: string;
   /** Folha do bloco de notas de onde este registro nasceu (para voltar ao texto original). */
@@ -161,6 +171,35 @@ export const GRAVIDADES_DO_RISCO: { id: GravidadeDoRisco; nome: string }[] = [
   { id: "baixa", nome: "Baixa" },
 ];
 
+/**
+ * O que um item de "O que falta" é (3.34): um passo que já está em aberto na tarefa, um retorno que alguém
+ * ficou de dar, uma dependência (outra tarefa, um chamado) ou algo que falta e ainda não é passo.
+ */
+export type TipoDeFalta = "passo" | "retorno" | "dependencia" | "outro";
+export const TIPOS_DE_FALTA: TipoDeFalta[] = ["passo", "retorno", "dependencia", "outro"];
+
+/** Um passo da tarefa, apontado pelo registro e pelo id dele. */
+export interface RefDePasso { registroId: string; passoId: string }
+
+/** O que falta e com quem está. `passo` liga o item ao passo da tarefa de que ele fala (3.34). */
+export interface PendenciaDoPanorama {
+  texto: string;
+  responsavel: string;
+  prazo: string | null;
+  tipo?: TipoDeFalta;
+  passo?: RefDePasso;
+  /** O código do passo como veio na resposta ("P3"). Só existe entre ler a resposta e guardar: ao guardar vira `passo`. */
+  apelido?: string;
+}
+
+/** Uma ação sugerida. `passo` existe quando ela já virou (ou já era) um passo da tarefa. */
+export interface SugestaoDoPanorama {
+  texto: string;
+  responsavel: string;
+  passo?: RefDePasso;
+  apelido?: string;
+}
+
 /** O panorama separado em partes: é o que a tela desenha (lib/panorama.ts lê a resposta do Copilot). */
 export interface PanoramaEstruturado {
   saude: SaudeDoPanorama | null;
@@ -171,16 +210,22 @@ export interface PanoramaEstruturado {
   /** O que mudou o rumo, com a data do registro. */
   marcos: { data: string | null; texto: string }[];
   /** O que falta e com quem está. */
-  pendencias: { texto: string; responsavel: string; prazo: string | null }[];
+  pendencias: PendenciaDoPanorama[];
   riscos: { texto: string; gravidade: GravidadeDoRisco | null }[];
   /** Ações sugeridas que ainda não são passos da tarefa. */
-  proximos: { texto: string; responsavel: string }[];
+  proximos: SugestaoDoPanorama[];
   /** O que não está claro nos registros e vale perguntar. */
   perguntas: string[];
   /** O que mudou desde o panorama anterior. */
   mudancas: string[];
   /** Parágrafo pronto para mandar ao gestor. */
   mensagem: string;
+  /**
+   * A conferência dos códigos dos passos (3.34): o prompt manda um código feito dos passos em aberto e a resposta
+   * o devolve. Se os passos mudaram entre copiar o prompt e colar a resposta, os códigos não valem mais.
+   * Só existe entre ler a resposta e guardar.
+   */
+  ref?: string;
 }
 
 export interface PanoramaDaTarefa {
@@ -950,9 +995,14 @@ export function normalizarPassoJuntado(p: Partial<PassoJuntado>): PassoJuntado {
   };
 }
 
+export function normalizarPassoDescartado(p: Partial<PassoDescartado>): PassoDescartado {
+  return { ...normalizarPasso(p), feito: false, feitoEm: null, descartadoEm: str(p.descartadoEm) || agoraISO() };
+}
+
 export function normalizarRegistro(r: Partial<Registro>): Registro {
   const tipo = TIPOS_REGISTRO.some((t) => t.id === r.tipo) ? (r.tipo as TipoRegistro) : "nota";
   const juntados = Array.isArray(r.passosJuntados) ? r.passosJuntados.filter((p) => p && typeof p === "object").map(normalizarPassoJuntado) : [];
+  const descartados = Array.isArray(r.passosDescartados) ? r.passosDescartados.filter((p) => p && typeof p === "object").map(normalizarPassoDescartado) : [];
   const registro: Registro = {
     ...r,
     id: str(r.id) || novoId("r"),
@@ -976,6 +1026,8 @@ export function normalizarRegistro(r: Partial<Registro>): Registro {
   // campo opcional: só vai para o arquivo quando tem algo (registro sem junção fica igual ao de antes)
   if (juntados.length) registro.passosJuntados = juntados;
   else delete registro.passosJuntados;
+  if (descartados.length) registro.passosDescartados = descartados;
+  else delete registro.passosDescartados;
   // a conversa de onde veio (3.33): o mesmo cuidado, e só um id que serve (ele vira parte de um endereço)
   if (typeof r.conversaId === "string" && ID_VALIDO.test(r.conversaId)) registro.conversaId = r.conversaId;
   else delete registro.conversaId;
@@ -1084,6 +1136,42 @@ function itensDoPanorama<T extends { texto: string }>(v: unknown, max: number, l
   return out;
 }
 
+const TIPO_DE_FALTA_POR_TEXTO: Record<string, TipoDeFalta> = {
+  passo: "passo", passo_em_aberto: "passo", passo_aberto: "passo",
+  retorno: "retorno", aguardando: "retorno", espera: "retorno", esperando: "retorno", resposta: "retorno",
+  dependencia: "dependencia", depende: "dependencia", chamado: "dependencia", bloqueio: "dependencia",
+  outro: "outro", outros: "outro", novo: "outro", falta: "outro",
+};
+/** O tipo do item de "O que falta", escrito do jeito que a IA escrever. Desconhecido fica sem tipo. */
+export function tipoDeFaltaDoTexto(v: unknown): TipoDeFalta | undefined {
+  const k = semAcento(linhaDoPanorama(v, 40)).replace(/[^a-z]+/g, "_").replace(/^_+|_+$/g, "");
+  return Object.hasOwn(TIPO_DE_FALTA_POR_TEXTO, k) ? TIPO_DE_FALTA_POR_TEXTO[k] : undefined;
+}
+
+/** A ligação com um passo da tarefa, quando já está guardada: os dois ids com forma de id. */
+function refDePassoGuardada(v: unknown): RefDePasso | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const { registroId, passoId } = v as Record<string, unknown>;
+  return typeof registroId === "string" && typeof passoId === "string" && ID_DE_REGISTRO.test(registroId) && ID_DE_REGISTRO.test(passoId)
+    ? { registroId, passoId }
+    : undefined;
+}
+
+/** O código de um passo na resposta: "P3", "[P3]", "p 3". Qualquer outra coisa não é código. */
+export function apelidoDePasso(v: unknown): string | undefined {
+  if (typeof v !== "string" && typeof v !== "number") return undefined;
+  const m = /^\s*\[?\s*p?\s*(\d{1,3})\s*\]?\s*$/i.exec(String(v));
+  return m && Number(m[1]) > 0 ? `P${Number(m[1])}` : undefined;
+}
+
+/** O que liga um item do panorama a um passo: a ligação guardada, ou o código que veio na resposta. */
+function ligacaoComPasso(o: Record<string, unknown>): { passo?: RefDePasso; apelido?: string } {
+  const passo = refDePassoGuardada(o.passo);
+  if (passo) return { passo };
+  const apelido = apelidoDePasso(o.passo ?? o.apelido ?? o.codigo ?? o.passo_existente);
+  return apelido ? { apelido } : {};
+}
+
 const responsavelDe = (o: Record<string, unknown>) => {
   const r = linhaDoPanorama(o.responsavel ?? o.quem ?? o.dono, 120);
   return vazioDoPanorama(r) || /^(ninguem|ninguém|nao definido|não definido|indefinido|a definir)$/i.test(r) ? "" : r;
@@ -1100,13 +1188,20 @@ export function normalizarEstruturaDoPanorama(e: unknown): PanoramaEstruturado |
     motivo: texto(x.motivo ?? x.saude_motivo ?? x.saudeMotivo, 600).replace(/\n+/g, " "),
     situacao: texto(x.situacao ?? x.situacao_atual ?? x.resumo),
     marcos: itensDoPanorama(x.marcos ?? x.linha_do_tempo, L.marcos, (o, t) => ({ data: dataDoPanorama(o.data), texto: t })),
-    pendencias: itensDoPanorama(x.pendencias, L.pendencias, (o, t) => ({ texto: t, responsavel: responsavelDe(o), prazo: dataDoPanorama(o.prazo) })),
+    pendencias: itensDoPanorama(x.pendencias ?? x.o_que_falta, L.pendencias, (o, t) => {
+      const liga = ligacaoComPasso(o);
+      const tipo = liga.passo || liga.apelido ? "passo" : tipoDeFaltaDoTexto(o.tipo);
+      // "tipo": "passo" sem dizer qual passo não liga nada: fica sem tipo, e a tela procura pelo texto
+      return { texto: t, responsavel: responsavelDe(o), prazo: dataDoPanorama(o.prazo), ...(tipo && (tipo !== "passo" || liga.passo || liga.apelido) ? { tipo } : {}), ...liga };
+    }),
     riscos: itensDoPanorama(x.riscos ?? x.riscos_e_impedimentos, L.riscos, (o, t) => ({ texto: t, gravidade: gravidadeDoTexto(o.gravidade ?? o.nivel) })),
-    proximos: itensDoPanorama(x.proximos ?? x.proximos_passos ?? x.proximosPassos ?? x.sugestoes, L.proximos, (o, t) => ({ texto: t, responsavel: responsavelDe(o) })),
+    proximos: itensDoPanorama(x.proximos ?? x.proximos_passos ?? x.proximosPassos ?? x.sugestoes, L.proximos, (o, t) => ({ texto: t, responsavel: responsavelDe(o), ...ligacaoComPasso(o) })),
     perguntas: itensDoPanorama(x.perguntas, L.perguntas, (_o, t) => ({ texto: t })).map((i) => i.texto),
     mudancas: itensDoPanorama(x.mudancas ?? x.o_que_mudou, L.mudancas, (_o, t) => ({ texto: t })).map((i) => i.texto),
     mensagem: texto(x.mensagem ?? x.mensagem_de_status ?? x.status),
   };
+  // a conferência dos códigos: só letras e números, curta (vem da resposta)
+  if (typeof x.ref === "string" && /^[a-z0-9]{1,16}$/i.test(x.ref.trim())) out.ref = x.ref.trim().toLowerCase();
   const temAlgo = out.saude || out.situacao || out.mensagem || out.marcos.length || out.pendencias.length || out.riscos.length || out.proximos.length || out.perguntas.length;
   return temAlgo ? out : null;
 }

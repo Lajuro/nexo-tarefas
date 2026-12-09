@@ -32,7 +32,7 @@ import {
 } from "@/lib/linha-do-tempo";
 import { Registro, STATUS, Status, TIPOS_REGISTRO, Tarefa, TipoRegistro, diasAte, dataCurta, hojeISO, nomeStatus, tipoInfo } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
-import { PassoDaTarefa } from "./Passos";
+import { PassoDaTarefa, PassosDescartadosDoRegistro } from "./Passos";
 import { PassosJuntadosDoRegistro } from "./PassosRepetidos";
 import { TextoRico } from "./Texto";
 
@@ -369,6 +369,7 @@ function CardRegistro({
             )}
 
             <PassosJuntadosDoRegistro tarefa={tarefa} registro={r} />
+            <PassosDescartadosDoRegistro tarefa={tarefa} registro={r} />
 
             {r.impedimentos && (
               <div data-slot="registro-impedimentos" className="mx-4 mt-3.5 rounded-lg border border-alerta/30 bg-alerta/[0.07] px-3 py-2.5 dark:bg-alerta/10">

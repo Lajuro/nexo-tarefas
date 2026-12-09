@@ -18,7 +18,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.33";
+export const VERSAO_NOVIDADES = "3.34";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -33,6 +33,19 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.34", icone: PencilLine, titulo: "Passos que você edita onde estão", texto: "Em Pendências e na página da tarefa, clique no texto de um passo para corrigir, troque o responsável na própria linha e, no menu do passo, descarte o que não vai ser feito (fica guardado no registro, com Restaurar). Dá para anotar um passo novo sem abrir um registro.", href: "/pendencias", rotulo: "Abrir Pendências",
+    pontos: [
+      "Clique no texto do passo para editar: Enter guarda, Esc desiste.",
+      "O responsável e o prazo mudam na própria linha. Dá para digitar um nome novo.",
+      "Descartar tira o passo das pendências sem marcar como feito. Ele fica guardado no registro, com Restaurar.",
+      "Novo passo e Enter, na tarefa ou em Pendências: anota um passo sem abrir um registro.",
+    ] },
+  { versao: "3.34", icone: ListChecks, titulo: "Panorama que não repete passo", texto: "O panorama passou a reconhecer os passos que já estão na tarefa, mesmo quando o Copilot escreve com outras palavras. A lista O que falta mostra os passos de verdade (que você conclui e edita ali), o que está esperando alguém e o que ainda não é passo. Sugestões do Copilot são só ideias novas.", href: "/tarefas", rotulo: "Abrir uma tarefa",
+    pontos: [
+      "O que falta: os passos da tarefa, o que espera retorno e o que ainda não é passo. Só este último oferece Virar passo.",
+      "Sugestões do Copilot: ideias novas, além do que já está em aberto.",
+      "Para valer, gere o panorama de novo: o prompt novo manda um código para cada passo.",
+    ] },
   { versao: "3.33", icone: MessagesSquare, titulo: "Converse com o Copilot sobre as suas tarefas", texto: "O Perguntar virou uma conversa. Escolha as tarefas, pergunte, cole o prompt no Copilot e traga a resposta de volta com Ctrl V. Ela chega com as fontes ligadas, a confiança e as perguntas seguintes, e vai para a linha do tempo da tarefa depois de você conferir.", href: "/perguntar", rotulo: "Abrir Perguntar",
     pontos: [
       "Enter manda: o prompt já vai para a área de transferência. Da segunda pergunta em diante, só vai o que é novo.",
@@ -306,7 +319,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "O Perguntar virou uma conversa com o Copilot: pergunte sobre as tarefas, traga a resposta com Ctrl V e leve para a linha do tempo.",
+          description: "Agora dá para editar um passo onde ele está, descartar o que não vai ser feito e o panorama parou de repetir passo.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

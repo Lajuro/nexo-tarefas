@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/controles";
 import { Progress } from "@/components/ui/diversos";
 import { Input } from "@/components/ui/input";
+import { Dica } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menu";
 import { itemRemovivel } from "@/lib/animacoes";
 import {
@@ -126,10 +127,12 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
         titulo="Checklist"
         icone={<SquareCheckBig />}
         acoes={
-          <Button variant="ghost" size="sm" data-slot="comecar-checklist" disabled={travado}
-            onClick={() => { setAdicionando(true); setTimeout(() => campo.current?.focus(), 40); }}>
-            <Plus /> Adicionar
-          </Button>
+          <Dica texto="Lista de conferência só desta tarefa: sem responsável nem prazo, e não aparece em Pendências">
+            <Button variant="ghost" size="sm" data-slot="comecar-checklist" disabled={travado}
+              onClick={() => { setAdicionando(true); setTimeout(() => campo.current?.focus(), 40); }}>
+              <Plus /> Adicionar
+            </Button>
+          </Dica>
         }
       />
     );

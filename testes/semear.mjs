@@ -125,7 +125,14 @@ const tarefas = [
         saude: "atencao", motivo: "O prazo está perto e os críticos ainda não foram triados.",
         situacao: "O scan já roda na pipeline e achou 3 críticos no checkout. Falta o acesso ao repositório para a triagem.",
         marcos: [{ data: dia(-18), texto: "Kickoff com o squad" }, { data: dia(-4), texto: "Primeiros resultados do scan" }],
-        pendencias: [{ texto: "Liberar acesso ao repositório de checkout", responsavel: "Marina", prazo: null }],
+        // "O que falta" (3.34): os que são passo levam `liga` (o texto do passo), que vira a ligação antes de gravar;
+        // os outros dizem o que são (retorno, dependência, ou algo que ainda não é passo)
+        pendencias: [
+          { texto: "Marina precisa liberar o acesso ao repositório de checkout", responsavel: "Marina", prazo: null, tipo: "passo", liga: "Liberar acesso ao repositório de checkout" },
+          { texto: "Marcar a triagem dos 3 críticos com o squad", responsavel: "Eu", prazo: dia(0), tipo: "passo", liga: "Agendar sessão de triagem dos 3 críticos" },
+          { texto: "Retorno do time de plataforma sobre a liberação do acesso", responsavel: "Marina", prazo: null, tipo: "retorno" },
+          { texto: "Definir quem valida as correções antes de ligar o gate", responsavel: "", prazo: null, tipo: "outro" },
+        ],
         riscos: [{ texto: "O prazo pode não comportar a correção dos críticos", gravidade: "alta" }],
         proximos: [{ texto: "Combinar com o gestor do squad o que entra no prazo", responsavel: "Eu" }],
         perguntas: ["O prazo vale para os críticos ou para o onboarding inteiro?"], mudancas: [],
@@ -250,6 +257,18 @@ const tarefas = [
     registros: [criada(-2, "a_fazer")],
   },
 ];
+
+// liga os itens do panorama aos passos de verdade (os ids dos passos nascem acima, em ordem)
+for (const t of tarefas) {
+  for (const item of t.panoramaIA?.estrutura?.pendencias ?? []) {
+    if (!item.liga) continue;
+    for (const r of t.registros) {
+      const p = r.proximosPassos.find((x) => x.texto === item.liga);
+      if (p) item.passo = { registroId: r.id, passoId: p.id };
+    }
+    delete item.liga;
+  }
+}
 
 for (const t of tarefas) {
   const tarefa = { criadaEm: t.registros[0].criadoEm, atualizadaEm: carimbo(0), ...t };

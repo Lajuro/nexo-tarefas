@@ -2,13 +2,14 @@
 
 // Coluna lateral da página da tarefa: pendências, checklist (Checklist.tsx), links e documentos (Referencias.tsx), pessoas, último panorama e um resumo em números.
 
-import { ReactNode, useMemo } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { ChevronRight, CircleCheck, ListChecks, Users } from "lucide-react";
+import { ChevronRight, ListChecks, Plus, Users } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { AvatarPessoa, ChipPessoa, Painel, STATUS_VISUAL } from "@/components/comum";
 import { useHoje } from "@/components/useHoje";
+import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/popover";
 import { itemLista, itemRemovivel, lista } from "@/lib/animacoes";
 import { formatarMinutos, minutosEmFoco } from "@/lib/acoes";
@@ -18,7 +19,7 @@ import { diasEmTexto, tempoPorStatus } from "@/lib/tempo-status";
 import { STATUS, Tarefa, diasAte, dataCurta, nomeStatus, passosAbertos } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { PainelChecklist } from "./Checklist";
-import { PassoDaTarefa } from "./Passos";
+import { DicaDePasso, NovoPasso, PassoDaTarefa } from "./Passos";
 import { AvisoDeRepetidos } from "./PassosRepetidos";
 import { PainelCitacoes } from "@/components/Citacoes";
 import { PainelDependencias } from "./Dependencias";
@@ -29,21 +30,31 @@ function Bloco({ slot, children }: { slot: string; children: ReactNode }) {
   return <motion.div variants={itemLista} data-slot={slot} className="min-w-0">{children}</motion.div>;
 }
 
-function Nada({ children, icone }: { children: ReactNode; icone?: ReactNode }) {
-  return (
-    <p className="flex items-center gap-2 text-[13px] text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
-      {icone}
-      {children}
-    </p>
-  );
-}
-
 function Pendencias({ tarefa, aoIrPara }: { tarefa: Tarefa; aoIrPara: (registroId: string) => void }) {
+  const { estado } = useNexo();
   const abertos = passosAbertos(tarefa);
   const soEsta = useMemo(() => [tarefa], [tarefa]);
+  const [anotando, setAnotando] = useState(false);
+  const travado = !!estado?.somenteLeitura;
+
+  // Painel vazio ocupa uma linha (3.12): sem passos, só o cabeçalho com o botão de anotar um.
+  if (abertos.length === 0 && !anotando) {
+    return (
+      <Painel
+        titulo="Pendências"
+        icone={<ListChecks />}
+        contagem={0}
+        acoes={
+          <DicaDePasso>
+            <Button variant="ghost" size="sm" data-slot="comecar-passos" disabled={travado} onClick={() => setAnotando(true)}><Plus /> Adicionar</Button>
+          </DicaDePasso>
+        }
+      />
+    );
+  }
+
   return (
     <Painel titulo="Pendências" icone={<ListChecks />} contagem={abertos.length} corpoClassName="py-2.5">
-      {abertos.length === 0 && <Nada icone={<CircleCheck className="text-sucesso" />}>Nenhum passo em aberto.</Nada>}
       {/* o mesmo passo anotado duas vezes: avisa e deixa juntar, sem perder nada (3.19) */}
       <AvisoDeRepetidos tarefas={soEsta} className="mb-2" />
       <AnimatePresence initial={false}>
@@ -53,6 +64,7 @@ function Pendencias({ tarefa, aoIrPara }: { tarefa: Tarefa; aoIrPara: (registroI
               tarefaId={tarefa.id}
               registro={registro}
               passo={passo}
+              aoVer={() => aoIrPara(registro.id)}
               extra={
                 <Dica texto="Ver o registro na linha do tempo">
                   <button type="button" onClick={() => aoIrPara(registro.id)}
@@ -65,6 +77,8 @@ function Pendencias({ tarefa, aoIrPara }: { tarefa: Tarefa; aoIrPara: (registroI
           </motion.div>
         ))}
       </AnimatePresence>
+      {/* anotar um passo direto, sem abrir um registro (3.34) */}
+      <NovoPasso tarefa={tarefa} autoFocus={anotando && abertos.length === 0} aoFechar={() => setAnotando(false)} className="mt-1" />
     </Painel>
   );
 }

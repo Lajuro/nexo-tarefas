@@ -23,6 +23,7 @@ register(
 const P = await import("../lib/passos.ts");
 const T = await import("../lib/tipos.ts");
 const L = await import("../lib/lembretes.ts");
+const M = await import("../lib/markdown.ts");
 
 let falhas = 0;
 let total = 0;
@@ -283,6 +284,125 @@ teste("versão antiga: quem não conhece o campo e faz spread no registro não p
   const comoA318 = (r) => ({ ...r, proximosPassos: r.proximosPassos.map((p) => ({ ...p })) });
   const gravado = { ...d, registros: d.registros.map(comoA318) };
   assert.equal(guardados(T.normalizarTarefa(JSON.parse(JSON.stringify(gravado)))).length, 3);
+});
+
+// ---------- mexer num passo no lugar (3.34) ----------
+
+const descartados = (t) => t.registros.flatMap((r) => r.passosDescartados ?? []);
+/** Nenhum passo some: o que saiu da lista está juntado ou descartado. */
+const todosOsPassos = (t) => totalDePassos(t) + descartados(t).length;
+
+teste("editar: troca o texto e o responsável no lugar, sem mexer em id, prazo nem nos outros passos", () => {
+  const t = doDefeito();
+  const d = P.comPassoEditado(t, "rReuniao", "m3", { texto: "  Agendar a revisão   com o squad ", responsavel: " Bruno  Lima " }, "2026-03-11T09:00:00.000Z");
+  const p = d.registros[1].proximosPassos[2];
+  assert.equal(p.texto, "Agendar a revisão com o squad");
+  assert.equal(p.responsavel, "Bruno Lima");
+  assert.equal(p.id, "m3");
+  assert.equal(p.prazo, "2026-03-20");
+  assert.equal(d.registros[1].atualizadoEm, "2026-03-11T09:00:00.000Z");
+  assert.equal(d.registros[0], t.registros[0], "o outro registro é o mesmo objeto");
+  assert.equal(todosOsPassos(d), todosOsPassos(t));
+});
+
+teste("editar: texto vazio não apaga o passo, responsável vazio tira o dono, e nada mudou devolve a mesma tarefa", () => {
+  const t = doDefeito();
+  assert.equal(P.comPassoEditado(t, "rNota", "n2", { texto: "   " }), t, "texto em branco é ignorado");
+  assert.equal(P.comPassoEditado(t, "rNota", "n2", { texto: "Enviar a planilha para Marina", responsavel: "Marina" }), t);
+  assert.equal(P.comPassoEditado(t, "rNota", "nao-existe", { texto: "x" }), t);
+  assert.equal(P.comPassoEditado(t, "nao-existe", "n2", { texto: "x" }), t);
+  const sem = P.comPassoEditado(t, "rNota", "n2", { responsavel: "" });
+  assert.ok(!sem.registros[0].proximosPassos[1].responsavel, "sem responsável");
+  assert.equal(sem.registros[0].proximosPassos[1].texto, "Enviar a planilha para Marina");
+});
+
+teste("editar: o texto vira uma linha só e respeita o teto, como o nome do responsável", () => {
+  const d = P.comPassoEditado(doDefeito(), "rNota", "n1", { texto: "linha um\nlinha dois\t" + "x".repeat(900), responsavel: "N".repeat(400) });
+  const p = d.registros[0].proximosPassos[0];
+  assert.ok(!/[\n\t]/.test(p.texto));
+  assert.equal(p.texto.length, P.MAX_TEXTO_DO_PASSO);
+  assert.equal(p.responsavel.length, P.MAX_NOME_DO_RESPONSAVEL);
+});
+
+teste("descartar: o passo sai das pendências e fica guardado no registro, com a data; restaurar devolve no lugar", () => {
+  const t = doDefeito();
+  const d = P.comPassoDescartado(t, "rNota", "n2", "2026-03-12T08:00:00.000Z");
+  assert.deepEqual(d.registros[0].proximosPassos.map((p) => p.id), ["n1", "n3"]);
+  assert.equal(descartados(d).length, 1);
+  assert.equal(descartados(d)[0].descartadoEm, "2026-03-12T08:00:00.000Z");
+  assert.equal(descartados(d)[0].texto, "Enviar a planilha para Marina");
+  assert.equal(todosOsPassos(d), todosOsPassos(t), "nada some");
+  assert.equal(abertos(d).some((p) => p.id === "n2"), false);
+  assert.equal(P.comPassoDescartado(d, "rNota", "n2"), d, "descartar de novo não faz nada");
+  const v = P.comPassoRestaurado(d, "rNota", "n2");
+  assert.equal(v.registros[0].proximosPassos.some((p) => p.id === "n2" && !p.feito && p.responsavel === "Marina"), true);
+  assert.equal("passosDescartados" in v.registros[0], false, "a lista vazia não é gravada");
+  assert.equal("descartadoEm" in v.registros[0].proximosPassos.find((p) => p.id === "n2"), false);
+  assert.equal(P.comPassoRestaurado(v, "rNota", "n2"), v);
+});
+
+teste("descartar: passo feito não é descartado (ele já saiu das pendências)", () => {
+  const t = tarefa([registro("r1", "2026-03-10", [passo("a", "Feito", { feito: true }), passo("b", "Aberto")])]);
+  assert.equal(P.comPassoDescartado(t, "r1", "a"), t);
+});
+
+teste("descartado passa pelo disco: normalizar guarda, tira o que não presta e não o trata como pendência", () => {
+  const d = P.comPassoDescartado(doDefeito(), "rNota", "n2", "2026-03-12T08:00:00.000Z");
+  const lida = T.normalizarTarefa(JSON.parse(JSON.stringify(d)));
+  assert.equal(descartados(lida).length, 1);
+  assert.equal(T.passosAbertos(lida).some((x) => x.passo.id === "n2"), false);
+  const torta = T.normalizarRegistro({ id: "r", data: "2026-03-10", tipo: "nota", titulo: "x", proximosPassos: [], passosDescartados: [null, 3, { texto: "" }, { id: "ok", texto: "Vale", descartadoEm: "ontem" }] });
+  assert.equal(torta.passosDescartados.length, 2, "o que não é objeto sai; o que é objeto fica, como nos juntados");
+  assert.equal(torta.passosDescartados[1].texto, "Vale");
+  assert.equal(torta.passosDescartados.every((p) => p.feito === false && typeof p.id === "string" && p.id), true);
+  assert.equal("passosDescartados" in T.normalizarRegistro({ id: "r", data: "2026-03-10", tipo: "nota", titulo: "x", proximosPassos: [], passosDescartados: [] }), false);
+});
+
+teste("versão antiga: quem faz spread no registro sem conhecer o campo não perde os descartados", () => {
+  const d = P.comPassoDescartado(doDefeito(), "rNota", "n2");
+  const comoA333 = (r) => ({ ...r, proximosPassos: r.proximosPassos.map((p) => ({ ...p })) });
+  const gravado = { ...d, registros: d.registros.map(comoA333) };
+  assert.equal(descartados(T.normalizarTarefa(JSON.parse(JSON.stringify(gravado)))).length, 1);
+});
+
+teste("descartado não volta como repetido nem conta nos lembretes", () => {
+  const d = P.comPassoDescartado(doDefeito(), "rNota", "n1");
+  assert.equal(P.passosRepetidos(d, pessoas).some((g) => [g.fica, ...g.saem].some((x) => x.passo.id === "n1")), false);
+  assert.equal(P.abertosEmOrdem(d).some((x) => x.passo.id === "n1"), false);
+});
+
+teste("espelho em Markdown: o descartado continua legível, mas sem caixa de marcar (não é pendência)", () => {
+  const d = P.comPassoDescartado(doDefeito(), "rNota", "n2");
+  const md = M.tarefaParaMarkdown(d);
+  assert.match(md, /\*\*Passos descartados \(não vão ser feitos\):\*\*\n- Enviar a planilha para Marina \(Marina\)/);
+  assert.equal(/- \[[ x]\] Enviar a planilha para Marina \(Marina\)/.test(md), false, "não aparece como passo");
+  assert.equal(M.tarefaParaMarkdown(doDefeito()).includes("descartados"), false, "sem descarte, o espelho é o de antes");
+});
+
+teste("passo solto: cria a nota do dia na primeira vez, reaproveita nas seguintes e não inventa nada", () => {
+  const t0 = tarefa([registro("r1", "2026-03-10", [passo("a", "Um passo antigo")])]);
+  const t1 = P.comPassoAvulso(t0, { texto: "  Ligar para o fornecedor  ", responsavel: "Bruno Lima", prazo: "2026-03-20" }, "2026-03-15", "2026-03-15T12:00:00.000Z");
+  assert.equal(t1.registros.length, 2);
+  const nota = t1.registros.find((r) => r.id !== "r1");
+  assert.equal(nota.tipo, "nota");
+  assert.equal(nota.data, "2026-03-15");
+  assert.equal(nota.titulo, P.tituloDosPassosAvulsos("2026-03-15"));
+  assert.deepEqual(nota.proximosPassos.map((p) => [p.texto, p.responsavel, p.prazo, p.feito]), [["Ligar para o fornecedor", "Bruno Lima", "2026-03-20", false]]);
+  assert.match(nota.proximosPassos[0].id, /^[a-zA-Z0-9_-]{1,80}$/);
+  const t2 = P.comPassoAvulso(t1, { texto: "Pedir o orçamento" }, "2026-03-15", "2026-03-15T13:00:00.000Z");
+  assert.equal(t2.registros.length, 2, "o segundo passo do dia entra na mesma nota");
+  assert.equal(t2.registros.find((r) => r.id === nota.id).proximosPassos.length, 2);
+  const t3 = P.comPassoAvulso(t2, { texto: "Outro dia" }, "2026-03-16", "2026-03-16T09:00:00.000Z");
+  assert.equal(t3.registros.length, 3, "no dia seguinte, outra nota");
+  assert.equal(P.comPassoAvulso(t3, { texto: "   " }, "2026-03-16"), t3, "sem texto, nada muda");
+  assert.equal(P.comPassoAvulso(t3, { texto: "Prazo torto", prazo: "amanhã" }, "2026-03-16").registros.at(-1).proximosPassos.at(-1).prazo ?? null, null);
+});
+
+teste("passo solto: uma nota do usuário com o mesmo título não é usada como depósito", () => {
+  const minha = registro("rMinha", "2026-03-15", [], { titulo: P.tituloDosPassosAvulsos("2026-03-15"), anotacoes: "Texto meu." });
+  const d = P.comPassoAvulso(tarefa([minha]), { texto: "Novo passo" }, "2026-03-15", "2026-03-15T12:00:00.000Z");
+  assert.equal(d.registros.length, 2);
+  assert.equal(d.registros.find((r) => r.id === "rMinha").proximosPassos.length, 0);
 });
 
 // ---------- cobrança ----------

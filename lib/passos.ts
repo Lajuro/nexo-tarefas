@@ -19,7 +19,10 @@
 // Funções puras, usadas dentro de atualizarTarefa(id, fn). Testadas em testes/passos.test.mjs.
 
 import { acharPessoa, chaveNome, nomeEhMeu } from "./pessoas";
-import { type Passo, type PassoJuntado, type Pessoa, type Registro, type Tarefa, agoraISO, formatarData, semAcento } from "./tipos";
+import { dataReal,
+  type Passo, type PassoDescartado, type PassoJuntado, type Pessoa, type Registro, type Tarefa,
+  agoraISO, formatarData, hojeISO, normalizarPasso, normalizarRegistro, novoId, semAcento,
+} from "./tipos";
 
 export interface PassoNaTarefa { registro: Registro; passo: Passo }
 
@@ -253,6 +256,113 @@ export function textoDoPassoQueFicou(t: Tarefa, guardado: PassoJuntado): string 
   const alvo = guardado.juntadoCom;
   if (!alvo) return "";
   return t.registros.find((r) => r.id === alvo.registroId)?.proximosPassos.find((p) => p.id === alvo.passoId)?.texto ?? "";
+}
+
+// ---------- mexer num passo no lugar (3.34) ----------
+//
+// Até a 3.33, fora do editor de registro um passo só aceitava duas coisas: concluir e mudar o prazo. Para
+// corrigir o texto, passar para outra pessoa ou tirar um passo que não fazia mais sentido, o jeito era
+// concluir e anotar de novo. Aqui estão as três coisas que faltavam, mais o passo que nasce sem reunião.
+
+export const MAX_TEXTO_DO_PASSO = 500;
+export const MAX_NOME_DO_RESPONSAVEL = 120;
+
+/** O texto de um passo como ele é guardado: uma linha só, sem espaço sobrando, com teto. */
+export const textoDePasso = (v: unknown) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXTO_DO_PASSO);
+/** O nome do responsável como é guardado. "" = ninguém escrito (que, no app, quer dizer que é do próprio usuário). */
+export const nomeDoResponsavel = (v: unknown) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, MAX_NOME_DO_RESPONSAVEL);
+
+/**
+ * Muda o texto e/ou o responsável de um passo em aberto. Texto vazio não é aceito (para tirar um passo existe
+ * descartar). Devolve a MESMA tarefa quando nada muda: quem chama confere antes de gravar.
+ */
+export function comPassoEditado(
+  t: Tarefa, registroId: string, passoId: string, mudanca: { texto?: string; responsavel?: string }, agora = agoraISO(),
+): Tarefa {
+  const r = t.registros.find((x) => x.id === registroId);
+  const atual = r?.proximosPassos.find((p) => p.id === passoId);
+  if (!r || !atual) return t;
+  const texto = mudanca.texto === undefined ? atual.texto : textoDePasso(mudanca.texto) || atual.texto;
+  const responsavel = mudanca.responsavel === undefined ? atual.responsavel ?? "" : nomeDoResponsavel(mudanca.responsavel);
+  if (texto === atual.texto && responsavel === (atual.responsavel ?? "")) return t;
+  return {
+    ...t,
+    registros: t.registros.map((x) =>
+      x.id !== registroId ? x : { ...x, proximosPassos: x.proximosPassos.map((p) => (p.id === passoId ? { ...p, texto, responsavel } : p)), atualizadoEm: agora },
+    ),
+  };
+}
+
+/** Os passos descartados guardados num registro (campo opcional; registro antigo não tem). */
+export const passosDescartadosDe = (r: Registro): PassoDescartado[] => (Array.isArray(r.passosDescartados) ? r.passosDescartados : []);
+
+/**
+ * Descarta um passo em aberto: ele não foi feito e não vai ser. Sai das pendências SEM contar como concluído
+ * (não entra no progresso, nas conquistas nem nos relatórios) e fica guardado no registro dele, com a data.
+ * Nada é apagado: dá para restaurar (comPassoRestaurado). Passo já feito não é descartado.
+ */
+export function comPassoDescartado(t: Tarefa, registroId: string, passoId: string, agora = agoraISO()): Tarefa {
+  const r = t.registros.find((x) => x.id === registroId);
+  const passo = r?.proximosPassos.find((p) => p.id === passoId && !p.feito);
+  if (!r || !passo) return t;
+  const guardado: PassoDescartado = { ...passo, descartadoEm: agora };
+  return {
+    ...t,
+    registros: t.registros.map((x) =>
+      x.id !== registroId ? x : { ...x, proximosPassos: x.proximosPassos.filter((p) => p.id !== passoId), passosDescartados: [...passosDescartadosDe(x), guardado] },
+    ),
+  };
+}
+
+/** Desfaz um descarte: o passo guardado volta a ser um passo em aberto do registro dele, como era. */
+export function comPassoRestaurado(t: Tarefa, registroId: string, passoId: string): Tarefa {
+  const r = t.registros.find((x) => x.id === registroId);
+  const guardado = r ? passosDescartadosDe(r).find((p) => p.id === passoId) : undefined;
+  if (!r || !guardado) return t;
+  const { descartadoEm: _quando, ...passo } = guardado;
+  // se, por algum caminho, o id voltou a existir entre os passos, não duplica
+  const jaEsta = r.proximosPassos.some((p) => p.id === passoId);
+  return {
+    ...t,
+    registros: t.registros.map((x) => {
+      if (x.id !== registroId) return x;
+      const { passosDescartados: _todos, ...semOCampo } = x;
+      const sobram = passosDescartadosDe(x).filter((p) => p.id !== passoId);
+      return {
+        ...semOCampo,
+        proximosPassos: jaEsta ? x.proximosPassos : [...x.proximosPassos, passo as Passo],
+        // o campo só existe quando tem algo (registro sem descarte fica igual ao de antes)
+        ...(sobram.length ? { passosDescartados: sobram } : {}),
+      } as Registro;
+    }),
+  };
+}
+
+/** O título do registro que guarda os passos anotados direto num dia (sem reunião nem atividade por trás). */
+export const tituloDosPassosAvulsos = (dia: string) => `Passos anotados em ${formatarData(dia)}`;
+const NOTA_DOS_AVULSOS = "Passos que anotei direto na lista, sem uma reunião ou atividade por trás.";
+
+/**
+ * Cria um passo direto na tarefa. Todo passo mora num registro; o passo anotado direto entra numa nota do dia
+ * ("Passos anotados em DD/MM/AA"): o primeiro do dia cria a nota, os outros entram nela. Assim ele aparece na
+ * linha do tempo no dia em que foi anotado, e "aberto há N dias" conta a partir dali.
+ * Não confere repetição: quem chama passa antes por separarPassosNovos() e avisa.
+ */
+export function comPassoAvulso(
+  t: Tarefa, novo: { texto: string; responsavel?: string; prazo?: string | null }, hoje = hojeISO(), agora = agoraISO(),
+): Tarefa {
+  const texto = textoDePasso(novo.texto);
+  if (!texto) return t;
+  const passo = normalizarPasso({ id: novoId("p"), texto, feito: false, responsavel: nomeDoResponsavel(novo.responsavel), prazo: dataReal(novo.prazo) ? novo.prazo : null });
+  const titulo = tituloDosPassosAvulsos(hoje);
+  const alvo = t.registros.find((r) => r.tipo === "nota" && r.data === hoje && r.titulo === titulo && r.anotacoes === NOTA_DOS_AVULSOS);
+  if (alvo) {
+    return { ...t, registros: t.registros.map((r) => (r.id === alvo.id ? { ...r, proximosPassos: [...r.proximosPassos, passo], atualizadoEm: agora } : r)) };
+  }
+  const registro = normalizarRegistro({
+    id: novoId("r"), tipo: "nota", data: hoje, titulo, anotacoes: NOTA_DOS_AVULSOS, proximosPassos: [passo], criadoEm: agora, atualizadoEm: agora,
+  });
+  return { ...t, registros: [...t.registros, registro] };
 }
 
 // ---------- cobrança ----------

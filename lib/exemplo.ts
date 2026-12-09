@@ -72,8 +72,11 @@ export function gerarExemplo(hoje: string) {
       { data: dia(-4), texto: "Primeira análise: 42 achados, 3 críticos no checkout" },
     ],
     pendencias: [
-      { texto: "Liberar acesso ao repositório de checkout", responsavel: "Marina", prazo: null },
-      { texto: "Agendar sessão de triagem dos 3 críticos", responsavel: "Eu", prazo: dia(0) },
+      // "o que falta" (3.34): dois passos que já existem, uma espera e uma coisa que ainda não é passo
+      { texto: "Liberar acesso ao repositório de checkout", responsavel: "Marina", prazo: null, tipo: "passo" },
+      { texto: "Agendar sessão de triagem dos 3 críticos", responsavel: "Eu", prazo: dia(0), tipo: "passo" },
+      { texto: "Retorno do time de plataforma sobre a liberação do acesso", responsavel: "Marina", prazo: null, tipo: "retorno" },
+      { texto: "Definir quem valida as correções antes de ligar o bloqueio", responsavel: "", prazo: null, tipo: "outro" },
     ],
     riscos: [
       { texto: "O prazo pode não comportar a correção dos críticos", gravidade: "alta" },

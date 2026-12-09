@@ -82,6 +82,18 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.34: passos que você edita onde estão, e panorama que não repete passo
+
+- **Edite o passo onde ele está.** Em **Pendências** e no painel Pendências da tarefa, clique no texto de um passo para corrigir (Enter guarda, Esc desiste). O **responsável** e o **prazo** mudam na própria linha; dá para escolher alguém da lista ou digitar um nome novo. Não precisa mais concluir e criar de novo.
+- **Descartar o que não vai ser feito.** No menu do passo (**...**), **Descartar** tira o passo das pendências sem marcar como feito. Ele fica guardado no registro de onde veio: na linha do tempo aparece "1 passo descartado", com **Restaurar**. O aviso tem Desfazer.
+- **Passo novo sem abrir um registro.** No pé do painel Pendências da tarefa, **Novo passo e Enter**; em Pendências por tarefa, **Adicionar passo** em cada grupo. O passo entra numa nota do dia ("Passos anotados em..."). Se o mesmo passo já está em aberto, o Nexo avisa antes de criar.
+- **O panorama parou de repetir passo.** Antes, ele comparava o que o Copilot respondia com os seus passos pelo texto; como o Copilot escreve com outras palavras, o mesmo passo aparecia de novo com "Virar passo". Agora o prompt manda um código para cada passo em aberto (P1, P2...) e a resposta devolve o código, então o Nexo sabe com certeza qual é qual. **Gere o panorama de novo para valer**: o prompt mudou.
+- **As duas listas do panorama ganharam nomes que dizem o que são.**
+  - **O que falta** é a foto de agora: os **passos da tarefa** (os de verdade, que você conclui, edita e atribui ali mesmo), o que está **esperando** retorno ou outra tarefa, e o que **ainda não é passo**. Só este último tem **Virar passo**.
+  - **Sugestões do Copilot** são ideias novas, além do que já está em aberto. Aproveite as que fizerem sentido.
+- **Passo ou checklist?** Passo é um combinado: tem responsável e prazo, aparece em Pendências e nos lembretes. O checklist é a lista de conferência da própria tarefa, sem dono nem prazo. A dica de cada botão **Adicionar** agora diz isso.
+- **Seus dados de antes continuam iguais.** Os panoramas guardados abrem como sempre, e uma versão antiga do Nexo não perde os passos descartados.
+
 ## 3.33: converse com o Copilot sobre as suas tarefas
 
 O **Perguntar** (`G U`) virou uma conversa. Continua sem API: o Nexo monta o prompt, você cola no Copilot do navegador e traz a resposta de volta.

@@ -87,7 +87,7 @@ export const AJUDA: AjudaDaTela[] = [
       "Registre o que aconteceu com os botões Reunião, Atividade e os outros tipos. Pode escrever solto, do seu jeito, e digitar # para citar um link ou documento da tarefa.",
       "Se quiser, copie o prompt, cole no Copilot e traga a resposta: os campos se preenchem e você revisa antes de salvar.",
       "O Panorama da IA, no topo da lateral, faz o mesmo com a tarefa inteira: saúde, situação, pendências, riscos e a mensagem para o gestor. Uma sugestão vira passo com um clique.",
-      "Os próximos passos de cada registro aparecem em Pendências, à direita; marque quando fizer. O Checklist é a lista do que a tarefa precisa para ficar pronta, sem responsável nem prazo.",
+      "Os próximos passos de cada registro aparecem em Pendências, à direita: marque quando fizer, clique no texto para corrigir, troque o responsável na linha ou anote um passo novo ali mesmo. O Checklist é a lista do que a tarefa precisa para ficar pronta, sem responsável nem prazo.",
       "Modo reunião abre a pauta e captura decisões e passos durante a conversa. Linha do tempo comprida? O botão de linhas, na barra dela, mostra os registros em prévia ou numa linha só, com ícones do que cada um tem dentro.",
     ],
     mostrar: [
@@ -133,9 +133,10 @@ export const AJUDA: AjudaDaTela[] = [
     rota: "/pendencias", titulo: "Pendências",
     paraQue: "Todos os passos em aberto, de todas as tarefas, para bater o olho e ir marcando.",
     como: [
-      "Agrupe por tarefa, por prazo ou por pessoa.",
-      "Marque o passo quando fizer. Dá para desfazer logo em seguida.",
-      "Por pessoa, Copiar mensagem gera a cobrança pronta para colar na conversa.",
+      "Agrupe por tarefa, por prazo ou por pessoa. Marque o passo quando fizer; dá para desfazer logo em seguida.",
+      "Clique no texto para corrigir, e troque o responsável e o prazo na própria linha.",
+      "No menu do passo, Descartar tira o que não vai ser feito, sem marcar como feito. Ele fica guardado no registro.",
+      "Por tarefa, Adicionar passo anota um passo novo sem abrir um registro. Por pessoa, Copiar mensagem gera a cobrança pronta.",
       "Se o mesmo passo aparecer duas vezes, o aviso de passos repetidos junta sem perder nada.",
     ],
     mostrar: [{ rotulo: "Agrupar", alvo: { rota: "/pendencias", seletor: "[data-slot=pagina] [data-slot=segmentado]", titulo: "Agrupar", texto: "Por tarefa, por prazo ou por pessoa. \"Só os meus\" esconde o que é de outras pessoas." } }],

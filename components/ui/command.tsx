@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
-import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { campoBase } from "./input";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
@@ -97,8 +97,12 @@ function Combobox({
   permitirLimpar = true,
   rotuloLimpar = "Nenhum",
   criar,
+  rotuloCriar = "Criar",
+  compacto,
+  disabled,
   id,
   "aria-label": ariaLabel,
+  ...resto
 }: {
   valor: string;
   aoMudar: (v: string) => void;
@@ -111,22 +115,38 @@ function Combobox({
   rotuloLimpar?: string;
   /** Se informado, mostra "Criar <texto>" quando a busca não bate com nenhuma opção. */
   criar?: (texto: string) => void;
+  /** O verbo do item de criar: "Criar" (padrão) ou, quando o texto é o próprio valor, "Usar". */
+  rotuloCriar?: string;
+  /** Sem borda, para usar dentro de linhas (como o SeletorData compacto): o valor com uma setinha discreta. */
+  compacto?: boolean;
+  disabled?: boolean;
   id?: string;
   "aria-label"?: string;
+  "data-slot"?: string;
 }) {
   const [aberto, setAberto] = React.useState(false);
   const [busca, setBusca] = React.useState("");
   const atual = opcoes.find((o) => o.valor === valor);
   const existe = opcoes.some((o) => limpar(o.rotulo) === limpar(busca.trim()));
   const podeCriar = !!criar && !!busca.trim() && !existe;
+  // fechar por escolha também limpa a busca: senão a lista reabre filtrada pelo que foi digitado da outra vez
+  const fechar = () => { setAberto(false); setBusca(""); };
 
   return (
     <Popover open={aberto} onOpenChange={(a) => { setAberto(a); if (!a) setBusca(""); }}>
       <PopoverTrigger asChild>
-        <button type="button" id={id} role="combobox" aria-expanded={aberto} aria-label={ariaLabel} data-slot="combobox"
-          className={cn(campoBase, "flex h-8 items-center justify-between gap-2 px-2.5 text-left sem-selecao", !atual && "text-muted-foreground", className)}>
-          <span className="flex min-w-0 flex-1 items-center gap-2">{atual ? (atual.render ?? <span className="truncate">{atual.rotulo}</span>) : <span className="truncate">{placeholder}</span>}</span>
-          <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" />
+        <button type="button" id={id} role="combobox" aria-expanded={aberto} aria-label={ariaLabel} disabled={disabled} data-slot={resto["data-slot"] ?? "combobox"} data-vazio={!atual || undefined}
+          className={cn(
+            compacto
+              ? "group/combo inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-xs font-medium outline-none sem-selecao transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent"
+              : cn(campoBase, "flex h-8 items-center justify-between gap-2 px-2.5 text-left sem-selecao"),
+            !atual && "text-muted-foreground",
+            className,
+          )}>
+          <span className={cn("flex min-w-0 items-center", compacto ? "gap-1.5" : "flex-1 gap-2")}>{atual ? (atual.render ?? <span className="truncate">{atual.rotulo}</span>) : <span className="truncate">{placeholder}</span>}</span>
+          {compacto
+            ? <ChevronDown aria-hidden data-slot="seta-editavel" className="size-3 shrink-0 opacity-50 transition-opacity group-hover/combo:opacity-90" />
+            : <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" />}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-max max-w-[min(30rem,calc(100vw-2rem))] min-w-[max(14rem,var(--radix-popover-trigger-width))] p-0">
@@ -136,14 +156,14 @@ function Combobox({
             {!podeCriar && <CommandEmpty>{vazio}</CommandEmpty>}
             <CommandGroup>
               {permitirLimpar && (
-                <CommandItem value={`__limpar ${rotuloLimpar}`} onSelect={() => { aoMudar(""); setAberto(false); }}>
+                <CommandItem value={`__limpar ${rotuloLimpar}`} onSelect={() => { aoMudar(""); fechar(); }}>
                   <span className="text-muted-foreground">{rotuloLimpar}</span>
                   {!valor && <Check className="ml-auto size-3.5 !text-primary" />}
                 </CommandItem>
               )}
               {opcoes.map((o) => (
                 <CommandItem key={o.valor} value={o.rotulo} keywords={[o.detalhe || "", o.valor]}
-                  onSelect={() => { aoMudar(o.valor); setAberto(false); }}>
+                  onSelect={() => { aoMudar(o.valor); fechar(); }}>
                   <span className="flex min-w-0 flex-1 items-center gap-2">{o.render ?? <span className="truncate">{o.rotulo}</span>}</span>
                   {o.detalhe && <span className="shrink-0 text-xs text-muted-foreground">{o.detalhe}</span>}
                   {o.valor === valor && <Check className="size-3.5 !text-primary" />}
@@ -153,8 +173,8 @@ function Combobox({
             {podeCriar && (
               // Grupo próprio e sempre montado: o cmdk esconde o grupo inteiro quando nenhum item dele casa com a busca.
               <CommandGroup forceMount>
-                <CommandItem value={`__criar ${busca}`} forceMount onSelect={() => { criar!(busca.trim()); setAberto(false); }}>
-                  <Plus /> <span>Criar <strong>“{busca.trim()}”</strong></span>
+                <CommandItem value={`__criar ${busca}`} forceMount onSelect={() => { criar!(busca.trim()); fechar(); }}>
+                  <Plus /> <span>{rotuloCriar} <strong>“{busca.trim()}”</strong></span>
                 </CommandItem>
               </CommandGroup>
             )}

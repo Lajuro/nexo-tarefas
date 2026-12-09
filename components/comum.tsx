@@ -613,7 +613,8 @@ export function Modal({
           const marcado = el.querySelector<HTMLElement>("[data-foco-inicial]");
           if (marcado) {
             e.preventDefault();
-            marcado.focus();
+            // um contêiner marcado (janela que abre para ler, 3.34) não pode rolar o conteúdo ao ganhar o foco
+            marcado.focus({ preventScroll: marcado.tabIndex < 0 });
           } else if (!el.querySelector("input, textarea, [data-slot=seletor-data], [role=combobox]")) {
             e.preventDefault();
             el.focus();

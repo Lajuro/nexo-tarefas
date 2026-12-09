@@ -19,13 +19,14 @@ import { esperasDe } from "./espera";
 import { dataLocal, ultimaAtividade } from "./lembretes";
 import { resumoDoEstado, travasDaTarefa } from "./links";
 import { extrairJson } from "./notas";
-import { passoJaAberto, separarPassosNovos } from "./passos";
+import { type PassoNaTarefa, passoJaAberto, passosDescartadosDe, passosJuntadosDe, separarPassosNovos } from "./passos";
 import { cabecalhoTarefa, linhaRegistro, quemSouEu } from "./prompts";
 import { tempoPorStatus } from "./tempo-status";
 import { paraTextoPlano } from "./texto-rico";
 import {
   type Categoria, GRAVIDADES_DO_RISCO, type LinkDoc, MAX_PANORAMAS_ANTERIORES, type PanoramaDaTarefa, type PanoramaEstruturado,
-  type Passo, type Pessoa, type Registro, SAUDES_DO_PANORAMA, type SaudeDoPanorama, type Tarefa, agoraISO, dataDoPanorama, diasAte,
+  type Passo, type PassoDescartado, type PendenciaDoPanorama, type Pessoa, type RefDePasso, type Registro, SAUDES_DO_PANORAMA,
+  type SaudeDoPanorama, type SugestaoDoPanorama, type Tarefa, type TipoDeFalta, agoraISO, dataDoPanorama, diasAte,
   formatarData, gravidadeDoTexto, hojeISO, nomeStatus, normalizarEstruturaDoPanorama, normalizarPasso, normalizarRegistro, novoId,
   ordenarRegistros, passosAbertos, saudeDoTexto, semAcento, vazioDoPanorama,
 } from "./tipos";
@@ -83,17 +84,45 @@ function esperasDaTarefa(t: Tarefa, tarefas: Tarefa[], links: LinkDoc[]) {
   return L;
 }
 
+// ----- os códigos dos passos (3.34) -----
+//
+// Até a 3.33 os passos em aberto iam para o prompt como texto puro e, na volta, o app tentava adivinhar pelo
+// texto se um item do panorama já era passo. O Copilot quase sempre reescreve ("Cobrar a Marina sobre o acesso"
+// volta como "Pedir retorno da Marina quanto à liberação"), a comparação falhava e o "Virar passo" aparecia para
+// algo que já era passo: era assim que o panorama criava passo repetido.
+// Agora cada passo vai com um código ([P1], [P2]...), como as tarefas no bloco de notas ([T1]), e a resposta
+// devolve o código quando fala de um passo que existe. O app liga pelo código, sem adivinhar.
+
+export interface PassoComApelido extends PassoNaTarefa { apelido: string }
+
+/** Os passos em aberto com o código de cada um, na ordem em que vão para o prompt. */
+export function apelidosDosPassos(t: Tarefa): PassoComApelido[] {
+  return passosAbertos(t).map((x, i) => ({ ...x, apelido: `P${i + 1}` }));
+}
+
+/**
+ * A conferência dos códigos: um resumo curto dos passos em aberto, na ordem. Vai no prompt e volta na resposta.
+ * Se um passo foi concluído, criado ou descartado entre copiar o prompt e colar a resposta, P3 já não é o mesmo
+ * passo: o resumo muda e os códigos da resposta deixam de valer (o app volta a procurar pelo texto).
+ */
+export function refDosPassos(t: Tarefa): string {
+  const s = passosAbertos(t).map((x) => `${x.registro.id}/${x.passo.id}`).join("|");
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return `n${(h >>> 0).toString(36)}`;
+}
+
 function passosNoPrompt(t: Tarefa, hoje: string) {
-  const ab = passosAbertos(t);
+  const ab = apelidosDosPassos(t);
   if (!ab.length) return "Nenhum";
   return ab
-    .map(({ passo, registro }) => {
+    .map(({ passo, registro, apelido }) => {
       const extras = [
         passo.responsavel ? `responsável: ${passo.responsavel}` : "sem responsável",
         passo.prazo ? `prazo: ${formatarData(passo.prazo)}${passo.prazo < hoje ? " (vencido)" : ""}` : "",
         `aberto desde ${formatarData(registro.data)}`,
       ].filter(Boolean);
-      return `- ${passo.texto} (${extras.join("; ")})`;
+      return `[${apelido}] ${passo.texto} (${extras.join("; ")})`;
     })
     .join("\n");
 }
@@ -138,7 +167,7 @@ ${sobre.join("\n")}
 === LINHA DO TEMPO (do mais antigo para o mais recente) ===
 ${linha.texto}
 
-=== PASSOS EM ABERTO ===
+=== PASSOS EM ABERTO (cada um com o seu código) ===
 ${passosNoPrompt(t, hoje)}
 ${anterior ? `
 === PANORAMA ANTERIOR (${formatarData(dataLocal(anterior.geradoEm))}) ===
@@ -150,6 +179,7 @@ Responda SOMENTE com um bloco de código JSON, sem nenhum texto antes ou depois,
 \`\`\`json
 {
   "nexo": "panorama",
+  "ref": "${refDosPassos(t)}",
   "saude": "em_dia | atencao | risco",
   "motivo": "uma frase dizendo por que essa saúde",
   "situacao": "onde a tarefa está hoje, em 3 a 5 frases",
@@ -157,7 +187,7 @@ Responda SOMENTE com um bloco de código JSON, sem nenhum texto antes ou depois,
     { "data": "AAAA-MM-DD", "texto": "o que aconteceu e mudou o rumo" }
   ],
   "pendencias": [
-    { "texto": "o que falta", "responsavel": "Nome", "prazo": "AAAA-MM-DD" }
+    { "passo": "P1", "tipo": "passo | retorno | dependencia | outro", "texto": "o que falta", "responsavel": "Nome", "prazo": "AAAA-MM-DD" }
   ],
   "riscos": [
     { "texto": "o que pode atrasar ou dar errado", "gravidade": "alta | media | baixa" }
@@ -175,8 +205,14 @@ Regras:
 - Português do Brasil, frases curtas e objetivas.
 - Use SOMENTE o que está acima. Não invente nomes, datas, prazos ou fatos. O que não souber fica de fora: lista vazia [] ou texto vazio "".
 - "saude": "em_dia" quando a tarefa anda sem problema; "atencao" quando algo pede cuidado (prazo perto, retorno demorando, passo parado há muito tempo); "risco" quando o prazo venceu, a tarefa está bloqueada ou não há caminho claro.
-- "pendencias": o que falta para a tarefa andar e com quem está (os passos em aberto, os retornos esperados, as dependências). Prazo só se estiver escrito acima; senão, "".
-- "proximos_passos": de 1 a 5 ações novas, que ainda NÃO estão nos passos em aberto. Cada uma começa por um verbo ("Enviar", "Agendar", "Cobrar").
+- "ref": copie exatamente como está acima.
+- "pendencias": o que falta para a tarefa andar e com quem está. Cada item tem um "tipo":
+  - "passo": é um dos PASSOS EM ABERTO. Ponha em "passo" o código dele ("P1"). Cada passo em aberto que ainda vale entra UMA vez só, mesmo que você escreva o texto com outras palavras.
+  - "retorno": alguém ficou de responder ou entregar algo e isso não é um passo em aberto. "passo": "".
+  - "dependencia": depende de outra tarefa ou de um chamado. "passo": "".
+  - "outro": falta e ninguém anotou como passo. "passo": "".
+  Prazo só se estiver escrito acima; senão, "".
+- "proximos_passos": de 1 a 5 ações NOVAS. Nunca repita nem reescreva um passo em aberto aqui: se a ideia já é um dos passos com código, ela fica de fora. Cada uma começa por um verbo ("Enviar", "Agendar", "Cobrar").
 - "responsavel": o nome como aparece nos registros; quando for eu, "Eu"; se ninguém assumiu, "".
 - "marcos": só o que mudou o rumo (até 8), com a data do registro, do mais antigo para o mais recente.
 - "riscos": o que pode atrasar ou dar errado, cada um com a gravidade.
@@ -212,7 +248,18 @@ const LISTAS: [string[], keyof PanoramaEstruturado, number, string][] = [
   [["mudancas", "o_que_mudou"], "mudancas", 15, "mudanças"],
 ];
 
-export function lerPanorama(resposta: string): LeituraDoPanorama {
+/**
+ * Lê a resposta colada. Com a tarefa, liga os códigos dos passos ([P1]) aos passos de verdade (ligarPassos) e
+ * avisa o que não deu para ligar; sem ela, só lê (os códigos ficam como vieram).
+ */
+export function lerPanorama(resposta: string, t?: Tarefa, pessoas: Pessoa[] = []): LeituraDoPanorama {
+  const lido = lerSemLigar(resposta);
+  if (!t || !lido.estrutura) return lido;
+  const ligado = ligarPassos(lido.estrutura, t, pessoas);
+  return { ...lido, estrutura: ligado.estrutura, avisos: [...lido.avisos, ...ligado.avisos] };
+}
+
+function lerSemLigar(resposta: string): LeituraDoPanorama {
   const falha = (erro: string): LeituraDoPanorama => ({ ok: false, erro, formato: null, estrutura: null, avisos: [] });
   const texto = (resposta || "").replace(/\r/g, "").trim();
   if (!texto) return falha("Cole a resposta do Copilot.");
@@ -413,7 +460,7 @@ const contaRegistros = (t: Tarefa) => t.registros.filter((r) => r.tipo !== "marc
 /** O panorama que a resposta colada vira. Sem partes reconhecíveis, guarda o texto como veio (era assim até a 3.25). */
 export function panoramaDaResposta(t: Tarefa, resposta: string, agora = agoraISO()): PanoramaDaTarefa {
   const bruto = (resposta || "").replace(/\r/g, "").trim().slice(0, MAX_RESPOSTA_DO_PANORAMA);
-  const { estrutura } = lerPanorama(bruto);
+  const { estrutura } = lerPanorama(bruto, t);
   const base = { geradoEm: agora, registros: contaRegistros(t), registroId: null };
   return estrutura ? { ...base, texto: panoramaEmMarkdown(estrutura), estrutura, bruto } : { ...base, texto: bruto, estrutura: null };
 }
@@ -432,6 +479,126 @@ export function registrosDepoisDoPanorama(t: Tarefa, p: PanoramaDaTarefa | null 
   if (!p?.geradoEm) return 0;
   return t.registros.filter((r) => r.tipo !== "marco" && r.id !== p.registroId && r.criadoEm > p.geradoEm).length;
 }
+
+// ---------- ligar os códigos da resposta aos passos da tarefa (3.34) ----------
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/**
+ * Troca os códigos que vieram na resposta ("P3") pela ligação com o passo de verdade. Os códigos só valem se
+ * os passos em aberto são os mesmos de quando o prompt foi copiado (a conferência `ref`); senão, nenhum é
+ * usado e a tela procura cada item pelo texto, como antes. Código que não existe fica sem ligação.
+ * Na saída não sobra código nem conferência: o que fica guardado é só a ligação.
+ */
+export function ligarPassos(e: PanoramaEstruturado, t: Tarefa, _pessoas: Pessoa[] = []): { estrutura: PanoramaEstruturado; avisos: string[] } {
+  const porApelido = new Map(apelidosDosPassos(t).map((x) => [x.apelido, x]));
+  const citados = [...e.pendencias, ...e.proximos].filter((x) => x.apelido);
+  const valem = !e.ref || e.ref === refDosPassos(t);
+  const semDono = new Set<string>();
+  const ligar = <T extends PendenciaDoPanorama | SugestaoDoPanorama>(item: T): T => {
+    const { apelido, ...resto } = item;
+    if (!apelido) return item;
+    const alvo = valem ? porApelido.get(apelido) : undefined;
+    if (alvo) return { ...resto, passo: { registroId: alvo.registro.id, passoId: alvo.passo.id } } as unknown as T;
+    if (valem) semDono.add(apelido);
+    // sem a ligação, "tipo: passo" não diz nada: a tela decide pelo texto
+    const { tipo: _tipo, ...semTipo } = resto as unknown as PendenciaDoPanorama;
+    return semTipo as unknown as T;
+  };
+  const { ref: _ref, ...semRef } = e;
+  const estrutura: PanoramaEstruturado = { ...semRef, pendencias: e.pendencias.map(ligar), proximos: e.proximos.map(ligar) };
+  const avisos: string[] = [];
+  if (citados.length && !valem)
+    avisos.push("Os passos em aberto mudaram depois que este prompt foi copiado, então os códigos da resposta (P1, P2...) não valem mais. Cada item vai ser comparado com os passos pelo texto. Para ligar com certeza, copie o prompt de novo.");
+  if (semDono.size)
+    avisos.push(`A resposta citou ${plural(semDono.size, "código de passo que não existe", "códigos de passo que não existem")} (${[...semDono].join(", ")}). ${semDono.size === 1 ? "Esse item ficou" : "Esses itens ficaram"} sem ligação com um passo.`);
+  return { estrutura, avisos };
+}
+
+/** Onde um passo citado pelo panorama está agora. */
+export type DestinoDoPasso =
+  | { estado: "aberto" | "feito"; registro: Registro; passo: Passo }
+  | { estado: "descartado"; registro: Registro; passo: PassoDescartado }
+  | null;
+
+/** Segue a ligação até o passo, onde ele estiver: nos passos do registro, descartado, ou juntado com outro (aí vale o que ficou). */
+export function passoDaRef(t: Tarefa, ref: RefDePasso | undefined, saltos = 0): DestinoDoPasso {
+  if (!ref) return null;
+  const registro = t.registros.find((r) => r.id === ref.registroId);
+  if (!registro) return null;
+  const passo = registro.proximosPassos.find((p) => p.id === ref.passoId);
+  if (passo) return { estado: passo.feito ? "feito" : "aberto", registro, passo };
+  const descartado = passosDescartadosDe(registro).find((p) => p.id === ref.passoId);
+  if (descartado) return { estado: "descartado", registro, passo: descartado };
+  const juntado = passosJuntadosDe(registro).find((p) => p.id === ref.passoId);
+  if (juntado?.juntadoCom && saltos < 5) return passoDaRef(t, juntado.juntadoCom, saltos + 1);
+  return null;
+}
+
+/** Um item de "O que falta" pronto para a tela: o que ele é e, quando fala de um passo, onde o passo está. */
+export interface FaltaNaTela {
+  chave: string;
+  tipo: TipoDeFalta;
+  item: PendenciaDoPanorama;
+  /** O passo de que o item fala (pela ligação guardada ou, em panorama antigo, pelo texto). */
+  destino: DestinoDoPasso;
+}
+
+export interface OQueFalta {
+  /** Os itens que são passos da tarefa, cada passo uma vez. */
+  passos: FaltaNaTela[];
+  /** Retornos esperados e dependências: faltam, mas não são passo. */
+  esperas: FaltaNaTela[];
+  /** Falta e ainda não é passo: os únicos que oferecem "Virar passo". */
+  semPasso: FaltaNaTela[];
+  /** Passos em aberto de que o panorama não falou (os criados depois dele, ou os que a IA deixou de fora). */
+  naoCitados: PassoNaTarefa[];
+}
+
+/**
+ * "O que falta" separado pelo que cada item é. O que é passo aparece como o passo de verdade (uma vez, mesmo
+ * que a IA o tenha citado duas com palavras diferentes); o resto fica com o tipo que a IA deu.
+ * Panorama de antes da 3.34 não tem ligação nem tipo: o item é comparado com os passos em aberto pelo texto.
+ */
+export function oQueFalta(t: Tarefa, e: PanoramaEstruturado, pessoas: Pessoa[] = []): OQueFalta {
+  const out: OQueFalta = { passos: [], esperas: [], semPasso: [], naoCitados: [] };
+  const vistos = new Set<string>();
+  e.pendencias.forEach((item, i) => {
+    const chave = `f${i}`;
+    let destino = passoDaRef(t, item.passo);
+    if (!destino) {
+      const pelo = passoCorrespondente(t, item, pessoas);
+      if (pelo) destino = { estado: "aberto", ...pelo };
+    }
+    if (destino) {
+      if (vistos.has(destino.passo.id)) return;
+      vistos.add(destino.passo.id);
+      out.passos.push({ chave, tipo: "passo", item, destino });
+      return;
+    }
+    const tipo: TipoDeFalta = item.tipo === "retorno" || item.tipo === "dependencia" ? item.tipo : "outro";
+    (tipo === "outro" ? out.semPasso : out.esperas).push({ chave, tipo, item, destino: null });
+  });
+  out.naoCitados = passosAbertos(t).filter((x) => !vistos.has(x.passo.id));
+  return out;
+}
+
+/** Uma sugestão pronta para a tela: se ela já é (ou já virou) um passo, qual. */
+export interface SugestaoNaTela { chave: string; item: SugestaoDoPanorama; destino: DestinoDoPasso }
+
+export function sugestoesNaTela(t: Tarefa, e: PanoramaEstruturado, pessoas: Pessoa[] = []): SugestaoNaTela[] {
+  return e.proximos.map((item, i) => {
+    let destino = passoDaRef(t, item.passo);
+    if (!destino) {
+      const pelo = passoCorrespondente(t, item, pessoas);
+      if (pelo) destino = { estado: "aberto", ...pelo };
+    }
+    return { chave: `s${i}`, item, destino };
+  });
+}
+
+/** Quantos itens de "O que falta" ainda faltam de verdade (o passo já feito ou descartado não conta). */
+export const quantoFalta = (f: OQueFalta) => f.passos.filter((x) => x.destino?.estado === "aberto").length + f.esperas.length + f.semPasso.length;
 
 // ---------- virar passo ----------
 
@@ -473,14 +640,37 @@ export function comPassoDoPanorama(
   const passo: Passo = normalizarPasso({ id: novoId("p"), texto: paraTextoPlano(item.texto).trim(), feito: false, ...(item.responsavel ? { responsavel: item.responsavel } : {}) });
   const alvo = p.registroId ? t.registros.find((r) => r.id === p.registroId) : undefined;
   if (alvo) {
-    return { ...t, registros: t.registros.map((r) => (r.id === alvo.id ? { ...r, proximosPassos: [...r.proximosPassos, passo], atualizadoEm: agora } : r)) };
+    return {
+      ...t,
+      registros: t.registros.map((r) => (r.id === alvo.id ? { ...r, proximosPassos: [...r.proximosPassos, passo], atualizadoEm: agora } : r)),
+      panoramaIA: comItemLigado(p, item, { registroId: alvo.id, passoId: passo.id }),
+    };
   }
   const registro = normalizarRegistro({
     id: novoId("r"), tipo: "nota", data: hoje, titulo: tituloDosPassosDoPanorama(p),
     anotacoes: "Sugeridos pelo panorama da IA e escolhidos por mim.",
     proximosPassos: [passo], criadoEm: agora, atualizadoEm: agora,
   });
-  return { ...t, registros: [...t.registros, registro], panoramaIA: { ...p, registroId: registro.id } };
+  return { ...t, registros: [...t.registros, registro], panoramaIA: { ...comItemLigado(p, item, { registroId: registro.id, passoId: passo.id }), registroId: registro.id } };
+}
+
+/**
+ * Anota no panorama que um item dele virou este passo (3.34). Sem isto, o "Já é passo" dependia de o texto
+ * continuar igual: bastava corrigir o texto do passo para a sugestão oferecer "Virar passo" de novo.
+ * Panorama guardado só como texto (de antes da 3.26) não tem onde anotar: continua pelo texto.
+ */
+function comItemLigado(p: PanoramaDaTarefa, item: { texto: string }, passo: RefDePasso): PanoramaDaTarefa {
+  const e = p.estrutura;
+  if (!e) return p;
+  let feito = false;
+  const marcar = <T extends { texto: string; passo?: RefDePasso }>(x: T): T => {
+    if (feito || x.passo || x.texto !== item.texto) return x;
+    feito = true;
+    return { ...x, passo };
+  };
+  const proximos = e.proximos.map(marcar);
+  const pendencias = e.pendencias.map(marcar);
+  return feito ? { ...p, estrutura: { ...e, proximos, pendencias } } : p;
 }
 
 /** O registro da linha do tempo de uma data (para o marco levar até ele): o que não é marco primeiro. */

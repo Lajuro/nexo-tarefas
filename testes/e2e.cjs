@@ -38,7 +38,8 @@
 // primeiros passos, holofote e ajuda de cada tela; o exemplo em pasta separada é coberto pelo testes/api.sh), as da 3.18 (modelo de tarefa com
 // checklist, tarefa nova a partir de um e-mail), as da 3.29 (diagrama Mermaid, baixar páginas em HTML, .zip e PDF,
 // biblioteca de prompts com modelos, variáveis, conferência e melhorar com o Copilot), as da 3.33 (conversa com o Copilot no
-// Perguntar: mandar, colar o JSON com Ctrl V, F5, guardar como página, levar para a tarefa, pergunta seguinte e desistir) e tema escuro (pelo menu "Mais").
+// Perguntar: mandar, colar o JSON com Ctrl V, F5, guardar como página, levar para a tarefa, pergunta seguinte e desistir), as da 3.34 (passo editado
+// no lugar, passo solto, descartar e restaurar, e o panorama que liga cada item ao passo pelo código) e tema escuro (pelo menu "Mais").
 
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -3799,14 +3800,23 @@ async function main() {
     const d = dialogo();
     await d.getByRole("button", { name: "Copiar prompt" }).click();
     const prompt = await pg.evaluate(() => navigator.clipboard.readText());
-    afirmar(prompt.includes('"nexo": "panorama"') && prompt.includes("Liberar acesso ao ambiente de testes (responsável: Bruno"), "o prompt não leva o formato ou os passos com o dono");
+    afirmar(prompt.includes('"nexo": "panorama"') && prompt.includes("[P1] Liberar acesso ao ambiente de testes (responsável: Bruno"), "o prompt não leva o formato ou os passos com o código e o dono");
+    // 3.34: a conferência dos passos vai no prompt e volta na resposta, para os códigos (P1, P2...) valerem
+    const REF = (/"ref": "([a-z0-9]+)"/.exec(prompt) || [])[1];
+    afirmar(REF, "o prompt não leva a conferência dos passos");
     const campo = d.getByLabel("Resposta do Copilot");
     const salvar = d.locator("[data-slot=salvar-resposta]");
     const XSS = "<img src=x onerror=window.__xss=1>";
     const RESP = {
       nexo: "panorama", saude: "risco", motivo: "Sem o acesso, nada anda.", situacao: `O squad está parado esperando o acesso. ${XSS}`,
       marcos: [{ data: hoje, texto: "Alinhamento com o squad" }],
-      pendencias: [{ texto: "Liberar acesso ao ambiente de testes", responsavel: "Bruno" }],
+      ref: REF,
+      // o passo vem com o código e o texto reescrito (o caso que fazia o panorama repetir passo), mais uma espera e algo que ainda não é passo
+      pendencias: [
+        { passo: "P1", tipo: "passo", texto: "Destravar com a plataforma a entrada no ambiente", responsavel: "Bruno" },
+        { passo: "", tipo: "retorno", texto: "Resposta do jurídico sobre o contrato", responsavel: "Ana" },
+        { passo: "", tipo: "outro", texto: "Definir quem aprova a entrada em produção", responsavel: "" },
+      ],
       riscos: [{ texto: "O piloto pode atrasar", gravidade: "alta" }],
       proximos_passos: [{ texto: "Cobrar o Bruno sobre o acesso ao ambiente", responsavel: "Eu" }],
       perguntas: ["Quem aprova o acesso?"], mudancas: [],
@@ -3824,7 +3834,8 @@ async function main() {
     // o formato do Nexo: a prévia diz o que reconheceu
     await campo.fill(json);
     await d.locator("[data-slot=previa-panorama][data-formato=json]").waitFor();
-    afirmar((await d.locator("[data-slot=previa-panorama]").textContent()).includes("1 pendência"), "a prévia não diz o que reconheceu");
+    const previa = await d.locator("[data-slot=previa-panorama]").textContent();
+    afirmar(previa.includes("3 itens do que falta") && previa.includes("1 é um passo que já está na tarefa"), "a prévia não diz o que reconheceu nem o que ligou: " + previa);
     await salvar.click();
 
     // guardou: a janela abre sozinha, com cada parte no seu lugar
@@ -3835,8 +3846,19 @@ async function main() {
     await janela.getByText(XSS, { exact: false }).waitFor();
     afirmar(!(await pg.evaluate(() => window.__xss)), "texto da resposta não pode virar HTML");
     afirmar((await janela.locator("[data-secao=situacao] img").count()) === 0, "a imagem da resposta não pode ser desenhada");
-    // a pendência que já é passo da tarefa; a sugestão vira passo (e passa a ser passo)
-    await janela.locator("[data-secao=pendencias] [data-slot=ja-e-passo]").waitFor();
+    // 3.34, "O que falta": o passo ligado pelo código aparece como o passo da tarefa (com o texto dele, não o da IA),
+    // a espera fica rotulada e só o que ainda não é passo oferece "Virar passo"
+    await ateOsDados((x) => { const it = x.tarefas.find((t) => t.id === ID).panoramaIA.estrutura.pendencias[0]; return it.passo?.passoId === "ppan1" && !("apelido" in it); }, "a ligação com o passo não foi guardada");
+    const falta = janela.locator("[data-secao=pendencias] [data-slot=o-que-falta]");
+    await falta.locator("[data-slot=passo-da-tarefa]", { hasText: "Liberar acesso ao ambiente de testes" }).waitFor();
+    afirmar((await falta.locator("[data-slot=passo-da-tarefa]").count()) === 1, "o passo ligado tinha que aparecer uma vez");
+    await falta.locator("[data-slot=falta-espera][data-tipo=retorno]", { hasText: "Resposta do jurídico" }).waitFor();
+    afirmar((await falta.locator("[data-slot=virar-passo]").count()) === 1, "só o que ainda não é passo oferece virar passo");
+    await falta.locator("[data-slot=falta-sem-passo] [data-slot=virar-passo]").click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros.some((r) => r.proximosPassos.some((p) => p.texto === "Definir quem aprova a entrada em produção" && !p.feito)), "o que faltava não virou passo");
+    await falta.locator("[data-slot=passo-da-tarefa]", { hasText: "Definir quem aprova a entrada em produção" }).waitFor();
+    afirmar((await falta.locator("[data-slot=virar-passo]").count()) === 0, "o que virou passo não pode oferecer virar passo de novo");
+    // a sugestão vira passo (e passa a ser passo)
     await janela.locator("[data-secao=proximos] [data-slot=virar-passo]").click();
     await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros.some((r) => r.titulo.startsWith("Próximos passos do panorama")
       && r.proximosPassos.some((p) => p.texto === "Cobrar o Bruno sobre o acesso ao ambiente" && p.responsavel === "Eu" && !p.feito)), "a sugestão não virou passo");
@@ -4379,6 +4401,120 @@ async function main() {
 
     // volta ao padrão para as próximas etapas
     await pg.evaluate(() => localStorage.removeItem("nexo:linhaDoTempo"));
+  });
+
+  // ---------- passo no lugar (3.34) ----------
+  await etapa("3.34: passo editado no lugar (texto, responsável), passo solto, descartar e restaurar, na tarefa e em Pendências", async () => {
+    const J = { "Content-Type": "application/json" };
+    const ID = "te2epassos";
+    const agora = new Date().toISOString();
+    const d0 = new Date();
+    const hoje = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
+    const nova = {
+      id: ID, rev: 0, titulo: "Passos no lugar no e2e", descricao: "", categoriaId: null, status: "em_andamento", prioridade: 5, prazo: null, tags: [],
+      criadaEm: agora, atualizadaEm: agora,
+      registros: [{
+        id: "rpl1", tipo: "reuniao", data: hoje, titulo: "Combinado com o squad", participantes: ["Bruno"], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "",
+        criadoEm: agora, atualizadoEm: agora,
+        proximosPassos: [{ id: "ppl1", texto: "Mandar o cronograma", feito: false, responsavel: "" }, { id: "ppl2", texto: "Pedir a janela de mudança", feito: false, responsavel: "Bruno" }],
+      }],
+    };
+    afirmar((await pg.request.put(`${B}/api/tarefas/${ID}`, { headers: J, data: { tarefa: nova, revEsperada: null } })).ok(), "não consegui criar a tarefa da etapa");
+    const aTarefa = async () => (await dados()).tarefas.find((t) => t.id === ID);
+    const oPasso = async (id) => (await aTarefa()).registros.flatMap((r) => r.proximosPassos).find((p) => p.id === id);
+    await pg.goto(`${B}/tarefas/${ID}`);
+    const lateral = pg.locator("[data-slot=tarefa-lateral]");
+    const linha = (id) => lateral.locator(`[data-slot=passo-da-tarefa][data-passo=${id}]`);
+
+    // o texto: um clique edita, Enter guarda; Esc desiste sem gravar
+    await linha("ppl1").locator("[data-slot=texto-do-passo]").click();
+    const campo = linha("ppl1").locator("[data-slot=campo-do-passo]");
+    await campo.fill("Mandar o cronograma revisado para o squad");
+    await campo.press("Enter");
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos[0].texto === "Mandar o cronograma revisado para o squad", "o texto do passo não foi gravado");
+    afirmar((await oPasso("ppl1")).id === "ppl1" && !(await oPasso("ppl1")).feito, "editar não pode trocar o passo por outro");
+    await linha("ppl1").locator("[data-slot=texto-do-passo]").click();
+    await campo.fill("Isto não é para ficar");
+    await campo.press("Escape");
+    await linha("ppl1").locator("[data-slot=texto-do-passo]", { hasText: "Mandar o cronograma revisado para o squad" }).waitFor();
+    afirmar((await oPasso("ppl1")).texto === "Mandar o cronograma revisado para o squad", "Esc gravou o texto que foi abandonado");
+    // texto hostil é só texto
+    await linha("ppl2").locator("[data-slot=menu-do-passo]").click();
+    await pg.locator("[data-slot=editar-passo]").click();
+    await linha("ppl2").locator("[data-slot=campo-do-passo]").fill("Pedir a janela <img src=x onerror=window.__xss34=1>");
+    await linha("ppl2").locator("[data-slot=campo-do-passo]").press("Enter");
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos[1].texto.includes("<img"), "o texto com marcação não foi gravado como texto");
+    afirmar(!(await pg.evaluate(() => window.__xss34)), "o texto do passo não pode virar HTML");
+    afirmar((await lateral.locator("[data-slot=passo-da-tarefa] img").count()) === 0, "o texto do passo não pode desenhar imagem");
+
+    // o responsável: escolhe da lista, digita um nome novo, e tira
+    await linha("ppl1").locator("[data-slot=responsavel-do-passo]").click();
+    await pg.getByRole("option", { name: "Bruno", exact: true }).click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos[0].responsavel === "Bruno", "o responsável não foi gravado");
+    await linha("ppl1").locator("[data-slot=responsavel-do-passo]").click();
+    await pg.getByPlaceholder("Buscar ou digitar um nome...").fill("Carla Dias");
+    await pg.getByRole("option", { name: /Carla Dias/ }).click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos[0].responsavel === "Carla Dias", "o nome digitado não virou o responsável");
+    await linha("ppl1").locator("[data-slot=responsavel-do-passo]").click();
+    await pg.getByRole("option", { name: /Sem responsável/ }).click();
+    await ateOsDados((x) => !x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos[0].responsavel, "não deu para tirar o responsável");
+
+    // passo solto: nasce numa nota do dia, sem registro por trás; o repetido é avisado em vez de criado
+    const novo = lateral.locator("[data-slot=campo-novo-passo]");
+    await novo.fill("Avisar o gestor da data");
+    await novo.press("Enter");
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros.some((r) => r.tipo === "nota" && r.titulo.startsWith("Passos anotados em") && r.proximosPassos.some((p) => p.texto === "Avisar o gestor da data" && !p.feito)), "o passo solto não foi criado");
+    afirmar((await novo.inputValue()) === "", "o campo do novo passo tinha que esvaziar");
+    await novo.fill("avisar o gestor da data.");
+    await novo.press("Enter");
+    await pg.locator("[data-sonner-toast]", { hasText: "já está em aberto" }).waitFor();
+    afirmar((await aTarefa()).registros.flatMap((r) => r.proximosPassos).filter((p) => /avisar o gestor/i.test(p.texto)).length === 1, "o passo repetido foi criado sem perguntar");
+    await novo.fill("");
+
+    // descartar: sai das pendências, fica guardado no registro e não vira "feito"; o aviso desfaz
+    await linha("ppl2").locator("[data-slot=menu-do-passo]").click();
+    await pg.locator("[data-slot=descartar-passo]").click();
+    await ateOsDados((x) => { const r = x.tarefas.find((t) => t.id === ID).registros[0]; return !r.proximosPassos.some((p) => p.id === "ppl2") && (r.passosDescartados || []).some((p) => p.id === "ppl2" && !p.feito && p.descartadoEm); }, "o passo descartado não ficou guardado");
+    await linha("ppl2").waitFor({ state: "detached" });
+    await pg.locator("[data-sonner-toast]", { hasText: "Passo descartado" }).getByRole("button", { name: "Desfazer" }).click();
+    await ateOsDados((x) => { const r = x.tarefas.find((t) => t.id === ID).registros[0]; return r.proximosPassos.some((p) => p.id === "ppl2" && !p.feito) && !(r.passosDescartados || []).length; }, "o desfazer não devolveu o passo");
+    await linha("ppl2").waitFor();
+    // de novo, e agora restaura pela linha do tempo
+    await linha("ppl2").locator("[data-slot=menu-do-passo]").click();
+    await pg.locator("[data-slot=descartar-passo]").click();
+    await linha("ppl2").waitFor({ state: "detached" });
+    const guardados = pg.locator("[data-slot=timeline] [data-slot=registro-descartados]");
+    await guardados.getByRole("button", { name: /1 passo descartado/ }).click();
+    await guardados.locator("[data-slot=passo-descartado]", { hasText: "Pedir a janela" }).waitFor();
+    afirmar((await guardados.locator("img").count()) === 0, "o passo guardado não pode desenhar imagem");
+    // descartado não é pendência: a tela de Pendências não o mostra
+    const resposta = await (await pg.request.get(`${B}/api/dados`)).json();
+    afirmar(!JSON.stringify(resposta.tarefas.find((t) => t.id === ID).registros.map((r) => r.proximosPassos)).includes("ppl2"), "descartado continuou entre os passos");
+    await guardados.locator("[data-slot=restaurar-passo]").click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos.some((p) => p.id === "ppl2" && !p.feito), "restaurar não devolveu o passo");
+    await linha("ppl2").waitFor();
+
+    // em Pendências: a mesma edição na linha, e "Adicionar passo" no pé do grupo da tarefa
+    await pg.goto(`${B}/pendencias`);
+    const pend = pg.locator("[data-slot=pendencia][data-passo=ppl1]");
+    await pend.locator("[data-slot=texto-do-passo]").click();
+    await pend.locator("[data-slot=campo-do-passo]").fill("Mandar o cronograma final");
+    await pend.locator("[data-slot=campo-do-passo]").press("Enter");
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos[0].texto === "Mandar o cronograma final", "a edição em Pendências não foi gravada");
+    await pend.locator("[data-slot=responsavel-do-passo]").click();
+    await pg.getByRole("option", { name: "Bruno", exact: true }).click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros[0].proximosPassos[0].responsavel === "Bruno", "o responsável não foi gravado em Pendências");
+    const grupo = pg.locator("[data-slot=grupo-pendencias]", { hasText: "Passos no lugar no e2e" });
+    await grupo.locator("[data-slot=abrir-novo-passo]").click();
+    await grupo.locator("[data-slot=campo-novo-passo]").fill("Confirmar a sala");
+    await grupo.locator("[data-slot=campo-novo-passo]").press("Enter");
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === ID).registros.some((r) => r.proximosPassos.some((p) => p.texto === "Confirmar a sala")), "o passo novo de Pendências não foi criado");
+    await pg.locator("[data-slot=pendencia]", { hasText: "Confirmar a sala" }).waitFor();
+    // descartar pela linha de Pendências
+    await pend.locator("[data-slot=menu-do-passo]").click();
+    await pg.locator("[data-slot=descartar-passo]").click();
+    await pend.waitFor({ state: "detached" });
+    await ateOsDados((x) => (x.tarefas.find((t) => t.id === ID).registros[0].passosDescartados || []).some((p) => p.id === "ppl1"), "descartar em Pendências não guardou o passo");
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

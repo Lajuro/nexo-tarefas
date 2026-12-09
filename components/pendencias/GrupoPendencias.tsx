@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useMemo } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlarmClock, CalendarClock, CalendarDays, CalendarOff, Copy, type LucideIcon, Sun, UserRound } from "lucide-react";
+import { AlarmClock, CalendarClock, CalendarDays, CalendarOff, Copy, type LucideIcon, Plus, Sun, UserRound } from "lucide-react";
 import { BotaoMenuTarefa, MenuContextoTarefa } from "@/components/MenuTarefa";
 import { AvatarPessoa, CatTag, Contador, PrazoTag, PrioBadge, StatusBadge } from "@/components/comum";
+import { NovoPasso, O_QUE_E_PASSO } from "@/components/tarefa/Passos";
 import { AvisoDeRepetidos } from "@/components/tarefa/PassosRepetidos";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/popover";
 import { suave } from "@/lib/animacoes";
-import { Categoria } from "@/lib/tipos";
+import { Categoria, Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { LinhaPendencia } from "./LinhaPendencia";
 import type { Agrupamento, Faixa, Grupo, Pendencia } from "./agrupar";
@@ -115,6 +116,28 @@ function Cabecalho({ grupo, cat, aoCopiar }: { grupo: Grupo; cat?: Categoria; ao
   );
 }
 
+/**
+ * O pé do grupo de uma tarefa: anotar mais um passo nela sem sair da lista (3.34). Em repouso é uma linha
+ * discreta; com um clique vira o campo, que fica aberto para anotar vários seguidos e fecha ao sair vazio.
+ */
+function AdicionarPasso({ tarefa }: { tarefa: Tarefa }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <div data-slot="adicionar-passo-no-grupo" className="border-t px-1.5 py-1">
+      {aberto ? (
+        <NovoPasso tarefa={tarefa} autoFocus aoFechar={() => setAberto(false)} className="px-2.5 py-0.5 [&>svg]:mx-[3px]" />
+      ) : (
+        <Dica texto={O_QUE_E_PASSO}>
+          <button type="button" data-slot="abrir-novo-passo" onClick={() => setAberto(true)}
+            className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs font-medium text-muted-foreground outline-none sem-selecao transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
+            <Plus className="mx-[3px] size-3.5 shrink-0" aria-hidden /> Adicionar passo
+          </button>
+        </Dica>
+      )}
+    </div>
+  );
+}
+
 /** Cartão de um grupo de pendências. Some sozinho (com animação) quando o último passo é concluído. */
 export function GrupoPendencias({
   grupo, modo, termo, categorias, recentes, aoConcluir, aoMudarPrazo, aoCopiar,
@@ -161,6 +184,7 @@ export function GrupoPendencias({
             ))}
           </AnimatePresence>
         </ul>
+        {grupo.tipo === "tarefa" && grupo.tarefa && <AdicionarPasso tarefa={grupo.tarefa} />}
       </section>
     </motion.div>
   );

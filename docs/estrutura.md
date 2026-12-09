@@ -124,12 +124,13 @@ components/
   tarefa/                 página da tarefa: propriedades, timeline, passos, Copilot, lateral, Dependencias, Referencias (painel "Links e documentos", useTrava e FaixaTravas),
                           Checklist (o checklist próprio da tarefa), ColarEmail (janela de colar um e-mail no registro) e Panorama (cartão da lateral, janela com as partes e gerar com prévia);
                           Texto.tsx (TextoRico) desenha Markdown; Diagrama.tsx desenha o bloco de código mermaid na leitura (3.29);
-                          Timeline.tsx (a linha do tempo, com os cards que recolhem e os ícones do que têm dentro) e ExibicaoDaLinha.tsx (o botão e o balão de como mostrar os registros; 3.31)
+                          Timeline.tsx (a linha do tempo, com os cards que recolhem e os ícones do que têm dentro) e ExibicaoDaLinha.tsx (o botão e o balão de como mostrar os registros; 3.31);
+                          Passos.tsx (3.34: um passo editável no lugar, com o texto, o responsável e o menu; o campo de passo solto e os descartados do registro) e PassosRepetidos.tsx (3.19)
   perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
                           LevarParaTarefa (a prévia do registro que vai para a linha do tempo) e pecas (SeloDaFonte, FonteCitadaChip, SeloConfianca, AvatarCopilot)
-  pendencias/             tela de pendências: agrupamento e linhas
+  pendencias/             tela de pendências: agrupamento e linhas (LinhaPendencia: o passo editável na linha; GrupoPendencias: o grupo, com "Adicionar passo" no pé, 3.34)
   notas/                  bloco de notas: EditorNota (grava sozinho) e OrganizarNota (prompt, JSON, prévia, aplicar)
   categorias/             cartões de categoria, emblema, ações e Escolher (useCriarCategoria, SeletorCategoria: escolher criando a que falta)
   pessoas/                lista e detalhe de pessoas e times
@@ -187,7 +188,8 @@ lib/
   decisoes.ts             registro de decisões: decisoesDe, filtrarDecisoes, decisoesPorMes, textoDasDecisoes (funções puras)
   copilot.ts              o limite do Copilot: partesDoPrompt (prompt em partes dentro do teto), tamanhoDaParte (transcrições) e os limites oferecidos (funções puras)
   posicao-da-lista.ts     onde uma lista presa a um campo abre: embaixo ou em cima, com a altura que cabe na janela (posicaoDaLista, função pura)
-  panorama.ts             panorama da tarefa: promptPanorama, lerPanorama (JSON, títulos, livre), panoramaEmMarkdown, textoDoPanorama, comPanorama, comPassoDoPanorama (funções puras)
+  panorama.ts             panorama da tarefa: promptPanorama, lerPanorama (JSON, títulos, livre), panoramaEmMarkdown, textoDoPanorama, comPanorama, comPassoDoPanorama; desde a 3.34, os códigos dos passos no prompt (apelidosDosPassos, refDosPassos), ligarPassos, passoDaRef, oQueFalta e sugestoesNaTela (funções puras)
+  passos.ts               passos da tarefa: sem repetição (3.19: passosRepetidos, separarPassosNovos, comPassoJuntado, comPassoSeparado) e mexidos no lugar (3.34: comPassoEditado, comPassoDescartado, comPassoRestaurado, comPassoAvulso); funções puras
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
   resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
   reuniao.ts              modo reunião: montarPauta, normalizarReuniao, registroDaReuniao, comReuniao, textoDaPauta, textoDaAta (funções puras)
@@ -259,7 +261,7 @@ testes/links.test.mjs     testes dos links em várias tarefas (e do campo antigo
 testes/visor.test.mjs     testes do visor de imagem (node testes/visor.test.mjs)
 testes/tags.test.mjs      testes das tags: inventário, renomear, juntar e tirar com a volta, parecidas (node testes/tags.test.mjs)
 testes/checklist.test.mjs testes do checklist da tarefa (node testes/checklist.test.mjs)
-testes/passos.test.mjs    testes dos passos sem repetição (node testes/passos.test.mjs)
+testes/passos.test.mjs    testes dos passos sem repetição e do passo mexido no lugar: editar, descartar, restaurar e passo solto (node testes/passos.test.mjs)
 testes/perfis.test.mjs    testes dos perfis de uso (node testes/perfis.test.mjs)
 testes/proxima-acao.test.mjs testes da próxima ação (node testes/proxima-acao.test.mjs)
 testes/decisoes.test.mjs  testes do registro de decisões (node testes/decisoes.test.mjs)

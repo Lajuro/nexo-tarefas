@@ -37,6 +37,12 @@ export function tarefaParaMarkdown(t: Tarefa, categoria?: string) {
       L.push("", "**Próximos passos:**");
       for (const p of r.proximosPassos) L.push(`- [${p.feito ? "x" : " "}] ${p.texto}${p.responsavel ? ` (${p.responsavel})` : ""}${p.prazo ? ` até ${formatarData(p.prazo)}` : ""}`);
     }
+    // 3.34: o que o usuário decidiu não fazer continua legível no espelho, sem caixa de marcar (não é pendência)
+    const descartados = Array.isArray(r.passosDescartados) ? r.passosDescartados.filter((p) => p?.texto) : [];
+    if (descartados.length) {
+      L.push("", "**Passos descartados (não vão ser feitos):**");
+      for (const p of descartados) L.push(`- ${p.texto}${p.responsavel ? ` (${p.responsavel})` : ""}`);
+    }
     if (r.impedimentos) L.push("", "**Impedimentos:**", r.impedimentos);
     const a = r.alteracoes;
     if (a?.status) L.push(`_Status: ${nomeStatus(a.status.de as never)} → ${nomeStatus(a.status.para as never)}_`);

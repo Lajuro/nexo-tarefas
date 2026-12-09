@@ -2,35 +2,39 @@
 
 // O panorama da tarefa na tela (3.26). Três peças:
 //   CartaoPanorama: o resumo no topo da lateral (saúde, situação, quantos itens, a mensagem para copiar);
-//   JanelaPanorama: o panorama inteiro, cada parte no seu lugar, com "Virar passo" e os panoramas anteriores;
+//   JanelaPanorama: o panorama inteiro, cada parte no seu lugar, e os panoramas anteriores. Desde a 3.34,
+//     "O que falta" mostra os passos de verdade (dá para concluir e mexer ali mesmo) e só o que ainda não é
+//     passo oferece "Virar passo"; "Sugestões do Copilot" é a lista das ideias novas;
 //   GerarPanorama: copiar o prompt e colar a resposta, com a prévia do que foi reconhecido enquanto cola.
 // A lógica (prompt, leitura da resposta, Markdown, virar passo) está em lib/panorama.ts.
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight, Check, CircleCheck, CircleHelp, Flag, History, ListPlus, ListTodo, MessageSquareText, Milestone, OctagonAlert,
-  RefreshCw, ShieldAlert, Sparkles, TriangleAlert, Waypoints,
+  ArrowRight, Check, ChevronRight, CircleCheck, CircleDashed, CircleHelp, CircleSlash, History, Hourglass, Lightbulb, Link2, ListPlus, ListTodo,
+  MessageSquareText, Milestone, OctagonAlert, RefreshCw, ShieldAlert, Sparkles, TriangleAlert, Waypoints,
 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { PromptModal } from "@/components/PromptModal";
 import { Modal, Painel, PrazoTag, copiarTexto } from "@/components/comum";
 import { useHoje } from "@/components/useHoje";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/diversos";
+import { Badge, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/diversos";
 import { Dica } from "@/components/ui/popover";
 import { Seletor } from "@/components/ui/select";
 import { dataLocal, dataRelativa, passoEhMeu } from "@/lib/lembretes";
 import {
-  type LeituraDoPanorama, comPanorama, comPassoDoPanorama, estruturaDoPanorama, lerPanorama, nomeDaGravidade, nomeDaSaude,
-  panoramaDaResposta, passoCorrespondente, promptPanorama, registroDoDia, registrosDepoisDoPanorama, textoDoPanorama,
+  type DestinoDoPasso, type FaltaNaTela, type LeituraDoPanorama, comPanorama, comPassoDoPanorama, estruturaDoPanorama, lerPanorama,
+  nomeDaGravidade, nomeDaSaude, oQueFalta, panoramaDaResposta, promptPanorama, quantoFalta, registroDoDia, registrosDepoisDoPanorama,
+  sugestoesNaTela, textoDoPanorama,
 } from "@/lib/panorama";
 import { paraTextoPlano } from "@/lib/texto-rico";
 import {
   type Categoria, type GravidadeDoRisco, type PanoramaDaTarefa, type PanoramaEstruturado, type Passo, type SaudeDoPanorama, type Tarefa,
-  dataCurta, formatarDataHora,
+  type TipoDeFalta, dataCurta, formatarDataHora,
 } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { IconeCopiar, SeloCopilot, useCopiado } from "./Copilot";
+import { PassoDaTarefa } from "./Passos";
 import { TextoRico } from "./Texto";
 
 export type SecaoDoPanorama = "situacao" | "mudancas" | "marcos" | "pendencias" | "proximos" | "riscos" | "perguntas" | "mensagem";
@@ -68,19 +72,22 @@ function oQueTem(e: PanoramaEstruturado): string {
     e.situacao ? "a situação" : "",
     e.mudancas.length ? plural(e.mudancas.length, "mudança", "mudanças") : "",
     e.marcos.length ? plural(e.marcos.length, "marco", "marcos") : "",
-    e.pendencias.length ? plural(e.pendencias.length, "pendência", "pendências") : "",
+    e.pendencias.length ? plural(e.pendencias.length, "item do que falta", "itens do que falta") : "",
     e.riscos.length ? plural(e.riscos.length, "risco", "riscos") : "",
-    e.proximos.length ? plural(e.proximos.length, "sugestão de passo", "sugestões de passo") : "",
+    e.proximos.length ? plural(e.proximos.length, "sugestão", "sugestões") : "",
     e.perguntas.length ? plural(e.perguntas.length, "pergunta", "perguntas") : "",
     e.mensagem ? "a mensagem de status" : "",
   ].filter(Boolean);
   return partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}` : partes[0] ?? "";
 }
 
-/** Os números do cartão, cada um leva à parte dele na janela. */
-function contagens(e: PanoramaEstruturado): { secao: SecaoDoPanorama; texto: string }[] {
+/**
+ * Os números do cartão, cada um leva à parte dele na janela. "Falta" conta o que ainda falta de verdade: o
+ * passo que já foi feito ou descartado depois do panorama sai da conta.
+ */
+function contagens(e: PanoramaEstruturado, falta: number): { secao: SecaoDoPanorama; texto: string }[] {
   return [
-    { secao: "pendencias" as const, n: e.pendencias.length, texto: plural(e.pendencias.length, "pendência", "pendências") },
+    { secao: "pendencias" as const, n: falta, texto: falta === 1 ? "falta 1" : `faltam ${falta}` },
     { secao: "riscos" as const, n: e.riscos.length, texto: plural(e.riscos.length, "risco", "riscos") },
     { secao: "proximos" as const, n: e.proximos.length, texto: plural(e.proximos.length, "sugestão", "sugestões") },
     { secao: "perguntas" as const, n: e.perguntas.length, texto: plural(e.perguntas.length, "pergunta", "perguntas") },
@@ -108,8 +115,11 @@ export function CartaoPanorama({
   aoAbrir: (secao?: SecaoDoPanorama) => void;
   aoGerar: () => void;
 }) {
+  const { dados } = useNexo();
   const p = tarefa.panoramaIA;
   const e = useMemo(() => estruturaDoPanorama(p), [p]);
+  const pessoas = dados?.pessoas?.items;
+  const numeros = useMemo(() => (e ? contagens(e, quantoFalta(oQueFalta(tarefa, e, pessoas ?? []))) : []), [e, tarefa, pessoas]);
   const [copiado, copiar] = useCopiarComAviso();
 
   // Sem panorama: uma linha só, com o convite (painel vazio ocupa uma linha, 3.12)
@@ -119,7 +129,7 @@ export function CartaoPanorama({
         <header className="flex min-h-10 items-center gap-2 px-3.5 py-1.5">
           <SeloCopilot className="size-5 [&_svg]:size-3" />
           <h3 className="min-w-0 flex-1 text-[13px] font-semibold tracking-tight">Panorama da IA</h3>
-          <Dica texto="O Copilot monta a situação, as pendências, os riscos e a mensagem para o gestor, a partir da linha do tempo">
+          <Dica texto="O Copilot monta a situação, o que falta, os riscos e a mensagem para o gestor, a partir da linha do tempo">
             <Button variant="outline" size="sm" onClick={aoGerar} data-slot="gerar-panorama"><Sparkles /> Gerar</Button>
           </Dica>
         </header>
@@ -147,9 +157,9 @@ export function CartaoPanorama({
             <span className="line-clamp-5 texto-pre">{resumo}</span>
           </button>
         )}
-        {e && contagens(e).length > 0 && (
+        {numeros.length > 0 && (
           <div data-slot="contagens-panorama" className="flex flex-wrap gap-1.5">
-            {contagens(e).map((c) => (
+            {numeros.map((c) => (
               <button key={c.secao} type="button" data-secao={c.secao} onClick={() => aoAbrir(c.secao)}
                 className="inline-flex h-6 items-center rounded-md bg-muted px-2 text-xs font-medium text-muted-foreground tabular-nums outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
                 {c.texto}
@@ -195,21 +205,47 @@ function Parte({
   );
 }
 
-/** Pendência ou sugestão: o texto, com quem está, e o que dá para fazer com ela na tarefa. */
-function ItemDeAcao({
-  texto, responsavel, prazo, tarefa, podeVirar, aoVirar, aoIrPara,
-}: {
-  texto: string; responsavel: string; prazo?: string | null; tarefa: Tarefa;
-  podeVirar: boolean; aoVirar: () => void; aoIrPara: (registroId: string) => void;
-}) {
-  const { dados } = useNexo();
-  const corresp = passoCorrespondente(tarefa, { texto, responsavel }, dados?.pessoas?.items ?? []);
-  const comQuem = responsavel ? (passoEhMeu({ responsavel } as Passo) ? "com você" : `com ${responsavel}`) : "";
+/** O título de um grupo dentro de uma parte (rótulo em maiúsculas, como na linha do tempo). */
+function Grupo({ titulo, n, children, className }: { titulo: string; n?: number; children: ReactNode; className?: string }) {
   return (
-    <li data-slot="item-panorama" data-ja-e-passo={corresp ? "" : undefined} className="flex items-start gap-2.5 py-2 first:pt-0.5 last:pb-0.5">
-      <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+    <div className={cn("py-2.5 first:pt-0.5 last:pb-0.5", className)}>
+      <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase sem-selecao">
+        {titulo}
+        {n !== undefined && <span className="tabular-nums opacity-80">{n}</span>}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+const VISUAL_DA_FALTA: Record<Exclude<TipoDeFalta, "passo">, { Icone: typeof Hourglass; nome: string }> = {
+  retorno: { Icone: Hourglass, nome: "Esperando retorno" },
+  dependencia: { Icone: Link2, nome: "Depende de outra coisa" },
+  outro: { Icone: CircleDashed, nome: "Ainda não é passo" },
+};
+
+const comQuemEsta = (responsavel: string) => (responsavel ? (passoEhMeu({ responsavel } as Passo) ? "com você" : `com ${responsavel}`) : "");
+
+/** Um item que não é passo: o que é (pelo ícone), com quem está e para quando. `acao` é o que dá para fazer com ele. */
+function ItemSolto({
+  texto, responsavel, prazo, tipo, acao, slot = "item-panorama",
+}: {
+  texto: string; responsavel: string; prazo?: string | null; tipo?: Exclude<TipoDeFalta, "passo">; acao?: ReactNode; slot?: string;
+}) {
+  const visual = tipo ? VISUAL_DA_FALTA[tipo] : null;
+  const comQuem = comQuemEsta(responsavel);
+  return (
+    <li data-slot={slot} data-tipo={tipo} className="flex items-start gap-2.5 py-1.5">
+      {visual ? (
+        <Dica texto={visual.nome}>
+          <span className="inline-flex size-[18px] shrink-0 items-center justify-center text-muted-foreground"><visual.Icone aria-label={visual.nome} className="size-3.5" /></span>
+        </Dica>
+      ) : (
+        // a mesma coluna da caixa do passo (18px): os textos das três listas ficam alinhados
+        <span aria-hidden className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center"><span className="size-1.5 rounded-full bg-muted-foreground/50" /></span>
+      )}
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] leading-snug">{plano(texto)}</p>
+        <p className="text-[13px] leading-snug [overflow-wrap:anywhere]">{plano(texto)}</p>
         {(comQuem || prazo) && (
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             {comQuem && <span>{comQuem}</span>}
@@ -217,18 +253,107 @@ function ItemDeAcao({
           </p>
         )}
       </div>
-      {corresp ? (
-        <Dica texto="Já está em aberto na tarefa. Clique para ver o registro.">
-          <Button variant="ghost" size="sm" data-slot="ja-e-passo" className="shrink-0 text-sucesso hover:text-sucesso" onClick={() => aoIrPara(corresp.registro.id)}>
-            <Check /> Já é passo
-          </Button>
-        </Dica>
-      ) : podeVirar ? (
-        <Dica texto="Cria este passo na tarefa (vai para Pendências)">
-          <Button variant="outline" size="sm" data-slot="virar-passo" className="shrink-0" onClick={aoVirar}><ListPlus /> Virar passo</Button>
-        </Dica>
-      ) : null}
+      {acao}
     </li>
+  );
+}
+
+/** O que dá para fazer com um item que pode virar passo: virar, ou ver o passo que ele já é. */
+function AcaoDoItem({ destino, podeVirar, aoVirar, aoIrPara }: { destino: DestinoDoPasso; podeVirar: boolean; aoVirar: () => void; aoIrPara: (registroId: string) => void }) {
+  if (destino?.estado === "aberto")
+    return (
+      <Dica texto="Já está em aberto na tarefa. Clique para ver o registro.">
+        <Button variant="ghost" size="sm" data-slot="ja-e-passo" className="shrink-0 text-sucesso hover:text-sucesso" onClick={() => aoIrPara(destino.registro.id)}>
+          <Check /> Já é passo
+        </Button>
+      </Dica>
+    );
+  if (destino?.estado === "feito")
+    return <span data-slot="passo-feito" className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-xs font-medium text-sucesso"><CircleCheck className="size-3.5" aria-hidden /> Feito</span>;
+  if (destino?.estado === "descartado")
+    return <span data-slot="passo-descartado-no-panorama" className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-xs font-medium text-muted-foreground"><CircleSlash className="size-3.5" aria-hidden /> Descartado</span>;
+  if (!podeVirar) return null;
+  return (
+    <Dica texto="Cria este passo na tarefa (vai para Pendências)">
+      <Button variant="outline" size="sm" data-slot="virar-passo" className="shrink-0" onClick={aoVirar}><ListPlus /> Virar passo</Button>
+    </Dica>
+  );
+}
+
+/**
+ * "O que falta" do panorama em uso: o que é passo aparece como o passo de verdade (dá para concluir, mudar o
+ * texto, o responsável e o prazo ali mesmo), separado do que se espera de alguém e do que ainda não é passo.
+ * Só este último oferece "Virar passo": é o que impede o panorama de criar passo repetido.
+ */
+function OQueFaltaAgora({
+  tarefa, itens, aoVirar, aoIrPara,
+}: {
+  tarefa: Tarefa; itens: ReturnType<typeof oQueFalta>;
+  aoVirar: (item: FaltaNaTela["item"]) => void; aoIrPara: (registroId: string) => void;
+}) {
+  const [maisAberto, setMaisAberto] = useState(false);
+  const { passos, esperas, semPasso, naoCitados } = itens;
+  const emAberto = passos.filter((f) => f.destino?.estado === "aberto").length;
+  return (
+    <div data-slot="o-que-falta" className="divide-y">
+      {passos.length > 0 && (
+        <Grupo titulo="Passos da tarefa" n={emAberto}>
+          <div className="flex flex-col">
+            {passos.map((f) => {
+              const d = f.destino!;
+              return d.estado === "descartado" ? (
+                <div key={f.chave} data-slot="passo-descartado-no-panorama" className="flex items-start gap-2.5 py-1">
+                  <CircleSlash aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">
+                    <span className="line-through decoration-muted-foreground/50">{d.passo.texto}</span>
+                    <span className="ml-1.5 text-xs">descartado</span>
+                  </p>
+                </div>
+              ) : (
+                <PassoDaTarefa key={f.chave} tarefaId={tarefa.id} registro={d.registro} passo={d.passo} aoVer={() => aoIrPara(d.registro.id)} />
+              );
+            })}
+          </div>
+        </Grupo>
+      )}
+      {esperas.length > 0 && (
+        <Grupo titulo="Esperando" n={esperas.length}>
+          <ul className="flex flex-col">
+            {esperas.map((f) => (
+              <ItemSolto key={f.chave} slot="falta-espera" texto={f.item.texto} responsavel={f.item.responsavel} prazo={f.item.prazo} tipo={f.tipo as "retorno" | "dependencia"} />
+            ))}
+          </ul>
+        </Grupo>
+      )}
+      {semPasso.length > 0 && (
+        <Grupo titulo="Ainda não é passo" n={semPasso.length}>
+          <ul className="flex flex-col">
+            {semPasso.map((f) => (
+              <ItemSolto key={f.chave} slot="falta-sem-passo" texto={f.item.texto} responsavel={f.item.responsavel} prazo={f.item.prazo} tipo="outro"
+                acao={<AcaoDoItem destino={null} podeVirar aoVirar={() => aoVirar(f.item)} aoIrPara={aoIrPara} />} />
+            ))}
+          </ul>
+        </Grupo>
+      )}
+      {naoCitados.length > 0 && (
+        <Collapsible open={maisAberto} onOpenChange={setMaisAberto} data-slot="passos-nao-citados" className="pt-2 last:pb-0">
+          <CollapsibleTrigger asChild>
+            <button type="button"
+              className="group/mais -ml-1.5 inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 text-left text-xs font-medium text-muted-foreground outline-none sem-selecao hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
+              <ChevronRight className="size-3.5 shrink-0 transition-transform duration-200 group-data-[state=open]/mais:rotate-90" />
+              {naoCitados.length === 1 ? "Mais 1 passo em aberto que este panorama não citou" : `Mais ${naoCitados.length} passos em aberto que este panorama não citou`}
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="mt-1 flex flex-col">
+              {naoCitados.map(({ registro, passo }) => (
+                <PassoDaTarefa key={passo.id} tarefaId={tarefa.id} registro={registro} passo={passo} aoVer={() => aoIrPara(registro.id)} />
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </div>
   );
 }
 
@@ -276,7 +401,10 @@ export function JanelaPanorama({
     setTimeout(() => aoIrPara(registroId), 180);
   };
 
-  const pessoas = dados?.pessoas?.items ?? [];
+  const pessoas = useMemo(() => dados?.pessoas?.items ?? [], [dados?.pessoas?.items]);
+  // o que falta e as sugestões, conferidos com a tarefa de agora (só no panorama em uso: o anterior fica como era)
+  const falta = useMemo(() => (e && atual ? oQueFalta(tarefa, e, pessoas) : null), [e, atual, tarefa, pessoas]);
+  const sugestoes = useMemo(() => (e && atual ? sugestoesNaTela(tarefa, e, pessoas) : []), [e, atual, tarefa, pessoas]);
   const virar = async (item: { texto: string; responsavel: string }) => {
     if (comPassoDoPanorama(tarefa, item, pessoas) === tarefa) {
       toast("Esse passo já está em aberto na tarefa.", "info");
@@ -298,7 +426,8 @@ export function JanelaPanorama({
       className="max-w-[1080px]"
       rodape={<Button variant="outline" onClick={fechar}>Fechar</Button>}
     >
-      <div data-slot="janela-panorama" data-atual={atual || undefined} className="flex flex-col gap-4">
+      {/* a janela tem campos (o responsável e o prazo de cada passo), mas abre para ler: o foco fica nela, não no primeiro botão */}
+      <div data-slot="janela-panorama" data-atual={atual || undefined} data-foco-inicial tabIndex={-1} className="flex flex-col gap-4 outline-none">
         {/* topo: saúde, de quando é e o que dá para fazer */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {e?.saude && <SeloSaude saude={e.saude} className="h-6 px-2 text-[13px] [&_svg]:size-3.5" />}
@@ -437,23 +566,36 @@ export function JanelaPanorama({
                   </div>
                 </Parte>
               )}
-              {e.pendencias.length > 0 && (
-                <Parte secao="pendencias" titulo="Pendências" icone={<ListTodo />} contagem={e.pendencias.length}>
-                  <ul className="divide-y">
+              {atual && falta ? (
+                (e.pendencias.length > 0 || falta.naoCitados.length > 0) && (
+                  <Parte secao="pendencias" titulo="O que falta" icone={<ListTodo />} contagem={quantoFalta(falta)}>
+                    <OQueFaltaAgora tarefa={tarefa} itens={falta} aoVirar={virar} aoIrPara={irPara} />
+                  </Parte>
+                )
+              ) : e.pendencias.length > 0 && (
+                // panorama anterior: fica como foi guardado, sem conferir com a tarefa de agora
+                <Parte secao="pendencias" titulo="O que faltava" icone={<ListTodo />} contagem={e.pendencias.length}>
+                  <ul className="flex flex-col">
                     {e.pendencias.map((x) => (
-                      <ItemDeAcao key={x.texto} texto={x.texto} responsavel={x.responsavel} prazo={x.prazo} tarefa={tarefa}
-                        podeVirar={atual} aoVirar={() => virar(x)} aoIrPara={irPara} />
+                      <ItemSolto key={x.texto} texto={x.texto} responsavel={x.responsavel} prazo={x.prazo} tipo={x.tipo && x.tipo !== "passo" ? x.tipo : undefined} />
                     ))}
                   </ul>
                 </Parte>
               )}
               {e.proximos.length > 0 && (
-                <Parte secao="proximos" titulo="Próximos passos sugeridos" icone={<Flag />} contagem={e.proximos.length}>
-                  <ul className="divide-y">
-                    {e.proximos.map((x) => (
-                      <ItemDeAcao key={x.texto} texto={x.texto} responsavel={x.responsavel} tarefa={tarefa}
-                        podeVirar={atual} aoVirar={() => virar(x)} aoIrPara={irPara} />
-                    ))}
+                <Parte secao="proximos" titulo="Sugestões do Copilot" icone={<Lightbulb />} contagem={e.proximos.length}>
+                  {atual && (
+                    <p className="mb-1 text-xs leading-relaxed text-muted-foreground">
+                      Ideias novas, além do que já está em aberto. Aproveite as que fizerem sentido.
+                    </p>
+                  )}
+                  <ul className="flex flex-col">
+                    {atual
+                      ? sugestoes.map((x) => (
+                        <ItemSolto key={x.chave} slot="sugestao-panorama" texto={x.item.texto} responsavel={x.item.responsavel}
+                          acao={<AcaoDoItem destino={x.destino} podeVirar aoVirar={() => virar(x.item)} aoIrPara={irPara} />} />
+                      ))
+                      : e.proximos.map((x) => <ItemSolto key={x.texto} slot="sugestao-panorama" texto={x.texto} responsavel={x.responsavel} />)}
                   </ul>
                 </Parte>
               )}
@@ -466,6 +608,15 @@ export function JanelaPanorama({
 }
 
 // ---------- gerar: copiar o prompt e colar a resposta ----------
+
+/** "2 dos 3 itens do que falta já são passos da tarefa": o que os códigos da resposta ligaram. */
+function oQueLigou(e: PanoramaEstruturado): string {
+  const ligados = e.pendencias.filter((x) => x.passo).length;
+  if (!ligados) return "";
+  return ligados === e.pendencias.length
+    ? (ligados === 1 ? " O item do que falta é um passo que já está na tarefa." : ` Os ${ligados} itens do que falta são passos que já estão na tarefa.`)
+    : ` ${ligados} ${ligados === 1 ? "é um passo que já está" : "são passos que já estão"} na tarefa.`;
+}
 
 function PreviaDoPanorama({ leitura }: { leitura: LeituraDoPanorama }) {
   if (!leitura.ok) {
@@ -483,7 +634,7 @@ function PreviaDoPanorama({ leitura }: { leitura: LeituraDoPanorama }) {
           <CircleCheck className="size-3.5 shrink-0 text-sucesso" aria-hidden />
           <SeloSaude saude={e.saude} />
           <span className="min-w-0 flex-1 basis-56">
-            Reconheci {oQueTem(e)}.{" "}
+            Reconheci {oQueTem(e)}.{oQueLigou(e)}{" "}
             <span className="text-muted-foreground">{leitura.formato === "json" ? "Veio no formato do Nexo." : "Veio por títulos (o formato antigo): li pelos nomes das partes."}</span>
           </span>
         </p>
@@ -525,7 +676,7 @@ export function GerarPanorama({
       prompt={montado?.prompt ?? ""}
       placeholder="Cole aqui a resposta do Copilot: o bloco de código, ou a resposta inteira"
       analisar={(r) => {
-        const leitura = lerPanorama(r);
+        const leitura = lerPanorama(r, tarefa, dados?.pessoas?.items ?? []);
         return { podeSalvar: leitura.ok, conteudo: <PreviaDoPanorama leitura={leitura} /> };
       }}
       rotuloSalvar="Guardar panorama"

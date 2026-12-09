@@ -24,6 +24,7 @@ register(
 
 const P = await import("../lib/panorama.ts");
 const T = await import("../lib/tipos.ts");
+const Pa = await import("../lib/passos.ts");
 
 let total = 0;
 let falhas = 0;
@@ -334,7 +335,7 @@ teste("o prompt leva hoje, o que a tarefa espera, os passos com dono e prazo e p
   assert.match(prompt, /Depende de \(ainda abertas\): "Contratar a licença"/);
   assert.match(prompt, /Travada por: "Chamado 4521" \(Aberto há 3 dias\)/);
   assert.match(prompt, /O prazo vence em 5 dias/);
-  assert.match(prompt, /- Liberar acesso ao ambiente \(responsável: Bruno; prazo: .* \(vencido\); aberto desde/);
+  assert.match(prompt, /\[P2\] Liberar acesso ao ambiente \(responsável: Bruno; prazo: .* \(vencido\); aberto desde/);
   assert.match(prompt, /Checklist da tarefa/);
   assert.match(prompt, /```json\n\{\n  "nexo": "panorama"/);
   assert.match(prompt, /"mudancas": deixe a lista vazia \(não há panorama anterior\)/);
@@ -367,6 +368,143 @@ teste("linha do tempo longa: os mais antigos são resumidos e, se ainda não cou
   assert.ok(prompt.includes("Reunião 79"), "o mais recente vai sempre");
   const linhaDoTempo = prompt.slice(prompt.indexOf("=== LINHA DO TEMPO"), prompt.indexOf("=== PASSOS EM ABERTO"));
   assert.ok(linhaDoTempo.length < P.ORCAMENTO_DA_LINHA_DO_TEMPO + 600, `linha do tempo com ${linhaDoTempo.length} caracteres`);
+});
+
+
+// ---------- códigos dos passos e "o que falta" (3.34) ----------
+
+const jsonDoPanorama = (x) => "```json\n" + JSON.stringify({ nexo: "panorama", saude: "atencao", motivo: "", situacao: "Segue.", marcos: [], riscos: [], perguntas: [], mudancas: [], mensagem: "", pendencias: [], proximos_passos: [], ...x }) + "\n```";
+
+teste("códigos: cada passo em aberto vai no prompt com o seu código, e a conferência muda quando os passos mudam", () => {
+  const t = tarefa();
+  const apelidos = P.apelidosDosPassos(t);
+  assert.deepEqual(apelidos.map((x) => [x.apelido, x.passo.id]), [["P1", "p1"], ["P2", "p2"]]);
+  const { prompt } = P.promptPanorama(t, undefined, { hoje: dia(0) });
+  assert.match(prompt, /\[P1\] Enviar a documentação de integração/);
+  assert.ok(prompt.includes(`"ref": "${P.refDosPassos(t)}"`), "o prompt leva a conferência dos passos");
+  assert.match(prompt, /"passo": "P1"/);
+  assert.match(prompt, /Nunca repita nem reescreva um passo em aberto/);
+  assert.equal(P.refDosPassos(t), P.refDosPassos(tarefa()), "a mesma lista dá a mesma conferência");
+  const semUm = tarefa({ registros: [{ id: "r1", tipo: "reuniao", data: dia(-20), titulo: "Kickoff", criadoEm: meioDia(-20), proximosPassos: [{ id: "p2", texto: "Liberar acesso ao ambiente", feito: false }] }] });
+  assert.notEqual(P.refDosPassos(semUm), P.refDosPassos(t));
+  assert.match(P.refDosPassos(t), /^[a-z0-9]{1,16}$/);
+});
+
+teste("códigos: o que o Copilot escreve de vários jeitos vira o mesmo código, e lixo não vira nada", () => {
+  for (const v of ["P2", "p2", "[P2]", " [ p 2 ] ", "2", 2]) assert.equal(T.apelidoDePasso(v), "P2", String(v));
+  for (const v of ["", "P", "P0x", "passo 2", "P1234", null, {}, "P2; rm -rf", "../P2"]) assert.equal(T.apelidoDePasso(v), undefined, String(v));
+});
+
+teste("ligar: a resposta com o código liga o item ao passo mesmo com o texto reescrito", () => {
+  const t = tarefa();
+  const r = P.lerPanorama(jsonDoPanorama({ ref: P.refDosPassos(t), pendencias: [
+    { passo: "P2", tipo: "passo", texto: "Destravar a liberação do ambiente com a plataforma", responsavel: "Bruno", prazo: "" },
+    { passo: "", tipo: "retorno", texto: "Resposta do jurídico sobre o contrato", responsavel: "Ana", prazo: "" },
+  ], proximos_passos: [{ passo: "P1", texto: "Mandar a documentação ainda hoje", responsavel: "Eu" }] }), t);
+  assert.ok(r.estrutura, r.erro);
+  assert.deepEqual(r.estrutura.pendencias[0].passo, { registroId: "r1", passoId: "p2" });
+  assert.equal(r.estrutura.pendencias[0].apelido, undefined, "o código não é guardado");
+  assert.equal(r.estrutura.ref, undefined, "a conferência não é guardada");
+  assert.equal(r.estrutura.pendencias[1].passo, undefined);
+  assert.equal(r.estrutura.pendencias[1].tipo, "retorno");
+  assert.deepEqual(r.estrutura.proximos[0].passo, { registroId: "r1", passoId: "p1" }, "sugestão que repete um passo também é ligada");
+  assert.deepEqual(r.avisos.filter((a) => /código/.test(a)), []);
+});
+
+teste("ligar: se os passos mudaram depois de copiar o prompt, os códigos não valem e o app avisa", () => {
+  const t = tarefa();
+  const r = P.lerPanorama(jsonDoPanorama({ ref: "nzzzzzz", pendencias: [{ passo: "P1", tipo: "passo", texto: "Um texto que não parece com nenhum passo", responsavel: "", prazo: "" }] }), t);
+  assert.equal(r.estrutura.pendencias[0].passo, undefined);
+  assert.equal(r.estrutura.pendencias[0].tipo, undefined, "sem a ligação, o tipo passo não é guardado");
+  assert.ok(r.avisos.some((a) => /mudaram depois que este prompt foi copiado/.test(a)));
+});
+
+teste("ligar: código que não existe fica sem ligação, com aviso; sem conferência (resposta antiga) os códigos valem", () => {
+  const t = tarefa();
+  const r = P.lerPanorama(jsonDoPanorama({ pendencias: [{ passo: "P9", texto: "Algo", responsavel: "", prazo: "" }, { passo: "P1", texto: "Outra coisa", responsavel: "", prazo: "" }] }), t);
+  assert.equal(r.estrutura.pendencias[0].passo, undefined);
+  assert.deepEqual(r.estrutura.pendencias[1].passo, { registroId: "r1", passoId: "p1" });
+  assert.ok(r.avisos.some((a) => /P9/.test(a) && /não existe/.test(a)));
+});
+
+teste("ligar: sem a tarefa, a leitura não liga nada e não quebra; o guardado descarta ligação torta", () => {
+  const r = P.lerPanorama(jsonDoPanorama({ pendencias: [{ passo: "P1", texto: "Algo", responsavel: "", prazo: "" }] }));
+  assert.ok(r.estrutura);
+  const e = T.normalizarEstruturaDoPanorama({ situacao: "x", pendencias: [
+    { texto: "a", passo: { registroId: "../x", passoId: "p1" } },
+    { texto: "b", passo: { registroId: "r1", passoId: "p1" }, tipo: "passo" },
+    { texto: "c", passo: "r1", tipo: "inventado" },
+  ] });
+  assert.equal(e.pendencias[0].passo, undefined, "id que não é id não vira ligação");
+  assert.deepEqual(e.pendencias[1].passo, { registroId: "r1", passoId: "p1" });
+  assert.equal(e.pendencias[2].passo, undefined);
+  assert.equal(e.pendencias[2].tipo, undefined, "tipo fora da lista some");
+});
+
+teste("o que falta: passo ligado aparece como passo, espera fica rotulada, o resto pode virar passo e ninguém repete", () => {
+  const t = tarefa();
+  const e = T.normalizarEstruturaDoPanorama({ situacao: "x", pendencias: [
+    { texto: "Destravar o ambiente", passo: { registroId: "r1", passoId: "p2" }, tipo: "passo" },
+    { texto: "Liberar acesso ao ambiente", responsavel: "Bruno" },            // o mesmo passo, agora pelo texto
+    { texto: "Retorno do jurídico", responsavel: "Ana", tipo: "retorno" },
+    { texto: "A tarefa de rede terminar", tipo: "dependencia" },
+    { texto: "Definir quem aprova a mudança" },
+    { texto: "Algo que a IA chamou de passo sem código", tipo: "passo" },
+  ] });
+  const f = P.oQueFalta(t, e);
+  assert.deepEqual(f.passos.map((x) => x.destino.passo.id), ["p2"], "o mesmo passo citado duas vezes aparece uma");
+  assert.deepEqual(f.esperas.map((x) => x.tipo), ["retorno", "dependencia"]);
+  assert.deepEqual(f.semPasso.map((x) => x.item.texto), ["Definir quem aprova a mudança", "Algo que a IA chamou de passo sem código"]);
+  assert.deepEqual(f.naoCitados.map((x) => x.passo.id), ["p1"], "o passo em aberto que o panorama não citou");
+  assert.equal(P.quantoFalta(f), 5);
+});
+
+teste("o que falta: o passo ligado acompanha a vida dele (feito, descartado, juntado com outro)", () => {
+  const e = T.normalizarEstruturaDoPanorama({ situacao: "x", pendencias: [{ texto: "Texto que não casa com nada", passo: { registroId: "r1", passoId: "p2" }, tipo: "passo" }] });
+  const feito = Pa.comPassoEditado(tarefa(), "r1", "p2", {});
+  assert.equal(P.passoDaRef(feito, e.pendencias[0].passo).estado, "aberto");
+  const comFeito = { ...tarefa(), registros: tarefa().registros.map((r) => ({ ...r, proximosPassos: r.proximosPassos.map((p) => (p.id === "p2" ? { ...p, feito: true } : p)) })) };
+  assert.equal(P.oQueFalta(comFeito, e).passos[0].destino.estado, "feito");
+  assert.equal(P.quantoFalta(P.oQueFalta(comFeito, e)), 0, "feito não conta como falta");
+  const descartado = Pa.comPassoDescartado(tarefa(), "r1", "p2");
+  assert.equal(P.oQueFalta(descartado, e).passos[0].destino.estado, "descartado");
+  const repetida = tarefa({ registros: [
+    { id: "r1", tipo: "reuniao", data: dia(-20), titulo: "Kickoff", criadoEm: meioDia(-20), proximosPassos: [{ id: "p2", texto: "Liberar acesso ao ambiente", feito: false }] },
+    { id: "r9", tipo: "nota", data: dia(-1), titulo: "Nota", criadoEm: meioDia(-1), proximosPassos: [{ id: "p9", texto: "Liberar acesso ao ambiente", feito: false }] },
+  ] });
+  const juntada = Pa.comPassoJuntado(repetida, { registroId: "r9", passoId: "p9" }, { registroId: "r1", passoId: "p2" });
+  assert.equal(P.passoDaRef(juntada, { registroId: "r1", passoId: "p2" }).passo.id, "p9", "segue para o passo que ficou");
+  assert.equal(P.passoDaRef(tarefa(), { registroId: "r1", passoId: "sumiu" }), null);
+  assert.equal(P.passoDaRef(tarefa(), undefined), null);
+});
+
+teste("sugestões: a que já é passo aparece ligada; virar passo grava a ligação no panorama e não repete", () => {
+  const t0 = P.comPanorama(tarefa(), P.panoramaDaResposta(tarefa(), jsonDoPanorama({
+    pendencias: [{ passo: "", tipo: "outro", texto: "Definir quem aprova a mudança", responsavel: "", prazo: "" }],
+    proximos_passos: [{ texto: "Liberar acesso ao ambiente de homologação", responsavel: "Bruno" }, { texto: "Marcar a revisão com o squad", responsavel: "Eu" }],
+  }), meioDia(0)));
+  const e0 = P.estruturaDoPanorama(t0.panoramaIA);
+  const s0 = P.sugestoesNaTela(t0, e0);
+  assert.equal(s0[0].destino?.passo.id, "p2", "pelo texto, já é o passo em aberto");
+  assert.equal(s0[1].destino, null);
+  const t1 = P.comPassoDoPanorama(t0, e0.proximos[1], [], meioDia(0), dia(0));
+  const e1 = P.estruturaDoPanorama(t1.panoramaIA);
+  assert.ok(e1.proximos[1].passo, "a sugestão guarda o passo que criou");
+  assert.equal(P.sugestoesNaTela(t1, e1)[1].destino.estado, "aberto");
+  assert.equal(P.comPassoDoPanorama(t1, e1.proximos[1], [], meioDia(0), dia(0)), t1, "de novo, nada muda");
+  const t2 = P.comPassoDoPanorama(t1, e1.pendencias[0], [], meioDia(0), dia(0));
+  const f2 = P.oQueFalta(t2, P.estruturaDoPanorama(t2.panoramaIA));
+  assert.equal(f2.semPasso.length, 0);
+  assert.equal(f2.passos.length, 1, "o que faltava e virou passo passa a aparecer como passo");
+  assert.match(t2.panoramaIA.texto, /Definir quem aprova a mudança/, "o texto guardado continua completo");
+});
+
+teste("o Markdown e os títulos do que sai do app não mudaram com os campos novos", () => {
+  const e = T.normalizarEstruturaDoPanorama({ situacao: "Segue.", pendencias: [{ texto: "Liberar o ambiente", responsavel: "Bruno", tipo: "passo", passo: { registroId: "r1", passoId: "p2" } }], proximos: [{ texto: "Marcar a revisão", responsavel: "Eu" }] });
+  const md = P.panoramaEmMarkdown(e);
+  assert.match(md, /### Pendências\n\n- Liberar o ambiente \(responsável: Bruno\)/);
+  assert.match(md, /### Próximos passos sugeridos\n\n- Marcar a revisão/);
+  assert.ok(!/registroId|passoId|"tipo"/.test(md), "a ligação não vaza para o texto");
 });
 
 console.log(`\n${total - falhas} de ${total} testes passaram.`);
