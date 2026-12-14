@@ -4,10 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  BookMarked, CircleCheckBig, Clock, Flame, LayoutTemplate, MessageSquareReply, NotebookPen, NotebookText, PackageCheck, Timer, Trophy, Users,
-  UsersRound, Zap, type LucideIcon,
-} from "lucide-react";
+import { BookMarked, CalendarCheck2, CircleCheckBig, Clock, Flame, LayoutTemplate, type LucideIcon, MessageSquareReply, NotebookPen, NotebookText, PackageCheck, Timer, Trophy, Users, UsersRound, Zap } from "lucide-react";
 import { useAparencia } from "@/components/Raiz";
 import type { Conquista } from "@/lib/jogo";
 import { dataCurta } from "@/lib/tipos";
@@ -15,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 export const ICONE_CONQUISTA: Record<string, LucideIcon> = {
   passo: CircleCheckBig, registro: NotebookText, reuniao: Users, referencia: BookMarked, tarefa: PackageCheck, cobranca: MessageSquareReply,
-  chama: Flame, raio: Zap, foco: Timer, relogio: Clock, modelo: LayoutTemplate, folha: NotebookPen, pessoas: UsersRound,
+  chama: Flame, raio: Zap, foco: Timer, relogio: Clock, modelo: LayoutTemplate, folha: NotebookPen, pessoas: UsersRound, habito: CalendarCheck2,
 };
 
 /** Anel que enche conforme `parte` (0 a 1). O que vai dentro é com quem usa. */

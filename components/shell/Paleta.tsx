@@ -3,7 +3,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bookmark, CalendarRange, Compass, CornerDownLeft, Crosshair, Eraser, GitFork, type LucideIcon, Maximize, MessageSquarePlus, MessagesSquare, Monitor, Moon, MoonStar, PanelLeft, PenLine, Plus, Search, SearchX, SlidersHorizontal, Sun, Sunrise, Tags,
+  Bookmark, CalendarCheck2, CalendarRange, Compass, CornerDownLeft, Crosshair, Eraser, GitFork, type LucideIcon, Maximize, MessageSquarePlus, MessagesSquare, Monitor, Moon, MoonStar, PanelLeft, PenLine, Plus, Search, SearchX, SlidersHorizontal, Sun, Sunrise, Tags,
 } from "lucide-react";
 import { pedirMomentoDoDia } from "@/components/assistente/plano";
 import { pedirAssistente } from "@/components/assistentes/evento";
@@ -60,6 +60,7 @@ const ACOES_DA_BUSCA: Comando[] = [
   { id: "copilot:aconteceu", nome: "Aconteceu uma coisa: atualizar e replanejar", palavras: "aconteceu uma coisa novidade mudou imprevisto atualizar replanejar refazer plano resto do dia copilot assistente ia", icone: MessageSquarePlus },
   { id: "copilot:fechar", nome: "Fechar o dia com o Copilot", palavras: "fechar encerrar dia copilot assistente daily amanha fim do dia o que fica ia", icone: MoonStar },
   { id: "copilot:semana", nome: "Planejar a semana com o Copilot", palavras: "planejar semana copilot foco dias plano ia organizar", icone: CalendarRange },
+  { id: "copilot:revisao", nome: "Revisar a semana com o Copilot", palavras: "revisar revisao semana copilot o que andou emperrou mudar retrospectiva habito ia", icone: CalendarCheck2 },
   { id: "copilot:limpar", nome: "Limpar pendências com o Copilot", palavras: "limpar pendencias passos repetidos faxina copilot ia juntar reescrever descartar", icone: Eraser },
 ];
 
@@ -189,6 +190,7 @@ export function Paleta({
     "copilot:aconteceu": () => { pedirMomentoDoDia({ momento: "durante" }); ir("/assistente"); },
     "copilot:fechar": () => { pedirMomentoDoDia({ momento: "fim" }); ir("/assistente"); },
     "copilot:semana": () => fazer(() => pedirAssistente({ tipo: "semana" })),
+    "copilot:revisao": () => fazer(() => pedirAssistente({ tipo: "revisao" })),
     "copilot:limpar": () => fazer(() => pedirAssistente({ tipo: "limpar" })),
     "copilot:destravar": () => fazer(() => tarefaDaTela && pedirAssistente({ tipo: "destravar", tarefaId: tarefaDaTela.id })),
     "copilot:quebrar": () => fazer(() => tarefaDaTela && pedirAssistente({ tipo: "quebrar", tarefaId: tarefaDaTela.id })),

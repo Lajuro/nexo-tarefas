@@ -246,6 +246,8 @@ function contextos(d) {
         await j.locator("[data-slot=foco-planejado]").first().waitFor();
       },
     },
+    // revisar a semana com o Copilot (3.38): a janela como abre (o seletor do limite, quando o prompt passa dele)
+    { nome: "assistente-revisao", rota: "/revisao", escopo: "dialogo", abrir: evento("nexo:assistente", { tipo: "revisao" }) },
     { nome: "importar-pessoas", rota: "/pessoas", escopo: "dialogo", abrir: async (pg) => { await pg.getByRole("button", { name: /Importar do Outlook/ }).first().click(); await pg.locator("[role=dialog]").first().waitFor(); } },
   ].filter((c) => !filtro || c.nome.includes(filtro));
 }

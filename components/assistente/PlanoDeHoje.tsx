@@ -39,6 +39,7 @@ import { dataLocal, passoEhMeu, resumoDoDia } from "@/lib/lembretes";
 import type { Passo, Registro, Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { useCopiarDailyDoFechamento } from "./Deixado";
+import { BarraEmDia, PainelDoHabito } from "./Habito";
 import { type PedidoDeMomento, quantasPendentes, useFechamentoDoDia, useRascunhoDoDia } from "./plano";
 
 const MAX_PASSOS = 4;
@@ -205,11 +206,14 @@ function ParaAtualizar({ aoAtualizar }: { aoAtualizar: () => void }) {
   if (!itens.length)
     return (
       <Painel titulo="Tarefas em dia" icone={<CircleCheck className="text-sucesso" />}
-        acoes={<Button variant="ghost" size="sm" data-acao="contar-novidade" onClick={aoAtualizar}>Contar uma novidade</Button>} />
+        acoes={<Button variant="ghost" size="sm" data-acao="contar-novidade" onClick={aoAtualizar}>Contar uma novidade</Button>}>
+        <BarraEmDia />
+      </Painel>
     );
   return (
     <Painel titulo="Para atualizar" icone={<RefreshCw />} contagem={itens.length}
       acoes={<Button variant="ghost" size="sm" data-acao="atualizar-agora" onClick={aoAtualizar}>Atualizar</Button>}>
+      <BarraEmDia className="mb-3 border-b pb-3" />
       <ul data-slot="para-atualizar" className="flex flex-col gap-2">
         {itens.slice(0, 4).map(({ tarefa: t, gravidade, motivos }) => (
           <li key={t.id} className="min-w-0">
@@ -347,6 +351,7 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
           <DailyPronta />
           {reunioes.length > 0 && <ReunioesDeHoje reunioes={reunioes} />}
           <CartaoDaRotina />
+          <PainelDoHabito />
           <ProgressoDoDia resumo={resumo} />
         </aside>
       </div>

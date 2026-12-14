@@ -8,13 +8,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import {
   ArrowLeft, ArrowRight, CalendarCheck2, Check, CheckCheck, CircleCheck, CirclePlus, Inbox, ListChecks, NotebookText,
-  PartyPopper, RotateCcw, Sunrise, Trash2, X,
+  PartyPopper, RotateCcw, Sparkles, Sunrise, Trash2, X,
 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
 import { abrirNovaTarefa, abrirPlanejarDia } from "@/components/Shell";
 import { Estatistica, Pagina, PontoCor, PrazoTag, PrioBadge, Secao, StatusBadge, Vazio } from "@/components/comum";
+import { pedirAssistente } from "@/components/assistentes/evento";
 import { CartaoRevisao } from "@/components/revisao/CartaoRevisao";
+import { RevisaoComOCopilot } from "@/components/revisao/ComOCopilot";
 import { Retrato, filaDeRevisao, mudancasDesde, retratoDaSemana, tirarRetrato } from "@/components/revisao/retrato";
 import { Button } from "@/components/ui/button";
 import { somarDias } from "@/components/ui/data";
@@ -230,6 +232,10 @@ export default function Revisao() {
             </motion.section>
 
             <motion.div variants={itemLista} className="mt-8">
+              <RevisaoComOCopilot />
+            </motion.div>
+
+            <motion.div variants={itemLista} className="mt-8">
               <Secao titulo="Retrato da semana" acoes={<span className="text-xs text-muted-foreground tabular-nums">de {dataCurta(semana.desde)} até hoje</span>}>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   <Estatistica rotulo="Tarefas concluídas" valor={semana.concluidas} tom="sucesso" icone={<CircleCheck />} />
@@ -421,6 +427,7 @@ function Fechamento({
         <motion.div variants={itemLista} className="mt-8 flex flex-wrap items-center justify-center gap-2">
           <Button asChild size="lg"><Link href="/">Ir para Hoje <ArrowRight /></Link></Button>
           <Button variant="outline" size="lg" onClick={() => abrirPlanejarDia()}><Sunrise /> Planejar o dia</Button>
+          <Button variant="outline" size="lg" data-acao="revisar-a-semana" onClick={() => pedirAssistente({ tipo: "revisao" })}><Sparkles /> Ver a semana com o Copilot</Button>
           <Button variant="ghost" size="lg" onClick={aoRefazer}><RotateCcw /> Revisar de novo</Button>
         </motion.div>
       </motion.div>

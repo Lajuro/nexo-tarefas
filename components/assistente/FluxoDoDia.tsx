@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { DeixadoNoFechamento } from "./Deixado";
 import { Etapa, type NumeroDaEtapa } from "./Etapa";
 import { AtualizacoesDaPrevia, PlanoDaPrevia, chaveDoStatus } from "./Previa";
+import { useMarcarDia } from "./habito";
 import { type PedidoDeMomento, useFechamentoDoDia, usePlanoDoDia, useRascunhoDoDia } from "./plano";
 
 /** Quantas tarefas a lista de conferir mostra de início; o resto abre com "Mostrar mais". */
@@ -120,6 +121,7 @@ export function FluxoDoDia({
   const { lembretes } = useLembretes();
   const acoes = useAcoesTarefa();
   const aplicarEmTarefas = useAplicarEmTarefas();
+  const marcarDia = useMarcarDia();
   const { guardar } = usePlanoDoDia();
   const { fechamento, guardar: guardarFechamento } = useFechamentoDoDia();
   const { setRotina } = useRotina();
@@ -311,11 +313,14 @@ export function FluxoDoDia({
       return;
     }
     const depois = dadosAtuais()?.tarefas ?? tarefas;
-    if (momento === "fim") guardarFechamento(fechamentoAplicado(leitura, base.base, planoMarcado, agora));
-    else if (momento === "durante" && mexeNoPlano) guardar(planoRefeito(plano, leitura, base.base, planoMarcado, saemMarcadas, depois, agora));
+    if (momento === "fim") {
+      guardarFechamento(fechamentoAplicado(leitura, base.base, planoMarcado, agora));
+      marcarDia("fechou");
+    } else if (momento === "durante" && mexeNoPlano) guardar(planoRefeito(plano, leitura, base.base, planoMarcado, saemMarcadas, depois, agora));
     else if (momento === "manha" && planoMarcado.length) {
       guardar(planoAplicado(leitura, base.base, planoMarcado, agora));
       setRotina((x) => ({ ...ROTINA_PADRAO, ...x, ultimoPlanejamento: hoje }));
+      marcarDia("planejou");
     }
     // o que virou registro sai do rascunho; o que não virou continua guardado na tela
     const viraram = new Set(atualizacoesMarcadas.filter((a) => !a.deOutras).map((a) => a.tarefaId));
@@ -349,6 +354,7 @@ export function FluxoDoDia({
     }
     guardar(p);
     setRotina((x) => ({ ...ROTINA_PADRAO, ...x, ultimoPlanejamento: hoje }));
+    marcarDia("planejou");
     if (!r.feitas) toast("Dia começado com o plano que você deixou.", "ok");
     aoTerminar("plano");
   }

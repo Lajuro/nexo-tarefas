@@ -1,5 +1,5 @@
 // Auditoria visual (3.24): abre cada tela em 1366x768, nos dois temas, e mede o que dá para medir sem olho humano.
-// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas, novo prompt, os quatro assistentes do Copilot e, no Assistente, a etapa do Copilot e a prévia do dia com uma resposta colada, de manhã, durante o dia e no fim dele).
+// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas, novo prompt, os assistentes do Copilot (com a revisão da semana, 3.38) e, no Assistente, a etapa do Copilot e a prévia do dia com uma resposta colada, de manhã, durante o dia e no fim dele).
 //
 // O que acusa, em cada tela:
 //   - rolagem horizontal da página e barra superior transbordando (o sino e o "Mais" ficariam cortados);
@@ -176,6 +176,15 @@ const AUDITORIA = () => {
     amanha: abertas.slice(0, 2).map((t) => ({ tarefaId: t.id, oQue: "Retomar de onde parou.", porQue: "Ficou de fora hoje e o prazo está perto." })),
     depois: abertas.slice(2, 3).map((t) => ({ tarefaId: t.id, motivo: "Continua bloqueada." })),
   };
+  // a revisão da semana guardada (3.38): o que andou, o que emperrou e o que mudar, na abertura da tela Revisão
+  const seteAntes = (() => { const d = new Date(); d.setDate(d.getDate() - 6); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
+  const REVISAO = {
+    v: 1, de: seteAntes, ate: hoje, feitaEm: new Date().toISOString(), resumo: "Semana de entregas pequenas e uma frente parada esperando retorno.",
+    andou: abertas.slice(0, 2).map((t) => ({ tarefaId: t.id, oQue: "Avançou com dois registros e um passo concluído." })),
+    emperrou: abertas.slice(2, 4).map((t) => ({ tarefaId: t.id, porQue: "Ficou a semana toda sem registro.", sugestao: "Pedir a data da janela para o time de plataforma" })),
+    mudar: [{ oQue: "Fechar o dia também na sexta", porQue: "Foi o dia que ficou sem fechamento." }, { oQue: "Cobrar retorno no terceiro dia", porQue: "Duas esperas passaram de uma semana." }],
+    sobreOCombinado: "Do que foi combinado na revisão anterior, o planejamento de manhã aconteceu em quatro dos cinco dias.",
+  };
   const ROTAS = [
     ["hoje", "/"],
     // o Assistente (3.36) nos dois modos: começar o dia (sem plano) e o plano de hoje (com um plano guardado: duas tarefas no foco, uma que saiu e uma que ficou para depois)
@@ -187,7 +196,7 @@ const AUDITORIA = () => {
     ["tarefa", `/tarefas/${tarefa.id}`], ["reuniao", `/tarefas/${tarefa.id}/reuniao`], ["rotina", "/rotina"], ["banco", "/rotina?v=banco"], ["pendencias", "/pendencias"], ["notas", "/notas"],
     ["paginas", "/paginas"], ["perguntar", "/perguntar"], ["prompts", "/prompts"], ["categorias", "/categorias"], ["tags", "/categorias?aba=tags"], ["categoria", `/categorias/${cat.id}`],
     ["pessoas", "/pessoas"], ...(pessoa ? [["pessoa", `/pessoas?p=${encodeURIComponent(pessoa.nome)}`]] : []), ["links", "/links"],
-    ["radar", "/radar"], ["diario", "/diario"], ["decisoes", "/decisoes"], ["revisao", "/revisao"], ["relatorios", "/relatorios"], ["conquistas", "/conquistas"],
+    ["radar", "/radar"], ["diario", "/diario"], ["decisoes", "/decisoes"], ["revisao", "/revisao"], ["revisao-guardada", "/revisao", { "nexo:revisaoDaSemana": REVISAO }], ["relatorios", "/relatorios"], ["conquistas", "/conquistas"],
     ["configuracoes", "/configuracoes"], ["configuracoes-trabalho", "/configuracoes?aba=trabalho"], ["configuracoes-aparencia", "/configuracoes?aba=aparencia"], ["busca", "/busca?q=scan"],
   ].filter(([nome]) => !filtro || nome.includes(filtro));
 
@@ -232,8 +241,8 @@ const AUDITORIA = () => {
       ["planejar", async () => { await pg.keyboard.press("d"); await pg.locator("[role=dialog]").first().waitFor(); }],
       ["baixar-paginas", async () => { await pg.goto(B + "/paginas"); await pg.locator("[data-slot=baixar-paginas-topo]").click(); await pg.locator("[data-slot=baixar-arvore]").waitFor(); }],
       ["novo-prompt", async () => { await pg.goto(B + "/prompts"); await pg.locator("[data-slot=novo-prompt]").click(); await pg.locator("[data-slot=galeria-de-prompts]").first().waitFor(); }],
-      // os assistentes do Copilot (3.35): as quatro janelas como abrem (o prompt à esquerda, a prévia vazia à direita)
-      ...[["limpar", { tipo: "limpar" }, "limpar-pendencias"], ["destravar", { tipo: "destravar", tarefaId: tarefa.id }, "destravar"], ["quebrar", { tipo: "quebrar", tarefaId: tarefa.id }, "quebrar-tarefa"], ["semana", { tipo: "semana" }, "planejar-semana"]].map(([nome, pedido, slot]) => [
+      // os assistentes do Copilot (3.35) e a revisão da semana (3.38): as janelas como abrem (o prompt à esquerda, a prévia vazia à direita)
+      ...[["limpar", { tipo: "limpar" }, "limpar-pendencias"], ["destravar", { tipo: "destravar", tarefaId: tarefa.id }, "destravar"], ["quebrar", { tipo: "quebrar", tarefaId: tarefa.id }, "quebrar-tarefa"], ["semana", { tipo: "semana" }, "planejar-semana"], ["revisao", { tipo: "revisao" }, "revisar-semana"]].map(([nome, pedido, slot]) => [
         "assistente-" + nome,
         async () => { await pg.evaluate((x) => window.dispatchEvent(new CustomEvent("nexo:assistente", { detail: x })), pedido); await pg.locator(`[data-slot=${slot}]`).first().waitFor(); },
       ]),

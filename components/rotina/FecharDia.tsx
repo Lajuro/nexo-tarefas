@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ArrowRight, CircleCheckBig, CircleMinus, ClipboardCopy, LogOut, Moon, OctagonAlert, Sparkles, Target, CalendarClock } from "lucide-react";
+import { useMarcarDia } from "@/components/assistente/habito";
 import { pedirMomentoDoDia } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
 import { CatTag, ItemPasso, PrioBadge, copiarTexto } from "@/components/comum";
@@ -77,6 +78,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   const hoje = useHoje();
   const { jornada } = useJornada();
   const ponto = usePonto(hoje);
+  const marcarDia = useMarcarDia();
   const [pref, setPref] = usePref<PrefFechamento>("fechamento", FECHAMENTO_PADRAO);
   const prefOk = normalizarPrefFechamento(pref);
   const tarefas = useMemo(() => dados?.tarefas ?? [], [dados?.tarefas]);
@@ -106,6 +108,8 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   const encerrar = async () => {
     if (pontoAberto) await ponto.sair();
+    // fechar o dia sem o Copilot também conta para o hábito (3.38)
+    marcarDia("fechou");
     fechar();
   };
   // o fechamento com o Copilot mora no Assistente: o pedido espera a tela abrir

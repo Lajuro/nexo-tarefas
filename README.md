@@ -82,6 +82,18 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.38: manter o hábito (em dia, dias seguidos e a revisão da semana com o Copilot)
+
+As duas versões anteriores deram o jeito de começar, tocar e fechar o dia pelo Assistente. Esta mostra **se o costume está pegando** e fecha a semana:
+
+- **Em dia.** No Assistente aparece "5 de 7 tarefas em dia". Uma tarefa está em dia quando o Nexo não tem por que perguntar dela, isto é, não entra na lista de "o que parece desatualizado" do começar o dia. Para pôr uma tarefa em dia, conte a novidade ou marque **Nada mudou**. O número e a lista são a mesma conta, então nunca discordam.
+- **Hábito.** Um painel novo, ao lado do plano de hoje e do dia fechado, mostra os **últimos 10 dias de trabalho** em duas linhas: em cima, se você **começou** o dia (com o Copilot ou pelo Planejar o dia); embaixo, se **fechou** (com o Copilot ou pelo Fechar o dia, `Shift D`). Com os dois, é um dia inteiro, e a partir de dois dias inteiros seguidos o painel mostra "N dias seguidos". Fim de semana e folga não quebram a sequência, e hoje só conta contra você amanhã.
+- **Conquistas novas**: Dia inteiro, Semana inteira (5 dias de trabalho seguidos) e Hábito formado (20 seguidos). Vale a sua melhor sequência: um dia ruim não tira o que já foi alcançado.
+- **Revisar a semana.** No painel Hábito, na tela Revisão e na paleta (`Ctrl K`). O prompt leva os fatos dos últimos 7 dias (o que foi concluído, o que andou, o que está travado, o que ficou parado, o que você tinha planejado, em quantos dias começou e fechou o dia). O Copilot devolve **o que andou**, **o que emperrou** (com uma ação pequena para destravar) e **o que mudar na próxima semana**. Na prévia, cada ação sugerida tem a caixa **Virar passo**, desmarcada: só vira passo da tarefa o que você marcar. Nenhum status, prazo ou prioridade muda.
+- **A revisão fica guardada.** Ela abre a tela Revisão ("A semana com o Copilot"), com copiar, e o "o que mudar" volta no prompt da semana seguinte, para o Copilot dizer o que você cumpriu do combinado. Com a chave **Guardar também como página** ligada (é o padrão), cada semana vira uma página dentro de "Revisões da semana", com link para as tarefas: dá para comparar uma semana com a outra.
+
+O que é gravado na pasta de dados: a hora em que cada dia foi começado e fechado (no dia da rotina), os passos que você marcar e a página da revisão. O resto é conta feita na hora, então vale igual em qualquer computador. O Nexo não cobra: não há lembrete nem aviso por dia sem fechar.
+
 ## 3.37: o Assistente durante o dia e no fim dele
 
 Na 3.36 o Assistente servia para **começar** o dia. Agora ele acompanha o dia inteiro, com o mesmo gesto de sempre (contar, levar um prompt ao Copilot, conferir e aplicar) em três momentos:

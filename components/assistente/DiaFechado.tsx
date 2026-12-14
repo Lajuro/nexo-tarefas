@@ -22,6 +22,7 @@ import { dailyDoFechamento, linhasDoQueFoiFeito, montarFechamento } from "@/lib/
 import { resumoDoDia } from "@/lib/lembretes";
 import { nomeDoDia } from "@/lib/semana";
 import { type Tarefa, STATUS_ABERTOS } from "@/lib/tipos";
+import { PainelDoHabito } from "./Habito";
 
 /** A daily do dia fechado: a que o Copilot escreveu ou, sem ela, a montada só com o que está registrado. */
 export function useDailyDoDiaFechado(f: FechamentoDoDia): { texto: string; doCopilot: boolean } {
@@ -131,6 +132,7 @@ export function DiaFechado({ fechamento: f }: { fechamento: FechamentoDoDia }) {
               <p className="text-[13px] text-muted-foreground">Nada registrado em {tituloDoDia(f.data)}.</p>
             )}
           </Painel>
+          <PainelDoHabito comEmDia />
           <CartaoDaRotina />
           <ProgressoDoDia resumo={resumo} />
         </aside>

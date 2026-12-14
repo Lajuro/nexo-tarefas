@@ -330,12 +330,17 @@ const padraoDoDia = () => [
   { id: "blp3", inicio: "16:00", fim: "17:00", titulo: "Chamados", tipo: "atividade" },
 ];
 const pontos = [["08:05", "17:20"], ["08:30", "17:10"], ["07:55", "18:15"], ["08:10", "16:40"], ["08:00", "17:00"], ["08:20", "17:45"], ["08:02", "17:02"]];
+const na = (data, hora) => new Date(`${data}T${hora}:00`).toISOString();
 const jornada = [{ id: "config", padrao: Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, padraoDoDia()])) }];
 let usados = 0;
-for (let delta = -12; delta < 0 && usados < pontos.length; delta++) {
-  if (!util(dia(delta))) continue;
+// os últimos dias úteis, até ontem (para a sequência do hábito chegar a hoje)
+const uteis = [];
+for (let delta = -1; delta >= -14 && uteis.length < pontos.length; delta--) if (util(dia(delta))) uteis.unshift(delta);
+for (const delta of uteis) {
   const [entrada, saida] = pontos[usados++];
-  jornada.push({ id: dia(delta), ponto: { entrada, saida, pausas: usados % 3 === 0 ? [] : [{ inicio: "12:00", fim: usados % 2 ? "13:00" : "13:10" }] }, jornadaMin: 480, pausaMin: 60 });
+  // o hábito (3.38): quase todo dia foi começado e fechado; um ficou sem fechar e outro sem nada, para a grade ter o que mostrar
+  const marcas = usados === 4 ? {} : { planejouEm: na(dia(delta), entrada), ...(usados === 2 ? {} : { fechouEm: na(dia(delta), saida) }) };
+  jornada.push({ id: dia(delta), ponto: { entrada, saida, pausas: usados % 3 === 0 ? [] : [{ inicio: "12:00", fim: usados % 2 ? "13:00" : "13:10" }] }, jornadaMin: 480, pausaMin: 60, ...marcas });
 }
 jornada.push({
   id: dia(0), planejado: true,

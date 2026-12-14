@@ -889,6 +889,10 @@ export interface DiaDaJornada {
   /** Pausa planejada neste dia, em minutos, fixada junto com a jornada. */
   pausaMin: number | null;
   obs: string;
+  /** Quando o dia foi começado (planejado), com ou sem o Copilot (3.38). Carimbo; ausente = não foi. Ver lib/habito.ts. */
+  planejouEm?: string;
+  /** Quando o dia foi fechado, com ou sem o Copilot (3.38). Carimbo; ausente = não foi. */
+  fechouEm?: string;
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -1432,10 +1436,19 @@ export function normalizarConfigDaJornada(c: Partial<ConfigDaJornada> | null | u
   };
 }
 
+/** Um carimbo de data e hora que o relógio entende, ou "" (o que veio torto não vale). */
+const carimboValido = (v: unknown) => (typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v)) ? v : "");
+
 export function normalizarDiaDaJornada(d: Partial<DiaDaJornada>): DiaDaJornada {
   const data = dataReal(d.id) ? d.id : dataReal(d.data) ? d.data : str(d.id);
+  // as marcas do hábito (3.38) só são gravadas quando existem: dia antigo continua com a forma de sempre
+  const { planejouEm: _p, fechouEm: _f, ...resto } = d;
+  const planejouEm = carimboValido(d.planejouEm);
+  const fechouEm = carimboValido(d.fechouEm);
   return {
-    ...d,
+    ...resto,
+    ...(planejouEm ? { planejouEm } : {}),
+    ...(fechouEm ? { fechouEm } : {}),
     id: str(d.id) || data,
     tipo: "dia",
     data,

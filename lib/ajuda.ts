@@ -69,6 +69,7 @@ export const AJUDA: AjudaDaTela[] = [
     ],
     mostrar: [
       { rotulo: "Em que momento o dia está", alvo: { rota: "/assistente", seletor: "[data-slot=momento-do-dia], [data-slot=assistente]", titulo: "O momento do dia", texto: "Antes de começar o dia, a tela mostra as três etapas: o que mudou, o Copilot, conferir e aplicar. Depois de aplicar, mostra o plano de hoje. Atualizar e replanejar e Fechar o dia voltam às mesmas etapas, cada um com a sua pergunta. Com o dia fechado, a tela mostra o fechamento e a daily." } },
+      { rotulo: "O hábito", alvo: { rota: "/assistente", seletor: "[data-slot=habito], [data-slot=selo-em-dia], [data-slot=assistente]", titulo: "Hábito", texto: "Depois de começar o dia, o painel Hábito mostra os últimos dias de trabalho em duas linhas (começou e fechou), a sequência e a revisão da semana. Em dia, no alto da tela, é quantas tarefas abertas o Assistente não tem por que perguntar: contar a novidade ou marcar Nada mudou põe a tarefa em dia." } },
       { rotulo: "O perfil de uso", alvo: PERFIL },
     ],
     atalhos: [],
@@ -279,8 +280,14 @@ export const AJUDA: AjudaDaTela[] = [
   {
     rota: "/revisao", titulo: "Revisão semanal",
     paraQue: "Uma passada por todas as tarefas abertas, das mais esquecidas para as mais recentes, para nada ficar parado sem você saber.",
-    como: ["Para cada tarefa: registre o que mudou, ajuste prazo e status, ou marque um lembrete de voltar.", "A barra lateral avisa quando faz sete dias da última revisão."],
-    mostrar: [],
+    como: [
+      "Para cada tarefa: registre o que mudou, ajuste prazo e status, ou marque um lembrete de voltar.",
+      "A barra lateral avisa quando faz sete dias da última revisão.",
+      "Em A semana com o Copilot, Revisar a semana monta um prompt com o que aconteceu nos últimos sete dias. A resposta volta em três partes: o que andou, o que emperrou e o que mudar. A ação sugerida para uma tarefa só vira passo se você marcar, e a revisão pode ser guardada como página.",
+    ],
+    mostrar: [
+      { rotulo: "A semana com o Copilot", alvo: { rota: "/revisao", seletor: "[data-slot=revisao-guardada]", titulo: "A semana com o Copilot", texto: "A última revisão feita com o Copilot fica aqui: o que andou, o que emperrou e o que você combinou mudar. O que está em O que mudar volta no prompt da revisão seguinte." } },
+    ],
     atalhos: [],
   },
   {
@@ -350,6 +357,8 @@ export const GLOSSARIO: { termo: string; explicacao: string }[] = [
   { termo: "Checklist", explicacao: "O como fazer da tarefa: as etapas que você mesmo segue, na ordem. Não tem responsável nem prazo, e não entra em Pendências." },
   { termo: "Conferida hoje", explicacao: "Você olhou a tarefa e nada mudou. Não cria registro: só faz os avisos de tarefa parada voltarem a contar de hoje." },
   { termo: "Plano de hoje", explicacao: "As tarefas do dia na ordem combinada com o Copilot no Assistente, com o que fazer em cada uma. As tarefas do plano são o foco de hoje." },
+  { termo: "Em dia", explicacao: "A tarefa aberta que o Assistente não tem por que perguntar: teve novidade ou Nada mudou há pouco e não tem aviso pendente. O indicador conta quantas das abertas estão assim." },
+  { termo: "Hábito", explicacao: "Os dias de trabalho em que você começou e fechou o dia, com ou sem o Copilot. A sequência conta os dias seguidos; fim de semana e folga não quebram." },
   { termo: "Dia fechado", explicacao: "Você fechou o dia no Assistente: as tarefas ficaram atualizadas, o que fica para o próximo dia de trabalho já é foco dele e a daily está pronta para copiar." },
   { termo: "Foco de hoje", explicacao: "As poucas tarefas que você escolheu para o dia. No dia seguinte deixam de ser foco sozinhas." },
   { termo: "Próxima ação", explicacao: "A coisa a fazer agora, escolhida pelo app por uma ordem fixa. Você pode dispensar com \"Agora não\"." },

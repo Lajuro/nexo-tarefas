@@ -100,6 +100,35 @@ export function oQueConferir(tarefas: Tarefa[], lembretes: readonly Lembrete[], 
   );
 }
 
+/** O indicador "em dia" (3.38): das tarefas abertas, quantas o app não tem por que perguntar. */
+export interface EmDia {
+  abertas: number;
+  emDia: number;
+  /** As que parecem desatualizadas: é o tamanho de oQueConferir(). */
+  paraAtualizar: number;
+  /** De 0 a 1. Sem tarefa aberta, 1. */
+  parte: number;
+  /** Quantas das abertas tiveram registro, passo concluído ou "Nada mudou" hoje. */
+  olhadasHoje: number;
+}
+
+/**
+ * Quantas tarefas abertas estão em dia. É a mesma conta do "O que mudou?" vista do outro lado: está em dia a
+ * tarefa que oQueConferir() não lista. Por isso cada atualização e cada "Nada mudou" sobe o número na hora, e
+ * quando a lista do Assistente esvazia o indicador chega a 100%. Nada é gravado.
+ */
+export function emDia(tarefas: Tarefa[], lembretes: readonly Lembrete[], hoje = hojeISO()): EmDia {
+  const abertas = tarefas.filter((t) => STATUS_ABERTOS.includes(t.status));
+  const paraAtualizar = Math.min(abertas.length, oQueConferir(tarefas, lembretes, hoje).length);
+  return {
+    abertas: abertas.length,
+    emDia: abertas.length - paraAtualizar,
+    paraAtualizar,
+    parte: abertas.length ? (abertas.length - paraAtualizar) / abertas.length : 1,
+    olhadasHoje: abertas.filter((t) => t.conferidaEm === hoje || ultimaAtividade(t) >= hoje).length,
+  };
+}
+
 // ---------- os momentos do dia (3.37) ----------
 
 export const MOMENTOS_DO_DIA = ["manha", "durante", "fim"] as const;

@@ -130,7 +130,7 @@ components/
                           Passos.tsx (3.34: um passo editável no lugar, com o texto, o responsável e o menu; o campo de passo solto e os descartados do registro) e PassosRepetidos.tsx (3.19)
   assistentes/            assistentes do Copilot (3.35): Janela (JanelaDoAssistente: a janela comum, com copiar o prompt, colar a resposta e a prévia;
                           GrupoDaPrevia, ItemDaPrevia, MotivoDoCopilot, useMarcadas, useAplicarEmTarefas; desde a 3.36, PassosDoCopilot e PreviaDoAssistente, as duas metades fora da janela), Limpar (JanelaLimpar), Destravar (JanelaDestravar),
-                          Semana (JanelaSemana, JanelaPlano, usePlanoDaSemana), Quebrar (JanelaQuebrar), evento.ts (pedirAssistente) e
+                          Semana (JanelaSemana, JanelaPlano, usePlanoDaSemana), Quebrar (JanelaQuebrar), Revisao (JanelaRevisao: revisar a semana, 3.38), evento.ts (pedirAssistente) e
                           Assistentes (o anfitrião, montado no Shell, que abre a janela pedida de qualquer tela)
   assistente/             tela Assistente (3.36, 3.37): FluxoDoDia (as três etapas nos três momentos do dia: o que mudou, levar ao Copilot, conferir e aplicar;
                           até a 3.36 era o ComecarODia), Etapa (a caixa de uma etapa, Opcao, ListaCurta), Previa (AtualizacoesDaPrevia e PlanoDaPrevia: o plano de hoje,
@@ -138,6 +138,7 @@ components/
                           cada tarefa com o que fazer, o horário, os passos e "Contar novidade"; o que ainda pede atualização; a daily pronta), Deixado
                           (DeixadoNoFechamento: "Você deixou para hoje", na manhã seguinte; useCopiarDailyDoFechamento), DiaFechado (o dia fechado: resumo,
                           para amanhã, daily; useDailyDoDiaFechado) e plano.ts (usePlanoDoDia, useRascunhoDoDia, useFechamentoDoDia, pedirMomentoDoDia)
+                          desde a 3.38: Habito (PainelDoHabito, BarraEmDia, SeloEmDia, LinhaDaRevisao: o "em dia", a grade dos dias e a sequência) e habito.ts (useMarcarDia, useEmDia, useHabito, useRevisaoDaSemana)
   perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
@@ -161,7 +162,7 @@ components/
     pecas.tsx             links, etiquetas, avatares, ações e menus
     dados.ts              reexporta lib/pessoas.ts com os nomes antigos
   busca/                  campo de busca e filtro
-  revisao/                cartão da revisão semanal e contas do retrato
+  revisao/                cartão da revisão semanal e contas do retrato; ComOCopilot (3.38: RevisaoComOCopilot, a última revisão da semana guardada, na abertura da tela)
   configuracoes/          painéis de dados (pasta, backups com restauração, saúde dos dados, lixeira), de preferências e Notificacoes (avisos do Windows)
 lib/
   tipos.ts                tipos, normalização e helpers (servidor e cliente)
@@ -209,6 +210,8 @@ lib/
   quebrar.ts              quebrar a tarefa (3.35): promptQuebrar, lerQuebra, quebraDaTarefa (as tarefas novas, os passos movidos e o que muda na original)
   dia.ts                  os momentos do dia do Assistente (3.36, 3.37): oQueConferir (o que parece desatualizado, sem IA), oQuePerguntar (por momento), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, semFocoDeHoje, planoAplicado, replanejamento, planoRefeito, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
   fechar-dia.ts           o fechamento do dia com o Copilot (3.37): fechamentoAplicado, normalizarFechamentoDoDia, diaFechado, fechamentoDeAntes, itensDeixados, planoDoFechamento (a manhã seguinte), textoDaDailyDoCopilot (funções puras)
+  habito.ts               manter o hábito (3.38): comDiaMarcado (as marcas planejouEm e fechouEm do dia da jornada), diaDeTrabalho, sequenciaDoHabito, ritmoDosDias, contarNoPeriodo, habitoDosDias (funções puras; o "em dia" é emDia() de dia.ts)
+  revisao-semana.ts       revisar a semana com o Copilot (3.38): periodoDaRevisao, promptRevisao, lerRevisao, comSugestaoDaRevisao, revisaoAplicada, normalizarRevisaoDaSemana, revisaoVale, textoDaRevisao, paginasComARevisao (a página da semana dentro de "Revisões da semana")
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
   resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
   reuniao.ts              modo reunião: montarPauta, normalizarReuniao, registroDaReuniao, comReuniao, textoDaPauta, textoDaAta (funções puras)
@@ -289,6 +292,8 @@ testes/resumo-periodo.test.mjs testes do resumo do período e do roteiro do 1:1 
 testes/panorama.test.mjs  testes do panorama da tarefa (node testes/panorama.test.mjs)
 testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): prompt, leitura do JSON colado e o que cada um grava, mais o passo movido e o plano da semana (node testes/assistentes.test.mjs)
 testes/dia.test.mjs       testes dos momentos do dia do Assistente (3.36, 3.37): o que conferir e o que perguntar, os três prompts, a leitura do JSON colado, o que é gravado em cada tarefa, o plano de hoje, o plano refeito, o fechamento e a manhã seguinte (node testes/dia.test.mjs)
+testes/habito.test.mjs    testes do hábito (3.38): a marca do dia, o que quebra a sequência, a grade dos dias, a contagem do período, o "em dia" e as conquistas (node testes/habito.test.mjs)
+testes/revisao-semana.test.mjs testes da revisão da semana com o Copilot (3.38): o prompt, a leitura do JSON colado, as recusas, a sugestão que vira passo, a revisão guardada e a página (node testes/revisao-semana.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
 testes/posicao-da-lista.test.mjs testes de onde uma lista presa a um campo abre (embaixo, em cima, altura que cabe, nunca some)
 testes/listas.cjs         listas de seleção que aparecem inteiras: abre cada tela e janela em 1366x768, abre cada seletor, menu, balão, campo com

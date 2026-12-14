@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ClipboardCopy, MoonStar, Plus, RefreshCw, Sunrise, Undo2, X } from "lucide-react";
 import { DiaFechado, useDailyDoDiaFechado } from "@/components/assistente/DiaFechado";
 import { type FimDoFluxo, FluxoDoDia } from "@/components/assistente/FluxoDoDia";
+import { SeloEmDia } from "@/components/assistente/Habito";
 import { PlanoDeHoje } from "@/components/assistente/PlanoDeHoje";
 import { type PedidoDeMomento, ouvirPedidoDeMomento, tomarPedidoDeMomento, useFechamentoDoDia, usePlanoDoDia } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
@@ -103,6 +104,7 @@ export default function Assistente() {
       <span className="truncate">{dataLonga(hoje)}</span>
       <span aria-hidden className="text-muted-foreground/80">·</span>
       <span data-slot="momento-do-dia" className="shrink-0 font-medium text-foreground">{situacao}</span>
+      <SeloEmDia className="hidden @3xl/cabecalho:inline-flex" />
     </span>
   );
 

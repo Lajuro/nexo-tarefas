@@ -4,6 +4,8 @@
 // Função pura (a tela está em components/jogo/ e app/conquistas/).
 
 import { sequencia } from "./diario";
+import { sequenciaDoHabito } from "./habito";
+import { lerJornada } from "./jornada";
 import { dataLocal } from "./lembretes";
 import type { Dados } from "./tipos";
 
@@ -120,7 +122,7 @@ interface Molde {
   /** Contador acumulado ao longo do tempo (dá para saber o dia em que bateu). */
   contador?: Contador;
   /** Para o que não é contador de eventos: valor atual, direto. */
-  valor?: (c: { melhorSequencia: number; recorde: number; modelos: number; pessoas: number; folhas: number }) => number;
+  valor?: (c: { melhorSequencia: number; recorde: number; modelos: number; pessoas: number; folhas: number; diasInteiros: number }) => number;
 }
 
 const MOLDES: Molde[] = [
@@ -144,6 +146,9 @@ const MOLDES: Molde[] = [
   { id: "sequencia-3", grupo: "ritmo", nome: "Três em linha", descricao: "3 dias úteis seguidos com algum avanço.", icone: "chama", alvo: 3, valor: (c) => c.melhorSequencia },
   { id: "sequencia-5", grupo: "ritmo", nome: "Semana cheia", descricao: "5 dias úteis seguidos com algum avanço.", icone: "chama", alvo: 5, valor: (c) => c.melhorSequencia },
   { id: "sequencia-20", grupo: "ritmo", nome: "Mês redondo", descricao: "20 dias úteis seguidos com algum avanço.", icone: "chama", alvo: 20, valor: (c) => c.melhorSequencia },
+  { id: "habito-1", grupo: "ritmo", nome: "Dia inteiro", descricao: "Planejar e fechar o mesmo dia.", icone: "habito", alvo: 1, valor: (c) => c.diasInteiros },
+  { id: "habito-5", grupo: "ritmo", nome: "Semana inteira", descricao: "5 dias de trabalho seguidos planejados e fechados.", icone: "habito", alvo: 5, valor: (c) => c.diasInteiros },
+  { id: "habito-20", grupo: "ritmo", nome: "Hábito formado", descricao: "20 dias de trabalho seguidos planejados e fechados.", icone: "habito", alvo: 20, valor: (c) => c.diasInteiros },
   { id: "dia-5", grupo: "ritmo", nome: "Dia produtivo", descricao: "5 avanços no mesmo dia.", icone: "raio", alvo: 5, valor: (c) => c.recorde },
   { id: "dia-12", grupo: "ritmo", nome: "Dia imparável", descricao: "12 avanços no mesmo dia.", icone: "raio", alvo: 12, valor: (c) => c.recorde },
 
@@ -187,6 +192,8 @@ export function calcularJogo(dados: Dados, hoje: string, meta: number = META_PAD
     modelos: dados.modelos?.items.length ?? 0,
     pessoas: (dados.pessoas?.items ?? []).filter((p) => !p.arquivada).length,
     folhas: (dados.notas?.items ?? []).filter((n) => n.arquivadaEm && (n.gerou?.length ?? 0) > 0).length,
+    // dias planejados e fechados (3.38): a melhor sequência, tirada das marcas do dia na jornada
+    diasInteiros: sequenciaDoHabito(lerJornada(dados.jornada), hoje, "inteiro").melhor,
   };
 
   const conquistas: Conquista[] = MOLDES.map((m) => {

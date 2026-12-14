@@ -41,7 +41,8 @@
 // Perguntar: mandar, colar o JSON com Ctrl V, F5, guardar como página, levar para a tarefa, pergunta seguinte e desistir), as da 3.34 (passo editado
 // no lugar, passo solto, descartar e restaurar, e o panorama que liga cada item ao passo pelo código), as da 3.36 (Assistente: o que mudou,
 // nada mudou, o prompt do dia, a prévia com atualizações e plano, o plano de hoje e o horário que vira bloco da rotina), as da 3.37 (os outros
-// dois momentos do dia: "Aconteceu uma coisa" com o resto do dia refeito, fechar o dia com a daily e a manhã seguinte) e tema escuro (pelo menu "Mais").
+// dois momentos do dia: "Aconteceu uma coisa" com o resto do dia refeito, fechar o dia com a daily e a manhã seguinte), as da 3.38 (o hábito: dia começado
+// e fechado com e sem o Copilot, o "em dia", a sequência e a conquista; e revisar a semana com o Copilot, com a sugestão que vira passo e a página) e tema escuro (pelo menu "Mais").
 
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -5148,6 +5149,229 @@ async function main() {
     await pg.evaluate(() => localStorage.setItem("nexo:fechamentoDoDia", JSON.stringify({ v: 2, data: "hoje" })));
     await pg.reload();
     await plano.waitFor();
+    await limpar();
+  });
+
+  await etapa("3.38: hábito (dia começado e fechado, em dia, sequência, conquista) e revisar a semana com o Copilot", async () => {
+    const J = { "Content-Type": "application/json" };
+    const agora = new Date().toISOString();
+    const p2 = (n) => String(n).padStart(2, "0");
+    const dia = (delta) => { const d = new Date(); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+    const em = (delta) => { const d = new Date(); d.setDate(d.getDate() + delta); return d.toISOString(); };
+    const hoje = dia(0);
+    const criar = async (t) => afirmar((await pg.request.put(`${B}/api/tarefas/${t.id}`, { headers: J, data: { tarefa: { rev: 0, descricao: "", categoriaId: null, tags: [], registros: [], prazo: null, criadaEm: agora, atualizadaEm: agora, ...t }, revEsperada: null } })).ok(), `não consegui criar ${t.id}`);
+    const bruto = async () => (await pg.request.get(B + "/api/dados")).json();
+    const aTarefa = async (id) => (await bruto()).tarefas.find((t) => t.id === id);
+    const diaDeHoje = async () => ((await bruto()).jornada?.items ?? []).find((x) => x.id === hoje) ?? {};
+    const ate = async (cond, msg) => { for (let i = 0; i < 40; i++) { if (await cond()) return; await pg.waitForTimeout(250); } throw new Error(msg); };
+    const limpar = () => pg.evaluate(() => { for (const k of ["nexo:planoDoDia", "nexo:assistente-dia", "nexo:fechamentoDoDia", "nexo:revisaoDaSemana", "nexo:revisaoEmPagina"]) localStorage.removeItem(k); });
+
+    // as etapas anteriores já começaram e fecharam o dia: as marcas de hoje são zeradas, e os três dias de trabalho anteriores ficam inteiros
+    const uteis = [];
+    for (let d = -1; uteis.length < 3; d--) { const s = new Date(`${dia(d)}T12:00:00`).getDay(); if (s >= 1 && s <= 5) uteis.push(dia(d)); }
+    const j0 = (await bruto()).jornada ?? { rev: 0, items: [] };
+    const doDia = (d) => j0.items.find((x) => x.id === d) ?? { id: d, data: d };
+    const itens = [
+      ...j0.items.filter((x) => x.id !== hoje && !uteis.includes(x.id)),
+      ...uteis.map((d) => ({ ...doDia(d), planejouEm: `${d}T11:00:00.000Z`, fechouEm: `${d}T20:00:00.000Z` })),
+      { ...doDia(hoje), planejouEm: "", fechouEm: "" },
+    ];
+    afirmar((await pg.request.put(B + "/api/jornada", { headers: J, data: { items: itens, revEsperada: j0.rev } })).ok(), "não consegui preparar a jornada");
+    afirmar(!(await diaDeHoje()).planejouEm && !(await diaDeHoje()).fechouEm, "as marcas de hoje deviam ter sido zeradas (carimbo vazio não é marca)");
+    const gravado = ((await bruto()).jornada.items.find((x) => x.id === uteis[0]) ?? {});
+    afirmar(gravado.planejouEm === `${uteis[0]}T11:00:00.000Z` && gravado.fechouEm === `${uteis[0]}T20:00:00.000Z`, "as marcas do dia não foram gravadas como vieram");
+
+    const [X, Y] = ["te2e38x", "te2e38y"];
+    await criar({ id: X, titulo: "Hábito do e2e X", status: "em_andamento", prioridade: 8, focoEm: hoje, registros: [
+      { id: "r38x1", tipo: "atividade", data: dia(-1), titulo: "Avanço do e2e", anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", participantes: [], criadoEm: em(-1), atualizadoEm: em(-1),
+        proximosPassos: [{ id: "p38x1", texto: "Passo feito do e2e", feito: true, feitoEm: em(-1) }, { id: "p38x2", texto: "Passo aberto do e2e", feito: false }] },
+    ] });
+    await criar({ id: Y, titulo: "Hábito do e2e Y", status: "aguardando", prioridade: 6, criadaEm: em(-20), atualizadaEm: em(-15), esperas: [{ id: "es38", quem: "Carla", oQue: "retorno do e2e", desde: dia(-15) }], registros: [
+      { id: "r38y1", tipo: "atividade", data: dia(-15), titulo: "Pedido do e2e", anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", participantes: [], proximosPassos: [], criadoEm: em(-15), atualizadoEm: em(-15) },
+    ] });
+
+    // ---------- o dia começado: o painel Hábito e o "em dia" ----------
+    await pg.goto(B + "/assistente");
+    await pg.locator("[data-slot=assistente]").waitFor();
+    await limpar();
+    await pg.evaluate(([d, x]) => localStorage.setItem("nexo:planoDoDia", JSON.stringify({ v: 1, data: d, feitoEm: new Date().toISOString(), resumo: "Plano do e2e.", alertas: [], depois: [], itens: [{ tarefaId: x, oQue: "Fazer X", porQue: "", inicio: null, fim: null }] })), [hoje, X]);
+    await pg.reload();
+    await pg.locator("[data-slot=plano-do-dia]").waitFor();
+    const habito = pg.locator("[data-slot=habito]");
+    await habito.waitFor();
+    const emDia = pg.locator("[data-slot=em-dia]").first();
+    const contar = async () => ({ emDia: Number(await emDia.getAttribute("data-em-dia")), abertas: Number(await emDia.getAttribute("data-abertas")) });
+    const abertasNosDados = (await bruto()).tarefas.filter((t) => ["a_fazer", "em_andamento", "aguardando", "bloqueada"].includes(t.status)).length;
+    const antes = await contar();
+    afirmar(antes.abertas === abertasNosDados && antes.emDia < antes.abertas, `o "em dia" devia contar as ${abertasNosDados} abertas, com a Y desatualizada: ${JSON.stringify(antes)}`);
+    afirmar((await pg.locator("[data-slot=para-atualizar]").innerText()).includes("Hábito do e2e Y") || antes.abertas - antes.emDia > 4, "a tarefa parada devia estar na lista do que atualizar");
+    afirmar(/3 dias seguidos/.test(await habito.locator("xpath=ancestor::section[1]").locator("[data-slot=sequencia-do-habito]").innerText()), "três dias de trabalho inteiros seguidos deviam aparecer como sequência");
+    const celula = (qual) => pg.locator(`[data-slot=ritmo-dos-dias] [data-dia="${hoje}"][data-${qual}]`);
+    afirmar((await celula("planejou").count()) === 0 && (await celula("fechou").count()) === 0, "hoje ainda não foi começado nem fechado");
+    afirmar((await pg.locator(`[data-slot=ritmo-dos-dias] [data-dia="${uteis[0]}"][data-planejou]`).count()) === 1 && (await pg.locator(`[data-slot=ritmo-dos-dias] [data-dia="${uteis[0]}"][data-fechou]`).count()) === 1, "o dia de trabalho anterior devia aparecer começado e fechado");
+
+    // "Nada mudou" (aqui pela API) põe a tarefa em dia
+    const y0 = await aTarefa(Y);
+    afirmar((await pg.request.put(`${B}/api/tarefas/${Y}`, { headers: J, data: { tarefa: { ...y0, conferidaEm: hoje }, revEsperada: y0.rev } })).ok(), "não consegui conferir a tarefa");
+    await pg.reload();
+    await habito.waitFor();
+    const depois = await contar();
+    afirmar(depois.emDia === antes.emDia + 1 && depois.abertas === antes.abertas, `conferir a tarefa devia subir o "em dia" em um: ${JSON.stringify(antes)} -> ${JSON.stringify(depois)}`);
+
+    // ---------- os rituais sem o Copilot também marcam o dia ----------
+    await pg.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await pg.keyboard.press("d");
+    let ritual = pg.locator("[data-ritual=planejar-dia]");
+    await ritual.locator("[data-slot=ritual-conteudo]").waitFor();
+    await pg.keyboard.press("Escape");
+    await ritual.waitFor({ state: "detached" });
+    await pg.waitForTimeout(600);
+    afirmar(!(await diaDeHoje()).planejouEm, "fechar o Planejar o dia no meio não conta como dia começado");
+    await pg.keyboard.press("d");
+    await ritual.locator("[data-slot=ritual-conteudo]").waitFor();
+    for (let i = 0; i < 6; i++) {
+      const b = ritual.locator("[data-acao=ritual-avancar]");
+      if (!(await b.count())) break;
+      const txt = await b.innerText();
+      await b.click();
+      if (/Começar o dia/.test(txt)) break;
+      await pg.waitForTimeout(250);
+    }
+    await ritual.waitFor({ state: "detached" });
+    await ate(async () => !!(await diaDeHoje()).planejouEm, "ir até o fim do Planejar o dia devia marcar o dia como começado");
+    const comecou = (await diaDeHoje()).planejouEm;
+    afirmar(!(await diaDeHoje()).fechouEm, "começar o dia não fecha o dia");
+    await celula("planejou").waitFor();
+
+    await pg.evaluate(() => document.activeElement?.blur());
+    await pg.keyboard.press("Shift+D");
+    ritual = pg.locator("[data-ritual=fechar-dia]");
+    await ritual.waitFor();
+    await ritual.locator("[data-slot=fechar-o-dia]").click();
+    await ritual.waitFor({ state: "detached" });
+    await ate(async () => !!(await diaDeHoje()).fechouEm, "o Fechar o dia sem o Copilot devia marcar o dia como fechado");
+    afirmar((await diaDeHoje()).planejouEm === comecou, "a hora em que o dia começou não muda ao fechar");
+    await celula("fechou").waitFor();
+    await ate(async () => /4 dias seguidos/.test(await pg.locator("[data-slot=sequencia-do-habito]").innerText().catch(() => "")), "com hoje começado e fechado, a sequência devia ir a 4 dias");
+    afirmar(/Ainda sem revisão/.test(await pg.locator("[data-slot=linha-da-revisao]").innerText()), "sem revisão guardada, o painel devia dizer isso");
+
+    await pg.goto(B + "/conquistas");
+    await pg.locator("[data-slot=conquista][data-id=habito-1][data-feita]").waitFor();
+    afirmar((await pg.locator("[data-slot=conquista][data-id=habito-5][data-feita]").count()) === 0 && /4 de 5/.test(await pg.locator("[data-slot=conquista][data-id=habito-5]").innerText()), "a conquista de cinco dias devia estar em 4 de 5");
+
+    // ---------- revisar a semana com o Copilot ----------
+    await pg.goto(B + "/revisao");
+    await pg.locator("[data-slot=revisao-guardada][data-vazia]").waitFor();
+    await pg.locator("[data-slot=revisao-abertura] [data-acao=revisar-a-semana]").click();
+    const janela = pg.locator("[data-slot=revisar-semana]");
+    await janela.waitFor();
+    await janela.getByRole("button", { name: "Ver", exact: true }).click();
+    const prompt = await janela.locator("[data-slot=previa-prompt]").innerText();
+    await janela.getByRole("button", { name: "Esconder", exact: true }).click();
+    const ref = (/"ref": "([^"]+)"/.exec(prompt) || [])[1];
+    const apelido = (titulo) => (new RegExp(`\\[(T\\d+)\\] ${titulo}`).exec(prompt) || [])[1];
+    afirmar(prompt.includes('"nexo": "revisao"') && ref && apelido("Hábito do e2e X") && apelido("Hábito do e2e Y"), "o prompt devia levar o formato, a conferência e as duas tarefas com código");
+    afirmar(/=== O QUE TEVE MOVIMENTO ===[\s\S]*Hábito do e2e X/.test(prompt) && /=== O QUE ESTÁ TRAVADO AGORA ===[\s\S]*Hábito do e2e Y: aguardando Carla/.test(prompt), "o prompt devia dizer o que andou e o que está travado");
+    afirmar(/=== MEU RITMO ===\nDos \d+ dias de trabalho do período, comecei o dia planejando em \d+ e fechei o dia em \d+\./.test(prompt) && !prompt.includes("—"), "o prompt devia levar os dias começados e fechados, sem travessão");
+    const guardar = pg.locator("[data-slot=guardar-revisao]");
+    const colar = (obj) => janela.locator("[data-slot=resposta-do-assistente]").fill("Aqui está:\n```json\n" + JSON.stringify(obj, null, 2) + "\n```");
+    const erro = janela.locator("[data-slot=previa-do-assistente]");
+
+    // resposta de outro pedido, de outro período e o próprio prompt: nada a guardar
+    await colar({ nexo: "semana", ref, dias: [] });
+    await janela.getByText(/outro pedido \(planejar a semana\)/).first().waitFor();
+    afirmar(await guardar.isDisabled(), "resposta de outro pedido não pode ser guardada");
+    await colar({ nexo: "revisao", ref: "nzzzz", resumo: "x", andou: [], emperrou: [], mudar: [] });
+    await janela.getByText(/outro período ou outra lista/).first().waitFor();
+    afirmar(await guardar.isDisabled(), "resposta de outro período não pode ser guardada");
+    await janela.locator("[data-slot=resposta-do-assistente]").fill(prompt);
+    await janela.getByText(/Isto é o prompt/).first().waitFor();
+    void erro;
+
+    const resposta = {
+      nexo: "revisao", ref,
+      resumo: "Semana do e2e <img src=x onerror=alert(1)> com a X andando.",
+      andou: [{ tarefa: apelido("Hábito do e2e X"), o_que: "Teve um passo concluído." }, { tarefa: "T99", o_que: "Tarefa inventada." }],
+      emperrou: [{ tarefa: apelido("Hábito do e2e Y"), por_que: "Aguardando a Carla há duas semanas.", sugestao: "Cobrar a Carla do e2e" }],
+      mudar: [{ o_que: "Fechar o dia do e2e todos os dias", por_que: "Faltou em alguns." }],
+      sobre_o_combinado: "",
+      status: "concluida", prazo: "2020-01-01",
+    };
+    await colar(resposta);
+    await janela.locator("[data-slot=revisao-emperrou] [data-slot=item-da-revisao]").waitFor();
+    afirmar((await janela.locator("[data-slot=revisao-andou] [data-slot=item-da-revisao]").count()) === 1, "a tarefa inventada não entra na revisão");
+    afirmar((await janela.locator("img").count()) === 0 && (await janela.locator("[data-slot=resumo-da-revisao]").innerText()).includes("<img src=x"), "marcação na resposta fica como texto");
+    afirmar(/citava.* tarefa|citavam tarefas/.test(await janela.innerText()), "a prévia devia avisar da tarefa que não está na lista");
+    afirmar((await guardar.innerText()).trim() === "Guardar a revisão", "nenhuma sugestão vem marcada");
+    const sugestao = janela.locator("[data-slot=sugestao-da-revisao]", { hasText: "Cobrar a Carla do e2e" });
+    await sugestao.getByRole("checkbox").click();
+    afirmar(/Guardar e criar 1 passo/.test(await guardar.innerText()), "a sugestão marcada devia aparecer no botão");
+    afirmar((await janela.locator("[data-slot=revisao-em-pagina]").getByRole("switch").getAttribute("aria-checked")) === "true", "guardar como página vem ligado");
+    const paginasAntes = ((await bruto()).paginas?.items ?? []).length;
+    await guardar.click();
+    await janela.waitFor({ state: "detached" });
+    await ate(async () => ((await aTarefa(Y)).registros ?? []).some((r) => (r.proximosPassos ?? []).some((p) => p.texto === "Cobrar a Carla do e2e" && !p.feito)), "a sugestão marcada devia ter virado passo em aberto da tarefa");
+    const y = await aTarefa(Y);
+    afirmar(y.status === "aguardando" && y.prazo === null && y.prioridade === 6, "a revisão não muda status, prazo nem prioridade");
+    const paginas = (await bruto()).paginas.items;
+    const mae = paginas.find((p) => p.titulo === "Revisões da semana" && !p.paiId);
+    const pagina = paginas.find((p) => mae && p.paiId === mae.id && /^Revisão da semana de /.test(p.titulo));
+    afirmar(paginas.length === paginasAntes + 2 && mae && pagina, "a revisão devia ter virado uma página dentro de Revisões da semana");
+    afirmar(pagina.texto.includes(`](nexo:tarefa/${X})`) && pagina.texto.includes("## O que emperrou") && pagina.texto.includes("Fechar o dia do e2e todos os dias"), "a página devia ter as três partes e o link interno da tarefa");
+    const guardada = await pg.evaluate(() => ({ r: JSON.parse(localStorage.getItem("nexo:revisaoDaSemana") || "null"), rotina: JSON.parse(localStorage.getItem("nexo:rotina") || "{}") }));
+    afirmar(guardada.r?.v === 1 && guardada.r.ate === hoje && guardada.r.paginaId === pagina.id && guardada.r.emperrou.length === 1 && !("status" in guardada.r), `a revisão devia ficar guardada no navegador: ${JSON.stringify(guardada.r)}`);
+    afirmar(guardada.rotina.ultimaRevisao === hoje, "revisar com o Copilot conta como revisão da semana");
+
+    // a tela Revisão mostra a revisão guardada, com o caminho para a página
+    const naTela = pg.locator("[data-slot=revisao-guardada]:not([data-vazia])");
+    await naTela.waitFor();
+    const textoNaTela = await naTela.innerText();
+    afirmar(textoNaTela.includes("Hábito do e2e X") && textoNaTela.includes("Cobrar a Carla do e2e") && textoNaTela.includes("Fechar o dia do e2e todos os dias") && (await naTela.locator("img").count()) === 0, "a revisão guardada devia aparecer inteira, sem marcação interpretada");
+    afirmar((await pg.locator("[data-acao=abrir-pagina-da-revisao]").getAttribute("href")) === `/paginas?p=${pagina.id}`, "o botão devia levar à página da revisão");
+
+    // revisar de novo: a sugestão já é passo, a mesma página é atualizada e, sem a página, nada novo é criado
+    await pg.locator("[data-slot=revisao-abertura] [data-acao=revisar-a-semana]").click();
+    await janela.waitFor();
+    await colar({ ...resposta, resumo: "Semana do e2e refeita." });
+    await janela.locator("[data-slot=revisao-emperrou] [data-slot=item-da-revisao]").waitFor();
+    afirmar((await janela.locator("[data-slot=sugestao-da-revisao]").getByRole("checkbox").count()) === 0 && /Já é um passo em aberto/.test(await janela.locator("[data-slot=sugestao-da-revisao]").innerText()), "sugestão que já é passo em aberto não pode virar passo de novo");
+    await guardar.click();
+    await janela.waitFor({ state: "detached" });
+    await ate(async () => ((await bruto()).paginas.items.find((p) => p.id === pagina.id)?.texto ?? "").startsWith("Semana do e2e refeita."), "revisar de novo o mesmo período devia atualizar a mesma página");
+    afirmar((await bruto()).paginas.items.length === paginasAntes + 2, "revisar de novo não cria outra página");
+    await pg.locator("[data-slot=revisao-abertura] [data-acao=revisar-a-semana]").click();
+    await janela.waitFor();
+    await colar({ ...resposta, resumo: "Semana do e2e sem página." });
+    await janela.locator("[data-slot=revisao-em-pagina]").getByRole("switch").click();
+    await guardar.click();
+    await janela.waitFor({ state: "detached" });
+    await ate(async () => (await pg.evaluate(() => JSON.parse(localStorage.getItem("nexo:revisaoDaSemana") || "null")?.resumo)) === "Semana do e2e sem página.", "a revisão sem página devia ficar só no navegador");
+    afirmar(!(await pg.evaluate(() => "paginaId" in JSON.parse(localStorage.getItem("nexo:revisaoDaSemana")))) && (await bruto()).paginas.items.find((p) => p.id === pagina.id).texto.startsWith("Semana do e2e refeita."), "com a chave desligada, a página não é tocada");
+    afirmar((await pg.locator("[data-acao=abrir-pagina-da-revisao]").count()) === 0, "sem página, não há botão para abri-la");
+
+    // no Assistente, o painel Hábito diz que a semana foi revisada; pela paleta, a janela abre de qualquer tela
+    await pg.goto(B + "/assistente");
+    await pg.locator("[data-slot=linha-da-revisao]").waitFor();
+    afirmar(/Semana revisada hoje/.test(await pg.locator("[data-slot=linha-da-revisao]").innerText()), "o painel Hábito devia dizer que a semana foi revisada hoje");
+    await pg.keyboard.press("Control+k");
+    await pg.keyboard.type("revisar a semana");
+    await pg.locator("[data-paleta-item='copilot:revisao']").click();
+    await janela.waitFor();
+    await pg.keyboard.press("Escape");
+    await janela.waitFor({ state: "detached" });
+
+    // o que vem do navegador é conferido: revisão torta não aparece, e a que tem marcação aparece como texto
+    await pg.evaluate(() => localStorage.setItem("nexo:revisaoDaSemana", JSON.stringify({ v: 1, de: "ontem", ate: "../x", resumo: "torta" })));
+    await pg.goto(B + "/revisao");
+    await pg.locator("[data-slot=revisao-guardada][data-vazia]").waitFor();
+    await pg.evaluate(([d, x]) => localStorage.setItem("nexo:revisaoDaSemana", JSON.stringify({ v: 1, de: d, ate: d, feitaEm: "<script>", resumo: "<img src=x onerror=alert(1)>", paginaId: "../../x",
+      andou: [{ tarefaId: "../../etc", oQue: "caminho" }, { tarefaId: x, oQue: "<b>negrito</b>" }], emperrou: "x", mudar: [{ oQue: 7 }], sobreOCombinado: { a: 1 } })), [hoje, X]);
+    await pg.reload();
+    await naTela.waitFor();
+    afirmar((await naTela.locator("img, b:not([class])").count()) === 0 && (await naTela.innerText()).includes("<b>negrito</b>") && !(await naTela.innerText()).includes("caminho"), "revisão guardada com marcação e id torto: só texto, e o item de id torto fica de fora");
+    afirmar((await pg.locator("[data-acao=abrir-pagina-da-revisao]").count()) === 0, "id de página torto não vira link");
+    await pg.locator("[data-acao=esquecer-revisao]").click();
+    await pg.locator("[data-slot=revisao-guardada][data-vazia]").waitFor();
     await limpar();
   });
 

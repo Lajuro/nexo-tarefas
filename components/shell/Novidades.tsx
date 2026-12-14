@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, BookText, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { ArrowRight, BookText, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.37";
+export const VERSAO_NOVIDADES = "3.38";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,20 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.38", icone: CalendarCheck2, titulo: "Hábito: os dias começados e fechados, e quantas tarefas estão em dia", texto: "O Assistente agora mostra se o ritmo está se mantendo. Cada dia começado e cada dia fechado fica marcado, com ou sem o Copilot, e o painel Hábito mostra os últimos dias, a sequência e quantas tarefas abertas estão em dia.", href: "/assistente", rotulo: "Abrir o Assistente",
+    pontos: [
+      "Em dia é a tarefa que o Assistente não tem por que perguntar. Contar a novidade ou marcar Nada mudou põe a tarefa em dia na hora.",
+      "A sequência conta só os dias de trabalho da sua rotina: fim de semana e folga não quebram.",
+      "As marcas ficam na pasta de dados, então valem em qualquer computador. Três conquistas novas acompanham o hábito.",
+      "Começar o dia pelo Planejar o dia e fechar pelo Fechar o dia (Shift D) também contam.",
+    ] },
+  { versao: "3.38", icone: Telescope, titulo: "Revisar a semana com o Copilot: o que andou, o que emperrou e o que mudar", texto: "A Revisão semanal passa tarefa por tarefa. Revisar a semana olha de cima: o prompt leva o que aconteceu nos últimos sete dias e os dias que você começou e fechou, e a resposta volta em três partes, para conferir antes de guardar.", href: "/revisao", rotulo: "Abrir a Revisão",
+    pontos: [
+      "Para cada tarefa que emperrou, o Copilot sugere uma ação pequena. Ela só vira passo se você marcar.",
+      "A revisão pode ser guardada como página, dentro de Revisões da semana, com link para cada tarefa.",
+      "O que você combinou mudar volta no prompt da revisão seguinte: o Copilot diz se saiu do papel.",
+      "Nenhum status, prazo ou prioridade muda. Fica no painel Hábito, na tela Revisão e na paleta.",
+    ] },
   { versao: "3.37", icone: MessageSquarePlus, titulo: "Aconteceu uma coisa? O resto do dia é refeito", texto: "O plano de hoje agora acompanha o dia. No Assistente, escreva a novidade no campo do plano (ou em Contar novidade, na tarefa) e leve ao Copilot: a tarefa ganha o registro e o plano volta refeito só com o que falta do dia.", href: "/assistente", rotulo: "Abrir o Assistente",
     pontos: [
       "O prompt leva o plano como está, o que já foi feito hoje e a hora de agora: o Copilot não replaneja o que passou.",
@@ -364,7 +378,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "O Assistente agora acompanha o dia inteiro: conte uma novidade e o resto do dia é refeito, e feche o dia já com a daily e o plano de amanhã.",
+          description: "O Assistente agora mostra o seu hábito (os dias começados e fechados e quantas tarefas estão em dia) e a semana pode ser revisada com o Copilot.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

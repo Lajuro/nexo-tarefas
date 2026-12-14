@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import { ArrowLeft, Sunrise } from "lucide-react";
+import { useMarcarDia } from "@/components/assistente/habito";
 import { useNexo } from "@/components/Provider";
 import { Button } from "@/components/ui/button";
 import { CampoSwitch } from "@/components/ui/controles";
@@ -79,6 +80,7 @@ export function PlanejarDia({ aberto, fechar }: { aberto: boolean; fechar: () =>
 function Ritual({ encerrar, registrarAvancar }: { encerrar: () => void; registrarAvancar: (fn: () => void) => void }) {
   const { dados, atualizarTarefa, toast } = useNexo();
   const { rotina, setRotina } = useRotina();
+  const marcarDia = useMarcarDia();
   const router = useRouter();
   const hoje = hojeISO();
   const tarefas = useMemo(() => dados?.tarefas ?? [], [dados?.tarefas]);
@@ -129,6 +131,8 @@ function Ritual({ encerrar, registrarAvancar }: { encerrar: () => void; registra
   };
 
   const concluir = () => {
+    // só quem foi até o fim planejou o dia: fechar a janela no meio não conta para o hábito (3.38)
+    marcarDia("planejou");
     toast(focos.length ? `Dia planejado com ${plural(focos.length, "foco", "focos")}. Bom trabalho!` : "Dia planejado. Bom trabalho!");
     encerrar();
   };

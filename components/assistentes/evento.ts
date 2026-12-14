@@ -8,7 +8,9 @@ export type PedidoDeAssistente =
   | { tipo: "quebrar"; tarefaId: string }
   | { tipo: "semana" }
   /** Ver o plano da semana que está guardado no navegador. */
-  | { tipo: "plano" };
+  | { tipo: "plano" }
+  /** Revisar a semana (3.38): o que andou, o que emperrou e o que mudar. */
+  | { tipo: "revisao" };
 
 export const EVENTO_ASSISTENTE = "nexo:assistente";
 

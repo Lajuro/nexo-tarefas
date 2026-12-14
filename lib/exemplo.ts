@@ -298,10 +298,15 @@ export function gerarExemplo(hoje: string) {
   const pontos = [["08:05", "17:20"], ["08:30", "17:10"], ["07:55", "18:15"], ["08:10", "16:40"], ["08:00", "17:00"]];
   const jornada: Record<string, unknown>[] = [{ id: "config", padrao: Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, padrao()])) }];
   let usados = 0;
-  for (let delta = -9; delta < 0 && usados < pontos.length; delta++) {
-    if (!util(delta)) continue;
+  // os últimos dias úteis, até ontem (para a sequência do hábito chegar a hoje)
+  const uteis: number[] = [];
+  for (let delta = -1; delta >= -12 && uteis.length < pontos.length; delta--) if (util(delta)) uteis.unshift(delta);
+  for (const delta of uteis) {
     const [entrada, saida] = pontos[usados++];
-    jornada.push({ id: dia(delta), ponto: { entrada, saida, pausas: [{ inicio: "12:00", fim: "13:00" }] }, jornadaMin: 480, pausaMin: 60 });
+    // o hábito (3.38): os dias começados e fechados; um ficou sem fechar, para a grade ter o que mostrar
+    const na = (hora: string) => new Date(`${dia(delta)}T${hora}:00`).toISOString();
+    const marcas = { planejouEm: na(entrada), ...(usados === 2 ? {} : { fechouEm: na(saida) }) };
+    jornada.push({ id: dia(delta), ponto: { entrada, saida, pausas: [{ inicio: "12:00", fim: "13:00" }] }, jornadaMin: 480, pausaMin: 60, ...marcas });
   }
   jornada.push({
     id: dia(0), planejado: true,
