@@ -985,9 +985,9 @@ main() {
 }
 
 # >>> MANIFESTO
-MANIFEST_COMMIT="381797b"
+MANIFEST_COMMIT="d49dd04"
 MANIFEST_VERSAO="3.36.0"
-MANIFEST_CONTEUDO="830c53d49eaa5324286fc7628a0dc0a1b66272ae"
+MANIFEST_CONTEUDO="5d3a5886b1342da133328733cfb84d9923b53d27"
 manifest() {
   cat <<'MANIFESTO'
 100755 ec44197cc92dfb24c38d88f7a17e02e26d461cf9 .githooks/pre-push
@@ -996,7 +996,7 @@ manifest() {
 100644 185f1d78ccf38ef4e6c755df24798f14df4bca52 AGENTS.md
 100644 196085c3989738657934bf5aa4547b1c27161d01 CLAUDE.md
 100644 c8e208f1f27f1045381a6cb7ee047bea044c7bf7 Iniciar Nexo.cmd
-100644 a479f60b2410798527bf4d48e0f353261ca34b50 README.md
+100644 1cd8531e236b2eedd29fb9a94969c0eca12c71a7 README.md
 100644 c16f1f9142b738295128fd1f5b5669de4a8717de app/api/arquivos/route.ts
 100644 4ff6063b6877106221de3fccfdf6bbf0b8c86e17 app/api/assuntos/route.ts
 100644 83dd22f13bd37936d542901525e190cd4bec8323 app/api/backup/restaurar/route.ts
@@ -1244,7 +1244,7 @@ manifest() {
 100644 96dd4e63cf4fd9ae887e7753eca8811d0d4670c2 components/visor/TabelaDeDados.tsx
 100644 9681cdce3e4b0122eab186d8ad3a268509a3e1df docs/decisoes.md
 100644 bd98c25913be761b3a9d1b33e475c978061cb24d docs/estrutura.md
-100644 2039b03d747758cee934373ddc60dad42016f47b docs/funcionalidades.md
+100644 1efe5b1cdbc929db2da4aae18a17bb853f1bd9a9 docs/funcionalidades.md
 100644 97642516de08943a37c1b60b73c17e75826c214d docs/seguranca.md
 100644 7946cc300370a4738623f2664ab40d8d53eb6d2b lib/acoes.ts
 100644 7f7322996fd2ee9fc93604f8bc0498cea9735b91 lib/ajuda.ts
