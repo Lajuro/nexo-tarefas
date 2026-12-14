@@ -5,10 +5,14 @@
 //   2. O que ficou do foco: levar para o próximo dia de trabalho ou soltar. Meus passos vencidos, marcáveis ali.
 //   3. A daily pronta para copiar (texto fixo, sem IA) e, se o ponto ainda está aberto, bater a saída.
 // Abre pelo botão "Encerrar o dia" da rotina, pela paleta, pela tela Hoje e pelo atalho Shift D.
+// Desde a 3.37 há também o fechamento com o Copilot, no Assistente: este ritual continua sendo o caminho sem IA,
+// e leva até o outro por um link.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, CircleCheckBig, CircleMinus, ClipboardCopy, LogOut, Moon, OctagonAlert, Target, CalendarClock } from "lucide-react";
+import { ArrowRight, CircleCheckBig, CircleMinus, ClipboardCopy, LogOut, Moon, OctagonAlert, Sparkles, Target, CalendarClock } from "lucide-react";
+import { pedirMomentoDoDia } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
 import { CatTag, ItemPasso, PrioBadge, copiarTexto } from "@/components/comum";
 import { minutoDeAgora, usePonto, useJornada } from "@/components/jornada/pecas";
@@ -69,6 +73,7 @@ export function FecharDia({ aberto, fechar }: { aberto: boolean; fechar: () => v
 
 function Conteudo({ fechar }: { fechar: () => void }) {
   const { dados, atualizarTarefa, toast } = useNexo();
+  const router = useRouter();
   const hoje = useHoje();
   const { jornada } = useJornada();
   const ponto = usePonto(hoje);
@@ -101,6 +106,12 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   const encerrar = async () => {
     if (pontoAberto) await ponto.sair();
+    fechar();
+  };
+  // o fechamento com o Copilot mora no Assistente: o pedido espera a tela abrir
+  const comOCopilot = () => {
+    pedirMomentoDoDia({ momento: "fim" });
+    router.push("/assistente");
     fechar();
   };
 
@@ -187,6 +198,10 @@ function Conteudo({ fechar }: { fechar: () => void }) {
             {daily}
           </pre>
           <p className="text-xs text-muted-foreground">Montada só com o que está registrado. Amanhã cedo dá para copiar de novo pela tela Hoje.</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-muted/60 px-3 py-2">
+            <p className="min-w-0 flex-1 basis-64 text-xs leading-snug text-muted-foreground">Teve coisa que andou e não ficou escrita? No Assistente, você conta e o Copilot atualiza as tarefas, escolhe o que fica para {proximoNome} e escreve a daily.</p>
+            <Button variant="outline" size="sm" data-acao="fechar-com-o-copilot" onClick={comOCopilot}><Sparkles /> Fechar com o Copilot</Button>
+          </div>
         </Bloco>
       </DialogBody>
 

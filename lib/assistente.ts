@@ -1,6 +1,6 @@
 // Peças comuns dos assistentes do Copilot da 3.35: limpar pendências (lib/limpeza.ts), destravar
 // (lib/destravar.ts), planejar a semana (lib/semana.ts) e quebrar uma tarefa (lib/quebrar.ts). Desde a 3.36,
-// também do "Começar o dia" da tela Assistente (lib/dia.ts).
+// também do "Começar o dia" da tela Assistente (lib/dia.ts) e, desde a 3.37, do "Fechar o dia" ("nexo": "fechar").
 //
 // Os quatro funcionam do mesmo jeito: o app monta um prompt, o usuário cola no Copilot do navegador e traz de
 // volta um JSON num bloco de código. O que volta é entrada não confiável: cada leitor confere campo a campo
@@ -64,7 +64,7 @@ export type RaizLida = { ok: true; raiz: Objeto } | { ok: false; erro: string };
 
 /** Nome de cada assistente, para avisar quando a resposta colada é de outro pedido. */
 const PEDIDOS: Record<string, string> = {
-  limpeza: "limpar pendências", destravar: "destravar", semana: "planejar a semana", quebrar: "quebrar a tarefa", dia: "começar o dia", panorama: "panorama", conversa: "conversa do Perguntar",
+  limpeza: "limpar pendências", destravar: "destravar", semana: "planejar a semana", quebrar: "quebrar a tarefa", dia: "começar o dia ou replanejar", fechar: "fechar o dia", panorama: "panorama", conversa: "conversa do Perguntar",
 };
 
 /**

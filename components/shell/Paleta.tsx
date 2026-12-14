@@ -3,8 +3,9 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bookmark, CalendarRange, Compass, CornerDownLeft, Crosshair, Eraser, GitFork, type LucideIcon, Maximize, MessagesSquare, Monitor, Moon, MoonStar, PanelLeft, PenLine, Plus, Search, SearchX, SlidersHorizontal, Sun, Sunrise, Tags,
+  Bookmark, CalendarRange, Compass, CornerDownLeft, Crosshair, Eraser, GitFork, type LucideIcon, Maximize, MessageSquarePlus, MessagesSquare, Monitor, Moon, MoonStar, PanelLeft, PenLine, Plus, Search, SearchX, SlidersHorizontal, Sun, Sunrise, Tags,
 } from "lucide-react";
+import { pedirMomentoDoDia } from "@/components/assistente/plano";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { COISAS_PARA_CRIAR, pedirCriar } from "@/components/Criar";
 import { useNexo } from "@/components/Provider";
@@ -54,8 +55,10 @@ const ACOES: Comando[] = [
 const ACOES_DA_BUSCA: Comando[] = [
   ...COISAS_PARA_CRIAR.map((c) => ({ id: `criar:${c.tipo}`, nome: c.nome, palavras: c.palavras, icone: c.icone })),
   { id: "acao:tags", nome: "Gerenciar tags", palavras: "tags etiquetas renomear juntar tirar gerenciar organizar tag", icone: Tags },
-  // os assistentes do Copilot (3.35) e o começar o dia (3.36)
+  // os assistentes do Copilot (3.35), o começar o dia (3.36) e os outros dois momentos do dia (3.37)
   { id: "copilot:dia", nome: "Começar o dia com o Copilot", palavras: "comecar dia copilot assistente planejar hoje atualizar tarefas desatualizadas o que mudou plano ia", icone: Compass },
+  { id: "copilot:aconteceu", nome: "Aconteceu uma coisa: atualizar e replanejar", palavras: "aconteceu uma coisa novidade mudou imprevisto atualizar replanejar refazer plano resto do dia copilot assistente ia", icone: MessageSquarePlus },
+  { id: "copilot:fechar", nome: "Fechar o dia com o Copilot", palavras: "fechar encerrar dia copilot assistente daily amanha fim do dia o que fica ia", icone: MoonStar },
   { id: "copilot:semana", nome: "Planejar a semana com o Copilot", palavras: "planejar semana copilot foco dias plano ia organizar", icone: CalendarRange },
   { id: "copilot:limpar", nome: "Limpar pendências com o Copilot", palavras: "limpar pendencias passos repetidos faxina copilot ia juntar reescrever descartar", icone: Eraser },
 ];
@@ -182,6 +185,9 @@ export function Paleta({
     "acao:personalizar": () => fazer(acoes.personalizar),
     "acao:tags": () => ir("/categorias?aba=tags"),
     "copilot:dia": () => ir("/assistente"),
+    // o pedido espera a tela abrir (ou é ouvido na hora, se ela já está aberta)
+    "copilot:aconteceu": () => { pedirMomentoDoDia({ momento: "durante" }); ir("/assistente"); },
+    "copilot:fechar": () => { pedirMomentoDoDia({ momento: "fim" }); ir("/assistente"); },
     "copilot:semana": () => fazer(() => pedirAssistente({ tipo: "semana" })),
     "copilot:limpar": () => fazer(() => pedirAssistente({ tipo: "limpar" })),
     "copilot:destravar": () => fazer(() => tarefaDaTela && pedirAssistente({ tipo: "destravar", tarefaId: tarefaDaTela.id })),

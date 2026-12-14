@@ -17,7 +17,8 @@ app/
   tarefas/[id]/reuniao/page.tsx  modo reunião: pauta, captura e ata
   categorias/             lista de categorias com a aba Tags (?aba=tags) e página de cada categoria ([id])
   pendencias/page.tsx     passos em aberto
-  assistente/page.tsx     Assistente (3.36): começar o dia com o Copilot (o que mudou, um prompt só, prévia) e, depois, o plano de hoje
+  assistente/page.tsx     Assistente (3.36): começar o dia com o Copilot (o que mudou, um prompt só, prévia) e, depois, o plano de hoje;
+                          desde a 3.37, os modos da tela (começar, durante o dia, fim, plano e dia fechado) e o pedido de abrir num momento
   notas/page.tsx          bloco de notas (folhas abertas e arquivadas)
   rotina/page.tsx         rotina: o dia em blocos, o ponto com a hora de sair e o banco de horas
   diario/page.tsx         diário: o que aconteceu dia a dia, com mapa de atividade
@@ -131,9 +132,12 @@ components/
                           GrupoDaPrevia, ItemDaPrevia, MotivoDoCopilot, useMarcadas, useAplicarEmTarefas; desde a 3.36, PassosDoCopilot e PreviaDoAssistente, as duas metades fora da janela), Limpar (JanelaLimpar), Destravar (JanelaDestravar),
                           Semana (JanelaSemana, JanelaPlano, usePlanoDaSemana), Quebrar (JanelaQuebrar), evento.ts (pedirAssistente) e
                           Assistentes (o anfitrião, montado no Shell, que abre a janela pedida de qualquer tela)
-  assistente/             tela Assistente (3.36): ComecarODia (as três etapas: o que mudou, levar ao Copilot, a prévia com Atualizações e Plano de hoje),
-                          PlanoDeHoje (o plano aplicado: próxima ação, cada tarefa com o que fazer, o horário e os passos; o que ainda pede atualização) e
-                          plano.ts (usePlanoDoDia, useRascunhoDoDia)
+  assistente/             tela Assistente (3.36, 3.37): FluxoDoDia (as três etapas nos três momentos do dia: o que mudou, levar ao Copilot, conferir e aplicar;
+                          até a 3.36 era o ComecarODia), Etapa (a caixa de uma etapa, Opcao, ListaCurta), Previa (AtualizacoesDaPrevia e PlanoDaPrevia: o plano de hoje,
+                          o resto do dia com o que sai do plano, ou o próximo dia com a daily), PlanoDeHoje (o plano aplicado: próxima ação, "Aconteceu uma coisa?",
+                          cada tarefa com o que fazer, o horário, os passos e "Contar novidade"; o que ainda pede atualização; a daily pronta), Deixado
+                          (DeixadoNoFechamento: "Você deixou para hoje", na manhã seguinte; useCopiarDailyDoFechamento), DiaFechado (o dia fechado: resumo,
+                          para amanhã, daily; useDailyDoDiaFechado) e plano.ts (usePlanoDoDia, useRascunhoDoDia, useFechamentoDoDia, pedirMomentoDoDia)
   perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
@@ -203,7 +207,8 @@ lib/
   destravar.ts            destravar (3.35): promptDestravar, lerDestravar, comDestravado (etapas no checklist, passos e o registro "Destravar: ..."), assuntosDoDestravar
   semana.ts               planejar a semana (3.35): diasParaPlanejar, promptSemana, lerSemana, comFocoPlanejado, planoAplicado, normalizarPlanoDaSemana, doPlano, textoDoPlano
   quebrar.ts              quebrar a tarefa (3.35): promptQuebrar, lerQuebra, quebraDaTarefa (as tarefas novas, os passos movidos e o que muda na original)
-  dia.ts                  começar o dia (3.36): oQueConferir (o que parece desatualizado, sem IA), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, planoAplicado, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
+  dia.ts                  os momentos do dia do Assistente (3.36, 3.37): oQueConferir (o que parece desatualizado, sem IA), oQuePerguntar (por momento), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, semFocoDeHoje, planoAplicado, replanejamento, planoRefeito, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
+  fechar-dia.ts           o fechamento do dia com o Copilot (3.37): fechamentoAplicado, normalizarFechamentoDoDia, diaFechado, fechamentoDeAntes, itensDeixados, planoDoFechamento (a manhã seguinte), textoDaDailyDoCopilot (funções puras)
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
   resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
   reuniao.ts              modo reunião: montarPauta, normalizarReuniao, registroDaReuniao, comReuniao, textoDaPauta, textoDaAta (funções puras)
@@ -283,7 +288,7 @@ testes/tempo-status.test.mjs testes do tempo em cada status e da média de esper
 testes/resumo-periodo.test.mjs testes do resumo do período e do roteiro do 1:1 (node testes/resumo-periodo.test.mjs)
 testes/panorama.test.mjs  testes do panorama da tarefa (node testes/panorama.test.mjs)
 testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): prompt, leitura do JSON colado e o que cada um grava, mais o passo movido e o plano da semana (node testes/assistentes.test.mjs)
-testes/dia.test.mjs       testes do começar o dia (3.36): o que conferir, o prompt, a leitura do JSON colado, o que é gravado em cada tarefa e o plano de hoje (node testes/dia.test.mjs)
+testes/dia.test.mjs       testes dos momentos do dia do Assistente (3.36, 3.37): o que conferir e o que perguntar, os três prompts, a leitura do JSON colado, o que é gravado em cada tarefa, o plano de hoje, o plano refeito, o fechamento e a manhã seguinte (node testes/dia.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
 testes/posicao-da-lista.test.mjs testes de onde uma lista presa a um campo abre (embaixo, em cima, altura que cabe, nunca some)
 testes/listas.cjs         listas de seleção que aparecem inteiras: abre cada tela e janela em 1366x768, abre cada seletor, menu, balão, campo com

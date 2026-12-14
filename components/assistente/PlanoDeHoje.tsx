@@ -4,11 +4,14 @@
 // cada tarefa, os passos marcáveis ali mesmo e o horário sugerido (que vira bloco na rotina com um clique).
 // Ao lado, o que mantém o dia em ordem: o que ficou desatualizado, as reuniões, a rotina e o progresso.
 // O texto do plano é preferência deste navegador; o foco de cada tarefa é dado (`tarefa.focoEm`).
+// Desde a 3.37, o dia continua daqui: "Aconteceu uma coisa?" leva uma novidade ao Copilot (que atualiza a tarefa
+// e refaz o resto do dia), cada tarefa do plano tem o seu "Contar novidade", e a daily escrita no fechamento do
+// dia anterior fica à mão para copiar.
 
 import Link from "next/link";
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarPlus, Check, CircleCheck, Clock3, ListOrdered, RefreshCw, Target, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowRight, CalendarPlus, Check, CircleCheck, ClipboardCopy, Clock3, ListOrdered, MessageSquarePlus, MessageSquareText, RefreshCw, Target, TriangleAlert, Undo2 } from "lucide-react";
 import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { useNexo } from "@/components/Provider";
 import { MotivoDoCopilot } from "@/components/assistentes/Janela";
@@ -24,17 +27,24 @@ import { useHoje } from "@/components/useHoje";
 import { useLembretes } from "@/components/useLembretes";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/diversos";
+import { Textarea } from "@/components/ui/input";
 import { Dica } from "@/components/ui/popover";
 import { comFoco } from "@/lib/acoes";
 import { itemRemovivel } from "@/lib/animacoes";
 import { plural } from "@/lib/assistente";
 import { type ItemDoPlanoDoDia, type PlanoDoDia, oQueConferir, situacaoNoPlano } from "@/lib/dia";
+import { fechamentoDeAntes } from "@/lib/fechar-dia";
 import { blocosDoDia, comBloco, emMinutos, novoBloco } from "@/lib/jornada";
 import { dataLocal, passoEhMeu, resumoDoDia } from "@/lib/lembretes";
 import type { Passo, Registro, Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
+import { useCopiarDailyDoFechamento } from "./Deixado";
+import { type PedidoDeMomento, quantasPendentes, useFechamentoDoDia, useRascunhoDoDia } from "./plano";
 
 const MAX_PASSOS = 4;
+
+/** Como o plano pede para voltar ao fluxo: com uma tarefa de que contar, ou direto no Copilot. */
+type AoAtualizar = (como?: Pick<PedidoDeMomento, "tarefaId" | "direto">) => void;
 
 /** Os passos em aberto e os riscados hoje (para dar para desfazer), os meus primeiro. */
 function passosDoItem(t: Tarefa, hoje: string) {
@@ -85,7 +95,7 @@ function Horario({ item, tarefa }: { item: ItemDoPlanoDoDia; tarefa: Tarefa }) {
 
 // ---------- um item do plano ----------
 
-function ItemDoPlano({ n, item, tarefa: t, cor, feita }: { n: number; item: ItemDoPlanoDoDia; tarefa: Tarefa; cor?: string; feita: boolean }) {
+function ItemDoPlano({ n, item, tarefa: t, cor, feita, aoContar }: { n: number; item: ItemDoPlanoDoDia; tarefa: Tarefa; cor?: string; feita: boolean; aoContar: () => void }) {
   const acoes = useAcoesTarefa();
   const hoje = useHoje();
   const passos = passosDoItem(t, hoje);
@@ -115,6 +125,11 @@ function ItemDoPlano({ n, item, tarefa: t, cor, feita }: { n: number; item: Item
               <SeletorStatus status={t.status} aoMudar={(s) => acoes.mudarStatus(t, s)} />
               <PrazoTag prazo={t.prazo} />
               {!feita && <Horario item={item} tarefa={t} />}
+              {!feita && (
+                <Dica texto="Conte o que aconteceu nesta tarefa: o Copilot atualiza a tarefa e refaz o resto do dia">
+                  <Button variant="ghost" size="sm" data-acao="contar-novidade-da-tarefa" className="ml-auto" onClick={aoContar}><MessageSquarePlus /> Contar novidade</Button>
+                </Dica>
+              )}
             </div>
           </div>
         </div>
@@ -139,6 +154,44 @@ function ItemDoPlano({ n, item, tarefa: t, cor, feita }: { n: number; item: Item
         )}
       </article>
     </MenuContextoTarefa>
+  );
+}
+
+// ---------- aconteceu uma coisa (3.37) ----------
+
+/** O campo rápido do plano: o que for escrito aqui é o "outras coisas" do fluxo, guardado no navegador a cada tecla. */
+function AconteceuUmaCoisa({ aoLevar }: { aoLevar: () => void }) {
+  const { rascunho, mudar } = useRascunhoDoDia();
+  const esperando = quantasPendentes(rascunho) - (rascunho.outras.trim() ? 1 : 0);
+  const tem = quantasPendentes(rascunho) > 0;
+  return (
+    <div data-slot="aconteceu" className="rounded-xl bg-muted/60 px-3 py-2.5">
+      <div className="flex flex-wrap items-start gap-2">
+        <MessageSquarePlus className="mt-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Textarea rows={1} value={rascunho.outras} aria-label="Aconteceu uma coisa" data-slot="aconteceu-texto" className="min-w-56 flex-1 bg-background dark:bg-input/30"
+          placeholder="Aconteceu uma coisa? Conte aqui: o Copilot atualiza a tarefa e refaz o resto do dia."
+          onChange={(e) => mudar((r) => ({ ...r, outras: e.target.value }))}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && tem) { e.preventDefault(); aoLevar(); } }} />
+        <Button variant="outline" data-acao="levar-a-novidade" disabled={!tem} onClick={aoLevar}>Levar ao Copilot <ArrowRight /></Button>
+      </div>
+      {esperando > 0 && (
+        <p data-slot="novidades-esperando" className="mt-1.5 pl-6 text-xs text-muted-foreground">
+          {esperando === 1 ? "Há 1 novidade de tarefa escrita que ainda não foi ao Copilot." : `Há ${esperando} novidades de tarefas escritas que ainda não foram ao Copilot.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A daily escrita no fechamento do dia anterior, à mão para a reunião da manhã. Sem ela, nada aparece. */
+function DailyPronta() {
+  const hoje = useHoje();
+  const { fechamento } = useFechamentoDoDia();
+  const copiar = useCopiarDailyDoFechamento(fechamentoDeAntes(fechamento, hoje));
+  if (!copiar) return null;
+  return (
+    <Painel titulo="Daily pronta" icone={<MessageSquareText />}
+      acoes={<Dica texto="A daily escrita pelo Copilot quando você fechou o último dia"><Button variant="ghost" size="sm" data-acao="copiar-daily-pronta" onClick={copiar}><ClipboardCopy /> Copiar</Button></Dica>} />
   );
 }
 
@@ -175,7 +228,7 @@ function ParaAtualizar({ aoAtualizar }: { aoAtualizar: () => void }) {
 
 // ---------- a tela do dia começado ----------
 
-export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtualizar: () => void }) {
+export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtualizar: AoAtualizar }) {
   const { dados, atualizarTarefa, toast } = useNexo();
   const hoje = useHoje();
   const reunioes = useReunioesDeHoje();
@@ -202,6 +255,7 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
   return (
     <div data-slot="plano-do-dia" className="@container flex flex-col gap-4">
       <ProximaAcao />
+      <AconteceuUmaCoisa aoLevar={() => aoAtualizar({ direto: true })} />
 
       {(plano.resumo || plano.alertas.length > 0) && (
         <div data-slot="resumo-do-plano" className="flex items-start gap-2.5 rounded-xl bg-primary/[0.05] px-4 py-3 text-[13px] leading-relaxed dark:bg-primary/[0.09]">
@@ -231,7 +285,7 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
               <AnimatePresence initial={false}>
                 {noPlano.map((l, i) => (
                   <motion.div key={l.item.tarefaId} {...itemRemovivel}>
-                    <ItemDoPlano n={i + 1} item={l.item} tarefa={l.tarefa!} cor={cor(l.tarefa)} feita={l.situacao === "feita"} />
+                    <ItemDoPlano n={i + 1} item={l.item} tarefa={l.tarefa!} cor={cor(l.tarefa)} feita={l.situacao === "feita"} aoContar={() => aoAtualizar({ tarefaId: l.item.tarefaId })} />
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -289,7 +343,8 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
         </div>
 
         <aside className="grid min-w-0 content-start items-start gap-4 @xl:grid-cols-2 @5xl:grid-cols-1">
-          <ParaAtualizar aoAtualizar={aoAtualizar} />
+          <ParaAtualizar aoAtualizar={() => aoAtualizar()} />
+          <DailyPronta />
           {reunioes.length > 0 && <ReunioesDeHoje reunioes={reunioes} />}
           <CartaoDaRotina />
           <ProgressoDoDia resumo={resumo} />

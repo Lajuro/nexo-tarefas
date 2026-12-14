@@ -1,5 +1,5 @@
 // Auditoria visual (3.24): abre cada tela em 1366x768, nos dois temas, e mede o que dá para medir sem olho humano.
-// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas, novo prompt, os quatro assistentes do Copilot e, no Assistente, a etapa do Copilot e a prévia do dia com uma resposta colada).
+// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas, novo prompt, os quatro assistentes do Copilot e, no Assistente, a etapa do Copilot e a prévia do dia com uma resposta colada, de manhã, durante o dia e no fim dele).
 //
 // O que acusa, em cada tela:
 //   - rolagem horizontal da página e barra superior transbordando (o sino e o "Mais" ficariam cortados);
@@ -42,6 +42,25 @@ async function irAoCopilotDoDia(pg) {
   await tela.locator("[data-acao=ir-ao-copilot]").click();
   await tela.locator("[data-etapa='2'][data-estado=atual]").waitFor();
   return tela;
+}
+
+// Do plano de hoje guardado, abre "Atualizar e replanejar" ou "Fechar o dia" (3.37) e leva até a etapa do Copilot.
+// Devolve a tela e o prompt, de onde saem a conferência e os códigos das tarefas.
+async function irAoCopilotComPlano(pg, plano, acao, momento) {
+  await pg.goto(B + "/assistente");
+  await pg.evaluate((p) => localStorage.setItem("nexo:planoDoDia", JSON.stringify(p)), plano);
+  await pg.reload();
+  await pg.locator("[data-slot=assistente][data-modo=plano]").waitFor();
+  await pg.locator(`[data-acao=${acao}]`).click();
+  const tela = pg.locator(`[data-slot=assistente][data-modo=${momento}]`);
+  await tela.waitFor();
+  await tela.locator("[data-slot=outras-coisas]").fill("Pediram um levantamento para hoje e ele passou na frente.");
+  await tela.locator("[data-acao=ir-ao-copilot]").click();
+  await tela.locator("[data-etapa='2'][data-estado=atual]").waitFor();
+  await tela.getByRole("button", { name: "Ver", exact: true }).click();
+  const prompt = await tela.locator("[data-slot=previa-prompt]").innerText();
+  await tela.getByRole("button", { name: "Esconder", exact: true }).click();
+  return { tela, prompt, ref: (/"ref": "([^"]+)"/.exec(prompt) || [])[1], codigo: (titulo) => (new RegExp(`\\[(T\\d+)\\] ${titulo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).exec(prompt) || [])[1] };
 }
 
 // A auditoria roda dentro da página. Só mede: não muda nada.
@@ -148,10 +167,22 @@ const AUDITORIA = () => {
     itens: [...noFoco.slice(0, 2), ...foraDoFoco.slice(0, 1)].map((t, i) => ({ tarefaId: t.id, oQue: "Fechar o que está em aberto e registrar o resultado.", porQue: "É o que vence primeiro.", inicio: i === 0 ? "22:00" : null, fim: i === 0 ? "22:45" : null })),
     depois: foraDoFoco.slice(1, 2).map((t) => ({ tarefaId: t.id, motivo: "Não tem prazo esta semana." })),
   };
+  // o dia fechado com o Copilot (3.37): o resumo, o que foi levado para o próximo dia e a daily
+  const diaAntes = (() => { const d = new Date(); d.setDate(d.getDate() - 1); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
+  const diaDepois = (() => { const d = new Date(); d.setDate(d.getDate() + 1); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
+  const FECHAMENTO = {
+    v: 1, data: hoje, proximo: diaDepois, feitoEm: new Date().toISOString(), resumo: "Dia de entrega: o que vencia hoje saiu. O onboarding ficou para amanhã.",
+    daily: { fiz: ["Fechei a revisão que vencia hoje", "Mandei o levantamento pedido"], vouFazer: ["Agendar a sessão de triagem"], impedimentos: ["A janela de manutenção segue sem data"] },
+    amanha: abertas.slice(0, 2).map((t) => ({ tarefaId: t.id, oQue: "Retomar de onde parou.", porQue: "Ficou de fora hoje e o prazo está perto." })),
+    depois: abertas.slice(2, 3).map((t) => ({ tarefaId: t.id, motivo: "Continua bloqueada." })),
+  };
   const ROTAS = [
     ["hoje", "/"],
     // o Assistente (3.36) nos dois modos: começar o dia (sem plano) e o plano de hoje (com um plano guardado: duas tarefas no foco, uma que saiu e uma que ficou para depois)
     ["assistente", "/assistente"], ["assistente-plano", "/assistente", { "nexo:planoDoDia": PLANO_DO_DIA }],
+    // 3.37: o dia fechado, e a manhã seguinte a um fechamento (o cartão "Você deixou para hoje")
+    ["assistente-fechado", "/assistente", { "nexo:planoDoDia": PLANO_DO_DIA, "nexo:fechamentoDoDia": FECHAMENTO }],
+    ["assistente-manha-seguinte", "/assistente", { "nexo:fechamentoDoDia": { ...FECHAMENTO, data: diaAntes, proximo: hoje } }],
     ["tarefas", "/tarefas"], ["tarefas-lista", "/tarefas", { "nexo:visaoTarefas": "lista" }], ["tarefas-quadro", "/tarefas", { "nexo:visaoTarefas": "quadro" }],
     ["tarefa", `/tarefas/${tarefa.id}`], ["reuniao", `/tarefas/${tarefa.id}/reuniao`], ["rotina", "/rotina"], ["banco", "/rotina?v=banco"], ["pendencias", "/pendencias"], ["notas", "/notas"],
     ["paginas", "/paginas"], ["perguntar", "/perguntar"], ["prompts", "/prompts"], ["categorias", "/categorias"], ["tags", "/categorias?aba=tags"], ["categoria", `/categorias/${cat.id}`],
@@ -228,6 +259,32 @@ const AUDITORIA = () => {
         // resposta que dá para ler leva a tela sozinha para a prévia
         await tela.locator("[data-etapa='3'][data-estado=atual] [data-slot=previa-do-dia]").waitFor();
       }],
+      // 3.37: a prévia do "Atualizar e replanejar" (o resto do dia, o que sai do plano) e a do "Fechar o dia" (para amanhã e a daily)
+      ["dia-durante-previa", async () => {
+        const { tela, ref, codigo } = await irAoCopilotComPlano(pg, PLANO_DO_DIA, "refazer-o-plano", "durante");
+        const [fica, sai, entra] = [noFoco[0], noFoco[1], foraDoFoco[1] || foraDoFoco[0]].map((t) => codigo(t.titulo));
+        await tela.locator("[data-slot=resposta-do-assistente]").fill("```json\n" + JSON.stringify({
+          nexo: "dia", ref,
+          atualizacoes: [{ tarefa: entra, titulo: "Levantamento pedido para hoje", resumo: "Pediram um levantamento para hoje.", decisoes: ["Passa na frente"], passos_concluidos: [], proximos_passos: [{ texto: "Montar o levantamento", responsavel: "", prazo: null }], impedimentos: [], status: null, esperando: null }],
+          plano: [{ tarefa: entra, o_que_fazer: "Montar o levantamento e enviar.", por_que: "Foi pedido para hoje.", inicio: "22:00", fim: "22:45" }, { tarefa: fica, o_que_fazer: "Fechar o que está em aberto.", por_que: "Continua sendo o que vence primeiro.", inicio: null, fim: null }],
+          fica_para_depois: [{ tarefa: sai, motivo: "O levantamento ocupou o horário dela." }],
+          resumo: "A tarde é do levantamento.", avisos: ["Sobra pouco tempo para o resto."],
+        }) + "\n```");
+        await tela.locator("[data-etapa='3'][data-estado=atual] [data-slot=previa-do-dia] [data-slot=saem-do-plano]").waitFor();
+      }],
+      ["dia-fim-previa", async () => {
+        const { tela, ref, codigo } = await irAoCopilotComPlano(pg, PLANO_DO_DIA, "fechar-o-dia", "fim");
+        const [a, b2, c] = [noFoco[0], noFoco[1], foraDoFoco[0]].map((t) => codigo(t.titulo));
+        await tela.locator("[data-slot=resposta-do-assistente]").fill("```json\n" + JSON.stringify({
+          nexo: "fechar", ref,
+          atualizacoes: [{ tarefa: c, titulo: "Levantamento enviado", resumo: "O levantamento foi enviado no fim da tarde.", decisoes: [], passos_concluidos: [], proximos_passos: [], impedimentos: [], status: null, esperando: null }],
+          amanha: [{ tarefa: a, o_que_fazer: "Retomar de onde parou.", por_que: "Ficou de fora hoje." }, { tarefa: b2, o_que_fazer: "Escrever o roteiro.", por_que: "Sem prazo perto, mas parada." }],
+          fica_para_depois: [{ tarefa: c, motivo: "Já foi entregue." }],
+          resumo: "O levantamento saiu. O resto fica para amanhã.",
+          daily: { fiz: ["Enviei o levantamento pedido"], vou_fazer: ["Retomar o que ficou de fora", "Escrever o roteiro"], impedimentos: [] },
+        }) + "\n```");
+        await tela.locator("[data-etapa='3'][data-estado=atual] [data-slot=previa-do-dia] [data-slot=daily-proposta]").waitFor();
+      }],
     ].filter(([nome]) => !filtro || nome.includes(filtro) || filtro === "abertos");
     for (const [nome, abrir] of ABERTOS) {
       errosDaPagina.length = 0;
@@ -243,7 +300,7 @@ const AUDITORIA = () => {
         await pg.screenshot({ path: path.join(SAIDA, `aberto-${nome}-${tema === "dark" ? "escuro" : "claro"}.png`) });
       } catch (e) { achados = [`não abriu: ${String(e.message).split("\n")[0]}`]; }
       relatorio.push({ tela: "aberto: " + nome, tema: tema === "dark" ? "escuro" : "claro", achados: [...errosDaPagina, ...achados] });
-      await pg.evaluate(() => localStorage.removeItem("nexo:assistente-dia")).catch(() => {});
+      await pg.evaluate(() => { for (const k of ["nexo:assistente-dia", "nexo:planoDoDia", "nexo:fechamentoDoDia"]) localStorage.removeItem(k); }).catch(() => {});
     }
     await ctx.close();
   }

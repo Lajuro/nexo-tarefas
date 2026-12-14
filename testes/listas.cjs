@@ -154,9 +154,17 @@ function contextos(d) {
   const tela = (rota, escopo = "main") => ({ rota, escopo });
   // o plano de hoje do Assistente é preferência do navegador: põe (ou tira) e recarrega a tela
   const planoDoDia = (plano) => async (pg) => {
-    await pg.evaluate((p) => { if (p) localStorage.setItem("nexo:planoDoDia", JSON.stringify(p)); else localStorage.removeItem("nexo:planoDoDia"); }, plano);
+    await pg.evaluate((p) => { localStorage.removeItem("nexo:fechamentoDoDia"); localStorage.removeItem("nexo:assistente-dia"); if (p) localStorage.setItem("nexo:planoDoDia", JSON.stringify(p)); else localStorage.removeItem("nexo:planoDoDia"); }, plano);
     await pg.reload();
     await pg.locator(`[data-slot=assistente][data-modo=${plano ? "plano" : "comecar"}]`).waitFor();
+  };
+  const PLANO = { v: 1, data: hoje, feitoEm: new Date().toISOString(), resumo: "Plano de teste.", alertas: [], depois: [],
+    itens: d.tarefas.filter((x) => x.focoEm === hoje && !["concluida", "cancelada"].includes(x.status)).slice(0, 3).map((x) => ({ tarefaId: x.id, oQue: "Seguir", porQue: "É foco de hoje.", inicio: null, fim: null })) };
+  // os outros dois momentos do dia (3.37) abrem a partir do plano de hoje, pelo botão do cabeçalho
+  const momentoDoDia = (acao, modo) => async (pg) => {
+    await planoDoDia(PLANO)(pg);
+    await pg.locator(`[data-acao=${acao}]`).click();
+    await pg.locator(`[data-slot=assistente][data-modo=${modo}]`).waitFor();
   };
   return [
     // telas (o que abre lista direto nelas)
@@ -165,8 +173,10 @@ function contextos(d) {
     { nome: "barra-lateral", ...tela("/", "[data-slot=lateral]") },
     // o Assistente (3.36): começar o dia (o seletor de "Contar sobre outra tarefa") e o plano de hoje (status e menus de cada tarefa do plano)
     { nome: "assistente", rota: "/assistente", escopo: "main", abrir: planoDoDia(null) },
-    { nome: "assistente-plano", rota: "/assistente", escopo: "main", abrir: planoDoDia({ v: 1, data: hoje, feitoEm: new Date().toISOString(), resumo: "Plano de teste.", alertas: [], depois: [],
-      itens: d.tarefas.filter((x) => x.focoEm === hoje && !["concluida", "cancelada"].includes(x.status)).slice(0, 3).map((x) => ({ tarefaId: x.id, oQue: "Seguir", porQue: "É foco de hoje.", inicio: null, fim: null })) }) },
+    { nome: "assistente-plano", rota: "/assistente", escopo: "main", abrir: planoDoDia(PLANO) },
+    // 3.37: "Atualizar e replanejar" e "Fechar o dia" (o seletor de "Contar sobre outra tarefa" e o menu de cada tarefa da lista)
+    { nome: "assistente-durante", rota: "/assistente", escopo: "main", abrir: momentoDoDia("refazer-o-plano", "durante") },
+    { nome: "assistente-fim", rota: "/assistente", escopo: "main", abrir: momentoDoDia("fechar-o-dia", "fim") },
     { nome: "tarefas", ...tela("/tarefas") },
     { nome: "tarefas-lote", rota: "/tarefas", escopo: "[data-slot=barra-lote]", abrir: async (pg) => { await pg.locator("[data-slot=pagina] h1").click(); await pg.keyboard.press("Control+a"); await pg.locator("[data-slot=barra-lote]").waitFor(); } },
     { nome: "tarefa", ...tela(`/tarefas/${t.id}`) },

@@ -239,7 +239,7 @@ teste("lerDia: recusa o prompt colado de volta, JSON cortado, resposta de outro 
   assert.match(D.lerDia(prompt, base, ts, prompt).erro, /Isto é o prompt/);
   assert.match(D.lerDia(json(resposta(base)).slice(0, 200), base, ts, prompt).erro, /cortado ou incompleto/);
   assert.match(D.lerDia(json({ nexo: "semana", dias: [] }), base, ts, prompt).erro, /outro pedido \(planejar a semana\)/);
-  assert.match(D.lerDia(json(resposta(base, { ref: "nxyz" })), base, ts, prompt).erro, /outra lista de tarefas ou para outro dia/);
+  assert.match(D.lerDia(json(resposta(base, { ref: "nxyz" })), base, ts, prompt).erro, /outra lista de tarefas, para outro dia ou para outro momento do dia/);
   assert.match(D.lerDia(json({ nexo: "dia", ref: base.ref, atualizacoes: [], plano: [] }), base, ts, prompt).erro, /Não sobrou nada para aplicar\. O Copilot não devolveu a atualização de 1 tarefa/);
   const nada = D.promptDia(entrada());
   assert.match(D.lerDia(json({ nexo: "dia", ref: nada.base.ref, atualizacoes: [], plano: [] }), nada.base, ts, nada.prompt).erro, /nem atualização nem plano/);
@@ -409,6 +409,270 @@ teste("plano do dia: o que vem do navegador é conferido (forma torta = sem plan
   assert.deepEqual(p.alertas.map((a) => a.length), [1, 300]);
   assert.deepEqual(p.depois, [{ tarefaId: "t3", motivo: "9" }]);
   assert.ok(!("extra" in p) && !("estranho" in p.itens[1]));
+});
+
+// ---------- 3.37: durante o dia e fechar o dia ----------
+
+const F = await import("../lib/fechar-dia.ts");
+const Fe = await import("../lib/fechamento.ts");
+const PROXIMO = Fe.proximoDiaDeTrabalho(HOJE, [1, 2, 3, 4, 5]);
+const hojeAoMeioDia = meioDia(0);
+/** O plano de hoje: o relatório (09:30 às 11:00) e a ferramenta, as duas como foco de hoje. */
+const planoDeHoje = (x = {}) => ({
+  v: 1, data: HOJE, feitoEm: hojeAoMeioDia, resumo: "O relatório não pode escapar.", alertas: [],
+  itens: [{ tarefaId: "t2", oQue: "Levantar os números do mês", porQue: "Vence em 2 dias", inicio: "09:30", fim: "11:00" }, { tarefaId: "t1", oQue: "Cobrar o Bruno", porQue: "Destrava o piloto", inicio: null, fim: null }],
+  depois: [], ...x,
+});
+const noFoco = (x = {}) => [ferramenta({ focoEm: HOJE }), relatorio({ focoEm: HOJE, ...x }), acesso()];
+
+teste("momentoDoDia: só os três momentos valem; qualquer outra coisa é manhã", () => {
+  assert.deepEqual(["manha", "durante", "fim"].map(D.momentoDoDia), ["manha", "durante", "fim"]);
+  for (const torto of [null, undefined, 3, "noite", "__proto__", { a: 1 }, ["fim"]]) assert.equal(D.momentoDoDia(torto), "manha", String(torto));
+});
+
+teste("oQuePerguntar: de manhã é a lista de conferir; durante o dia o plano vem antes, sem 'nada mudou'", () => {
+  const tarefas = noFoco();
+  const lembretes = Le.gerarLembretes(tarefas);
+  assert.deepEqual(D.oQuePerguntar("manha", tarefas, lembretes, HOJE).map((i) => i.tarefa.id), D.oQueConferir(tarefas, lembretes, HOJE).map((i) => i.tarefa.id));
+  const durante = D.oQuePerguntar("durante", tarefas, lembretes, HOJE, planoDeHoje());
+  // t1 está parada há 10 dias: o app já pergunta por ela, então não entra duas vezes; t2 entra pelo plano
+  assert.equal(durante.filter((i) => i.tarefa.id === "t1").length, 1);
+  assert.equal(durante[0].tarefa.id, "t2");
+  assert.deepEqual(durante[0].motivos, ["Está no plano de hoje"]);
+  assert.equal(durante[0].emDia, true);
+  assert.ok(!durante.find((i) => i.tarefa.id === "t1").emDia, "a que está desatualizada continua aceitando 'nada mudou'");
+  const semPlano = D.oQuePerguntar("durante", tarefas, lembretes, HOJE, null);
+  assert.deepEqual(semPlano[0].motivos, ["É foco de hoje"]);
+});
+
+teste("oQuePerguntar: no fim do dia entra o foco de hoje que ficou sem registro; com registro de hoje ou conferida, não", () => {
+  const lista = (tarefas) => D.oQuePerguntar("fim", tarefas, Le.gerarLembretes(tarefas), HOJE, planoDeHoje());
+  const semRegistro = lista(noFoco());
+  assert.equal(semRegistro[0].tarefa.id, "t2");
+  assert.deepEqual(semRegistro[0].motivos, ["Era seu foco de hoje e não tem registro de hoje"]);
+  assert.ok(!semRegistro[0].emDia);
+  const comRegistro = relatorio({ focoEm: HOJE });
+  comRegistro.registros.push(T.normalizarRegistro({ id: "rh", tipo: "atividade", data: HOJE, titulo: "Levantei os números", criadoEm: hojeAoMeioDia }));
+  assert.ok(!lista([ferramenta(), comRegistro, acesso()]).some((i) => i.tarefa.id === "t2"));
+  assert.ok(!lista(noFoco({ conferidaEm: HOJE })).some((i) => i.tarefa.id === "t2"));
+  assert.ok(!lista(noFoco({ status: "concluida" })).some((i) => i.tarefa.id === "t2"), "tarefa fechada não é perguntada");
+});
+
+teste("promptDia durante o dia: leva o plano como está e o que já andou, e pede só o que falta", () => {
+  const feita = Ac.aplicarStatus(relatorio({ focoEm: HOJE }), "concluida");
+  const tarefas = [ferramenta({ focoEm: HOJE }), feita, acesso()];
+  const { prompt, base } = D.promptDia(entrada({ tarefas, momento: "durante", plano: planoDeHoje(), outras: "O Bruno liberou o ambiente." }));
+  assert.equal(base.momento, "durante");
+  assert.equal(base.proximo, "");
+  assert.match(prompt, /O meu dia já começou, eu já tenho um plano e aconteceu uma coisa/);
+  assert.match(prompt, /=== O PLANO DE HOJE ATÉ AGORA ===\n1\. Relatório mensal de vulnerabilidades: Levantar os números do mês \(09:30 às 11:00\) → FEITA\n2\. \[T1\] Adoção da Ferramenta X pelo squad de Pagamentos: Cobrar o Bruno → por fazer \(sem registro de hoje\)/);
+  assert.match(prompt, /=== O QUE ESTÁ REGISTRADO DE HOJE ===\n- Relatório mensal de vulnerabilidades: tarefa concluída/);
+  assert.match(prompt, /=== COMO REPLANEJAR ===\n- "plano" é só o que falta do dia/);
+  assert.ok(prompt.includes('"nexo": "dia"') && !prompt.includes('"daily"'));
+  assert.ok(!prompt.includes("=== COMO PLANEJAR ===") && !prompt.includes("—"));
+  // a resposta da manhã não serve para o pedido da tarde, mesmo com a mesma lista de tarefas
+  assert.notEqual(base.ref, D.promptDia(entrada({ tarefas, outras: "O Bruno liberou o ambiente." })).base.ref);
+});
+
+teste("promptDia durante o dia: tarefa do plano entra sempre, mesmo com tarefa demais; plano de outro dia não vale", () => {
+  const muitas = Array.from({ length: 30 }, (_, i) => T.normalizarTarefa({ id: `m${i}`, titulo: `Tarefa ${i}`, status: "a_fazer", prioridade: 9, criadaEm: meioDia(-60 + i) }));
+  const esquecida = T.normalizarTarefa({ id: "baixa", titulo: "Coisa sem urgência", status: "a_fazer", prioridade: 1, focoEm: HOJE, criadaEm: meioDia(-5) });
+  const plano = planoDeHoje({ itens: [{ tarefaId: "baixa", oQue: "Terminar", porQue: "", inicio: null, fim: null }] });
+  const comPlano = D.promptDia(entrada({ tarefas: [...muitas, esquecida], momento: "durante", plano }));
+  assert.ok(comPlano.base.tarefas.some((x) => x.tarefa.id === "baixa"));
+  assert.match(comPlano.prompt, /1\. \[T\d+\] Coisa sem urgência: Terminar → por fazer/);
+  const deOntem = D.promptDia(entrada({ tarefas: [...muitas, esquecida], momento: "durante", plano: { ...plano, data: dia(-1) } }));
+  assert.match(deOntem.prompt, /Eu não montei um plano hoje\. O que estava como foco de hoje:\n- \[T\d+\] Coisa sem urgência/);
+});
+
+teste("promptDia no fim do dia: outro contrato, o próximo dia de trabalho e a daily", () => {
+  const { prompt, base } = D.promptDia(entrada({ tarefas: noFoco(), momento: "fim", plano: planoDeHoje(), contei: { t2: "Levantei metade dos números." } }));
+  assert.equal(base.momento, "fim");
+  assert.equal(base.proximo, PROXIMO);
+  assert.match(prompt, /Estou fechando o dia e quero três coisas de você/);
+  assert.ok(prompt.includes('"nexo": "fechar"') && prompt.includes('"amanha": [') && prompt.includes('"vou_fazer"'));
+  assert.ok(!prompt.includes('"plano": ['), "o contrato do fim não tem plano de hoje");
+  assert.ok(prompt.includes(`=== O PRÓXIMO DIA DE TRABALHO ===\n${PROXIMO} (`));
+  assert.match(prompt, /=== COMO PREPARAR O PRÓXIMO DIA DE TRABALHO \(.+\) ===/);
+  assert.match(prompt, /=== COMO ESCREVER A DAILY ===/);
+  assert.match(prompt, /O que aconteceu: Levantei metade dos números\./);
+  assert.ok(prompt.includes(`"ref": "${base.ref}"`) && !prompt.includes("—"));
+  const semPlano = D.promptDia(entrada({ momento: "fim" }));
+  assert.match(semPlano.prompt, /=== O PLANO DE HOJE ATÉ AGORA ===\nEu não montei um plano hoje\.\n/);
+  assert.match(semPlano.prompt, /=== O QUE ESTÁ REGISTRADO DE HOJE ===\nNada registrado ainda\./);
+});
+
+teste("promptDia de manhã: o que foi deixado ao fechar o dia anterior entra como combinado; sem nada deixado, o prompt é o de sempre", () => {
+  const sem = D.promptDia(entrada());
+  const com = D.promptDia(entrada({ deixado: { data: dia(-1), itens: [{ tarefaId: "t2", oQue: "Fechar o relatório" }, { tarefaId: "nao-existe", oQue: "x" }] } }));
+  assert.match(com.prompt, /=== O QUE EU DEIXEI PARA HOJE AO FECHAR O DIA DE .+ ===\n1\. \[T3\] Fechar o relatório\n\n/);
+  assert.match(com.prompt, /O que eu deixei para hoje ao fechar o dia anterior entra no plano/);
+  assert.ok(!sem.prompt.includes("O QUE EU DEIXEI") && !sem.prompt.includes("fechar o dia anterior"));
+  assert.equal(com.base.ref, sem.base.ref, "o que foi deixado não muda a conferência");
+  // tarefa deixada que não está mais aberta some da lista
+  assert.ok(!D.promptDia(entrada({ deixado: { data: dia(-1), itens: [{ tarefaId: "nao-existe", oQue: "x" }] } })).prompt.includes("O QUE EU DEIXEI"));
+});
+
+const baseDoFim = (x = {}) => D.promptDia(entrada({ tarefas: noFoco(), momento: "fim", plano: planoDeHoje(), contei: { t2: "Levantei metade dos números." }, ...x }));
+const respostaDoFim = (base, x = {}) => ({
+  nexo: "fechar", ref: base.ref,
+  atualizacoes: [{ tarefa: "T3", titulo: "", resumo: "Metade dos números levantada.", decisoes: [], passos_concluidos: [], proximos_passos: [], impedimentos: [], status: "em_andamento" }],
+  amanha: [
+    { tarefa: "T3", o_que_fazer: "Terminar de levantar os números", por_que: "Vence em 2 dias", inicio: "09:00", fim: "10:00" },
+    { tarefa: "T1", o_que_fazer: "Cobrar o Bruno", por_que: "Destrava o piloto" },
+  ],
+  fica_para_depois: [{ tarefa: "T2", motivo: "Depende da Carla" }],
+  resumo: "Dia de relatório.",
+  daily: { fiz: ["Levantei metade dos números do relatório."], vou_fazer: ["Terminar o relatório.", "Cobrar o Bruno."], impedimentos: ["Nenhum"] },
+  ...x,
+});
+
+teste("lerDia no fim do dia: lê o que vai para o próximo dia (sem horário) e a daily", () => {
+  const { base, prompt } = baseDoFim();
+  const l = D.lerDia(json(respostaDoFim(base)), base, noFoco(), prompt);
+  assert.ok(l.ok, l.erro);
+  assert.deepEqual(l.plano.map((p) => [p.tarefaId, p.inicio, p.fim]), [["t2", null, null], ["t1", null, null]]);
+  assert.deepEqual(l.daily, { fiz: ["Levantei metade dos números do relatório."], vouFazer: ["Terminar o relatório.", "Cobrar o Bruno."], impedimentos: [] });
+  assert.deepEqual(l.depois, [{ tarefaId: "t3", motivo: "Depende da Carla" }]);
+  assert.equal(l.atualizacoes[0].status, "em_andamento");
+  // só a daily já é um fechamento; sem nada, é erro
+  const soDaily = D.lerDia(json(respostaDoFim(base, { atualizacoes: [], amanha: [] })), base, noFoco(), prompt);
+  assert.ok(soDaily.ok && soDaily.daily && !soDaily.plano.length);
+  const semConto = baseDoFim({ contei: {} });
+  const nada = D.lerDia(json(respostaDoFim(semConto.base, { atualizacoes: [], amanha: [], daily: { fiz: [], vou_fazer: [], impedimentos: [] } })), semConto.base, noFoco(), semConto.prompt);
+  assert.ok(!nada.ok);
+  assert.match(nada.erro, /nem atualização nem o que levar para o próximo dia/);
+  // de manhã e durante o dia a daily não é lida
+  const manha = baseComConto();
+  assert.equal(D.lerDia(json(resposta(manha.base, { daily: { fiz: ["x"] } })), manha.base, entrada().tarefas, manha.prompt).daily, null);
+});
+
+teste("lerDia: a resposta de um momento não serve para outro (outro pedido, ou outra conferência)", () => {
+  const fim = baseDoFim();
+  const manha = D.promptDia(entrada({ tarefas: noFoco(), contei: { t2: "Levantei metade dos números." } }));
+  const durante = D.promptDia(entrada({ tarefas: noFoco(), momento: "durante", plano: planoDeHoje(), contei: { t2: "Levantei metade dos números." } }));
+  const daManhaNoFim = D.lerDia(json(resposta(manha.base)), fim.base, noFoco(), fim.prompt);
+  assert.ok(!daManhaNoFim.ok);
+  assert.match(daManhaNoFim.erro, /outro pedido \(começar o dia ou replanejar\)/);
+  const doFimDeManha = D.lerDia(json(respostaDoFim(fim.base)), manha.base, noFoco(), manha.prompt);
+  assert.ok(!doFimDeManha.ok);
+  assert.match(doFimDeManha.erro, /outro pedido \(fechar o dia\)/);
+  const daManhaDurante = D.lerDia(json(resposta(manha.base)), durante.base, noFoco(), durante.prompt);
+  assert.ok(!daManhaDurante.ok);
+  assert.match(daManhaDurante.erro, /outro momento do dia/);
+});
+
+teste("replanejamento: o que já foi feito fica, o que o plano novo não traz sai do foco, e só com plano novo", () => {
+  const tarefas = [ferramenta({ focoEm: HOJE }), relatorio({ focoEm: HOJE, status: "concluida" }), acesso({ focoEm: HOJE })];
+  const antes = planoDeHoje({ itens: [...planoDeHoje().itens, { tarefaId: "t3", oQue: "Cobrar a Carla", porQue: "", inicio: null, fim: null }] });
+  const novo = { plano: [{ chave: "p:t3", tarefaId: "t3", oQue: "Testar o acesso", porQue: "Liberou", inicio: "14:00", fim: "15:00" }], depois: [{ tarefaId: "t1", motivo: "O Bruno só volta amanhã" }] };
+  const r = D.replanejamento(antes, novo, tarefas, HOJE);
+  assert.deepEqual(r.feitas.map((i) => i.tarefaId), ["t2"]);
+  assert.deepEqual(r.saem, [{ chave: "x:t1", tarefaId: "t1", motivo: "O Bruno só volta amanhã" }]);
+  assert.deepEqual(D.replanejamento(antes, { plano: [], depois: [] }, tarefas, HOJE), { feitas: [], saem: [] }, "resposta sem plano não tira ninguém do plano");
+  assert.deepEqual(D.replanejamento(null, novo, tarefas, HOJE), { feitas: [], saem: [] });
+  // quem já tinha saído do foco por conta própria não é contado de novo
+  assert.deepEqual(D.replanejamento(antes, novo, [ferramenta({ focoEm: null }), ...tarefas.slice(1)], HOJE).saem, []);
+});
+
+teste("planoRefeito: feitas, depois o plano novo, depois o que o usuário não deixou sair; a hora de começar continua", () => {
+  const tarefas = [ferramenta({ focoEm: HOJE }), relatorio({ focoEm: HOJE, status: "concluida" }), acesso({ focoEm: HOJE })];
+  const antes = planoDeHoje({ feitoEm: "2026-12-14T11:05:00.000Z", depois: [{ tarefaId: "t3", motivo: "Depende da Carla" }] });
+  const { base, prompt } = D.promptDia(entrada({ tarefas, momento: "durante", plano: antes, outras: "A Carla liberou o acesso." }));
+  const l = D.lerDia(json({ nexo: "dia", ref: base.ref, atualizacoes: [], plano: [{ tarefa: "T2", o_que_fazer: "Testar o acesso", por_que: "Liberou", inicio: "14:00", fim: "15:00" }],
+    fica_para_depois: [{ tarefa: "T1", motivo: "O Bruno só volta amanhã" }], resumo: "A tarde muda.", avisos: [] }), base, tarefas, prompt);
+  assert.ok(l.ok, l.erro);
+  const r = D.replanejamento(antes, l, tarefas, HOJE);
+  const saindo = D.planoRefeito(antes, l, base, l.plano, r.saem, tarefas, "2026-12-14T17:00:00.000Z");
+  assert.deepEqual(saindo.itens.map((i) => i.tarefaId), ["t2", "t3"]);
+  assert.deepEqual(saindo.depois, [{ tarefaId: "t1", motivo: "O Bruno só volta amanhã" }], "o que entrou no plano sai do 'fica para depois'");
+  assert.equal(saindo.feitoEm, "2026-12-14T11:05:00.000Z");
+  assert.equal(saindo.refeitoEm, "2026-12-14T17:00:00.000Z");
+  assert.equal(saindo.resumo, "A tarde muda.");
+  const ficando = D.planoRefeito(antes, l, base, l.plano, [], tarefas);
+  assert.deepEqual(ficando.itens.map((i) => i.tarefaId), ["t2", "t3", "t1"], "sem marcar a saída, a tarefa continua no plano, no fim");
+  assert.equal(ficando.itens[2].oQue, "Cobrar o Bruno");
+  assert.deepEqual(D.normalizarPlanoDoDia(JSON.parse(JSON.stringify(saindo))), saindo, "o plano refeito volta igual do navegador");
+  // sem plano de antes (ou de outro dia), é o plano novo e pronto
+  const semAntes = D.planoRefeito(null, l, base, l.plano, [], tarefas);
+  assert.deepEqual(semAntes.itens.map((i) => i.tarefaId), ["t3"]);
+  assert.ok(!("refeitoEm" in semAntes));
+});
+
+teste("comAtualizacaoDoDia e o foco: cada momento diz quando foi; o fechamento leva para o próximo dia", () => {
+  const { base, prompt } = baseDoFim();
+  const l = D.lerDia(json(respostaDoFim(base)), base, noFoco(), prompt);
+  const a = l.atualizacoes[0];
+  const t = noFoco()[1];
+  const noFim = D.comAtualizacaoDoDia(t, a, { passos: [], concluidos: [], status: true }, base.contei.t2, [], HOJE, hojeAoMeioDia, "fim");
+  assert.equal(noFim.registros.at(-2).titulo, "Atualização ao fechar o dia");
+  assert.equal(noFim.registros.at(-2).anotacoes, "Levantei metade dos números.");
+  assert.equal(noFim.status, "em_andamento");
+  assert.match(noFim.registros.at(-1).anotacoes + noFim.registros.at(-1).titulo + JSON.stringify(noFim.registros.at(-1)), /Atualizado ao fechar o dia, pelo que você contou\./);
+  assert.equal(D.comAtualizacaoDoDia(t, a, D.escolhasIniciais(a), "x", [], HOJE, hojeAoMeioDia, "durante").registros.at(-1).titulo, "Atualização durante o dia");
+  assert.equal(D.comAtualizacaoDoDia(t, a, D.escolhasIniciais(a), "x", [], HOJE).registros.at(-1).titulo, "Atualização ao começar o dia");
+  assert.equal(D.comFocoDoPlano(t, PROXIMO).focoEm, PROXIMO);
+  assert.equal(D.comFocoDoPlano(relatorio({ status: "concluida", focoEm: HOJE }), PROXIMO).focoEm, HOJE, "tarefa fechada não é levada");
+  assert.equal(D.semFocoDeHoje(t, HOJE).focoEm, null);
+  const deAmanha = relatorio({ focoEm: PROXIMO });
+  assert.equal(D.semFocoDeHoje(deAmanha, HOJE), deAmanha, "foco de outro dia não é mexido");
+});
+
+teste("fechamento: guarda o que foi levado, volta igual do navegador e a daily sai no formato de sempre", () => {
+  const { base, prompt } = baseDoFim();
+  const l = D.lerDia(json(respostaDoFim(base)), base, noFoco(), prompt);
+  const f = F.fechamentoAplicado(l, base, [l.plano[0]], hojeAoMeioDia);
+  assert.equal(f.data, HOJE);
+  assert.equal(f.proximo, PROXIMO);
+  assert.deepEqual(f.amanha, [{ tarefaId: "t2", oQue: "Terminar de levantar os números", porQue: "Vence em 2 dias" }]);
+  assert.deepEqual(F.normalizarFechamentoDoDia(JSON.parse(JSON.stringify(f))), f);
+  assert.ok(F.diaFechado(f, HOJE) && !F.diaFechado(f, dia(1)) && !F.diaFechado(null, HOJE));
+  const texto = F.textoDaDailyDoCopilot(f);
+  assert.match(texto, /^O que fiz \(.+\):\n- Levantei metade dos números do relatório\.\n\nO que vou fazer:\n- Terminar o relatório\.\n- Cobrar o Bruno\.\n\nImpedimentos:\n- Nenhum\.\n$/);
+  assert.ok(!texto.includes("—"));
+  assert.equal(F.textoDaDailyDoCopilot({ data: HOJE, daily: { fiz: [], vouFazer: [], impedimentos: [] } }), "", "sem daily do Copilot, quem chama usa a daily sem IA");
+  // fechar sem levar nada também é um fechamento
+  assert.deepEqual(F.fechamentoAplicado(l, base, []).amanha, []);
+});
+
+teste("fechamento: o que vem do navegador é conferido (forma torta = sem fechamento)", () => {
+  for (const torto of [null, 5, "x", [], { v: 2, data: HOJE }, { v: 1, data: "ontem" }, { v: 1 }]) assert.equal(F.normalizarFechamentoDoDia(torto), null, JSON.stringify(torto));
+  const f = F.normalizarFechamentoDoDia({
+    v: 1, data: HOJE, proximo: dia(-3), feitoEm: 9, resumo: "r".repeat(5000),
+    daily: { fiz: ["a", { b: 1 }, "c".repeat(900), ...Array(30).fill("x")], vouFazer: "uma frase só", impedimentos: null, extra: 1 },
+    amanha: [{ tarefaId: "t1", oQue: "o".repeat(900), porQue: 7 }, { tarefaId: "t1" }, { tarefaId: "../x" }, "t9", { tarefaId: "__proto__" }],
+    depois: [{ tarefaId: "t3", motivo: 9 }, { tarefaId: "a b" }], estranho: "<script>",
+  });
+  assert.equal(f.proximo, "", "próximo dia que não vem depois do dia fechado não vale");
+  assert.ok(f.resumo.length <= 900 && f.daily.fiz.length <= 12 && f.daily.fiz.every((x) => x.length <= 300));
+  assert.deepEqual(f.daily.vouFazer, ["uma frase só"]);
+  assert.deepEqual(f.daily.impedimentos, []);
+  assert.deepEqual(f.amanha.map((i) => i.tarefaId), ["t1", "__proto__"]);
+  assert.ok(f.amanha[0].oQue.length <= 400);
+  assert.deepEqual(f.depois, [{ tarefaId: "t3", motivo: "9" }]);
+  assert.ok(!("estranho" in f) && !("extra" in f.daily));
+  // um fechamento sem nada levado continua sendo um fechamento
+  assert.deepEqual(F.normalizarFechamentoDoDia({ v: 1, data: HOJE }).amanha, []);
+});
+
+teste("manhã seguinte: o que foi deixado vira o plano de hoje sem o Copilot, só com o que continua aberto e por até 7 dias", () => {
+  const deOntem = { v: 1, data: dia(-1), proximo: HOJE, feitoEm: meioDia(-1), resumo: "", daily: { fiz: ["x"], vouFazer: [], impedimentos: [] },
+    amanha: [{ tarefaId: "t2", oQue: "Terminar o relatório", porQue: "Vence logo" }, { tarefaId: "t1", oQue: "Cobrar o Bruno", porQue: "" }, { tarefaId: "sumiu", oQue: "x", porQue: "" }],
+    depois: [{ tarefaId: "t3", motivo: "Depende da Carla" }, { tarefaId: "t1", motivo: "repetida" }] };
+  const tarefas = [ferramenta({ status: "concluida" }), relatorio(), acesso()];
+  assert.equal(F.fechamentoDeAntes(deOntem, HOJE), deOntem);
+  assert.equal(F.fechamentoDeAntes(deOntem, dia(-1)), null, "o fechamento de hoje não é 'de antes'");
+  assert.equal(F.fechamentoDeAntes({ ...deOntem, data: dia(-8) }, HOJE), null);
+  assert.equal(F.fechamentoDeAntes(null, HOJE), null);
+  assert.deepEqual(F.itensDeixados(deOntem, tarefas).map((i) => i.tarefaId), ["t2"], "tarefa concluída e tarefa que não existe saem");
+  const plano = F.planoDoFechamento(deOntem, tarefas, HOJE, hojeAoMeioDia);
+  assert.equal(plano.data, HOJE);
+  assert.deepEqual(plano.itens, [{ tarefaId: "t2", oQue: "Terminar o relatório", porQue: "Vence logo", inicio: null, fim: null }]);
+  assert.deepEqual(plano.depois, [{ tarefaId: "t3", motivo: "Depende da Carla" }]);
+  assert.match(plano.resumo, /^Plano deixado ao fechar o dia de /);
+  assert.deepEqual(D.normalizarPlanoDoDia(JSON.parse(JSON.stringify(plano))), plano);
+  assert.equal(F.planoDoFechamento(deOntem, [ferramenta({ status: "concluida" }), relatorio({ status: "cancelada" })], HOJE), null, "sem nada que ainda valha, não há plano");
+  assert.equal(F.planoDoFechamento({ ...deOntem, data: HOJE }, tarefas, HOJE), null);
 });
 
 console.log(`\n${total - falhas} de ${total} passaram`);

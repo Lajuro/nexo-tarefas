@@ -16,9 +16,18 @@
 //
 // É o único assistente que PROPÕE mudança de status de tarefa existente. Vem sempre desmarcada na prévia, como
 // concluir um passo: quem decide é o usuário.
-// O contrato está em FORMATO; se mudar, mude o prompt, o leitor e testes/dia.test.mjs juntos.
+//
+// Desde a 3.37 o mesmo fluxo vale em três MOMENTOS do dia (`MomentoDoDia`):
+//   - "manha": começar o dia (o que está acima).
+//   - "durante": aconteceu uma coisa. O prompt leva o plano de hoje como está e o que já andou, e pede o plano
+//     só do que falta do dia; o que estava no plano e não cabe mais sai do foco de hoje (replanejamento()).
+//   - "fim": fechar o dia. A resposta é outro contrato ("nexo": "fechar"): as mesmas atualizações, o que vai
+//     para o próximo dia de trabalho (`tarefa.focoEm` daquele dia, o mesmo "levar para amanhã" de sempre) e a
+//     daily. O que é guardado do fechamento está em lib/fechar-dia.ts.
+// O contrato está em FORMATO e FORMATO_DO_FIM; se mudar, mude o prompt, o leitor e testes/dia.test.mjs juntos.
 
 import { aplicarStatus, comEspera, comFocoEm, comPassoAlternado } from "./acoes";
+import { linhasDoQueFoiFeito, montarFechamento, proximoDiaDeTrabalho } from "./fechamento";
 import { type Objeto, campo, codigo, linha, lista, lerRaiz, obj, paragrafo, refDosIds, vazio } from "./assistente";
 import { type Jornada, emHora, emMinutos } from "./jornada";
 import { type Gravidade, type Lembrete, type TipoLembrete, ultimaAtividade } from "./lembretes";
@@ -47,6 +56,8 @@ export interface ItemParaConferir {
   gravidade: Gravidade;
   /** Por que o app pergunta por ela, do mais grave para o menos. */
   motivos: string[];
+  /** O app não acha que ela está desatualizada (está no plano de hoje): "Nada mudou" não tem o que dizer. */
+  emDia?: boolean;
 }
 
 const PESO: Record<Gravidade, number> = { critico: 0, atencao: 1, info: 2 };
@@ -89,6 +100,38 @@ export function oQueConferir(tarefas: Tarefa[], lembretes: readonly Lembrete[], 
   );
 }
 
+// ---------- os momentos do dia (3.37) ----------
+
+export const MOMENTOS_DO_DIA = ["manha", "durante", "fim"] as const;
+export type MomentoDoDia = (typeof MOMENTOS_DO_DIA)[number];
+/** O que veio de fora (rascunho do navegador, pedido de outra tela) só vale se for um dos três; senão, manhã. */
+export const momentoDoDia = (v: unknown): MomentoDoDia => ((MOMENTOS_DO_DIA as readonly unknown[]).includes(v) ? (v as MomentoDoDia) : "manha");
+
+/**
+ * As tarefas por que o app pergunta em cada momento. De manhã, as desatualizadas (oQueConferir). Durante o dia,
+ * antes delas vêm as do plano que ainda estão por fazer (é delas que costuma haver novidade). No fim do dia,
+ * antes vêm os focos de hoje que ficaram sem registro: é o que amanhã apareceria como "foco esquecido".
+ */
+export function oQuePerguntar(momento: MomentoDoDia, tarefas: Tarefa[], lembretes: readonly Lembrete[], hoje = hojeISO(), plano: PlanoDoDia | null = null): ItemParaConferir[] {
+  const doApp = oQueConferir(tarefas, lembretes, hoje);
+  if (momento === "manha") return doApp;
+  const ja = new Set(doApp.map((i) => i.tarefa.id));
+  const focos = tarefas.filter((t) => STATUS_ABERTOS.includes(t.status) && t.focoEm === hoje);
+  const ordem = (t: Tarefa) => {
+    const i = plano?.itens.findIndex((x) => x.tarefaId === t.id) ?? -1;
+    return i < 0 ? 100 - t.prioridade : i - 100;
+  };
+  const doDia: ItemParaConferir[] = focos
+    .filter((t) => !ja.has(t.id) && (momento === "durante" || (ultimaAtividade(t) < hoje && t.conferidaEm !== hoje)))
+    .sort((a, b) => ordem(a) - ordem(b) || a.criadaEm.localeCompare(b.criadaEm))
+    .map((t) =>
+      momento === "durante"
+        ? { tarefa: t, gravidade: "info" as const, motivos: [plano?.itens.some((x) => x.tarefaId === t.id) ? "Está no plano de hoje" : "É foco de hoje"], emDia: true }
+        : { tarefa: t, gravidade: "atencao" as const, motivos: ["Era seu foco de hoje e não tem registro de hoje"] },
+    );
+  return [...doDia, ...doApp];
+}
+
 // ---------- 2. o que o usuário contou ----------
 
 export const MAX_CONTEI = 1500;
@@ -110,6 +153,9 @@ export interface PassoDoDia { codigo: string; tarefaId: string; registroId: stri
 /** A foto do que foi para o prompt. A resposta é conferida contra ela. */
 export interface BaseDoDia {
   hoje: string;
+  momento: MomentoDoDia;
+  /** No fim do dia: o próximo dia de trabalho, para onde vai o que fica. Nos outros momentos, "". */
+  proximo: string;
   tarefas: { apelido: string; tarefa: Tarefa }[];
   /** Os passos em aberto das tarefas sobre as quais o usuário contou algo, com o código de cada um. */
   passos: PassoDoDia[];
@@ -122,12 +168,8 @@ export interface BaseDoDia {
   omitidas: number;
 }
 
-const FORMATO = `Responda SÓ com um bloco de código json, sem texto antes nem depois, assim:
-\`\`\`json
-{
-  "nexo": "dia",
-  "ref": "REF",
-  "atualizacoes": [
+const CABECA_DO_FORMATO = "Responda SÓ com um bloco de código json, sem texto antes nem depois, assim:";
+const ATUALIZACAO_NO_FORMATO = `  "atualizacoes": [
     {
       "tarefa": "T3",
       "titulo": "o que aconteceu, em poucas palavras",
@@ -139,16 +181,46 @@ const FORMATO = `Responda SÓ com um bloco de código json, sem texto antes nem 
       "status": "em_andamento | aguardando | bloqueada | concluida | null",
       "esperando": { "quem": "de quem espero retorno", "o_que": "o que espero" }
     }
-  ],
+  ],`;
+const RODAPE_DO_FORMATO = `Lista sem nada = []. "esperando" só existe quando "status" é "aguardando". Copie o valor de "ref" exatamente como está.`;
+
+/** O contrato da manhã e do meio do dia (o plano é o de hoje; no meio do dia, só do que falta dele). */
+const FORMATO = `${CABECA_DO_FORMATO}
+\`\`\`json
+{
+  "nexo": "dia",
+  "ref": "REF",
+${ATUALIZACAO_NO_FORMATO}
   "plano": [
     { "tarefa": "T1", "o_que_fazer": "o que fazer nela hoje, em uma frase", "por_que": "por que hoje e nesta ordem", "inicio": "HH:MM ou null", "fim": "HH:MM ou null" }
   ],
   "fica_para_depois": [{ "tarefa": "T7", "motivo": "por que pode esperar" }],
-  "resumo": "o dia em até 3 frases: o que não pode escapar",
+  "resumo": "RESUMO",
   "avisos": ["o que pode atrapalhar o dia, em uma frase"]
 }
 \`\`\`
-Lista sem nada = []. "esperando" só existe quando "status" é "aguardando". Copie o valor de "ref" exatamente como está.`;
+${RODAPE_DO_FORMATO}`;
+
+/** O contrato do fim do dia: as mesmas atualizações, o que vai para o próximo dia de trabalho e a daily. */
+const FORMATO_DO_FIM = `${CABECA_DO_FORMATO}
+\`\`\`json
+{
+  "nexo": "fechar",
+  "ref": "REF",
+${ATUALIZACAO_NO_FORMATO}
+  "amanha": [
+    { "tarefa": "T1", "o_que_fazer": "o que fazer nela no próximo dia de trabalho, em uma frase", "por_que": "por que ela e nesta ordem" }
+  ],
+  "fica_para_depois": [{ "tarefa": "T7", "motivo": "por que não vai para o próximo dia de trabalho" }],
+  "resumo": "como foi o dia em até 3 frases: o que andou e o que ficou",
+  "daily": {
+    "fiz": ["o que eu fiz hoje, uma frase curta por assunto"],
+    "vou_fazer": ["o que vou fazer no próximo dia de trabalho"],
+    "impedimentos": ["o que me trava e de quem depende"]
+  }
+}
+\`\`\`
+${RODAPE_DO_FORMATO}`;
 
 function ultimoRegistroNoPrompt(t: Tarefa): string {
   const r = [...t.registros].filter((x) => x.tipo !== "marco").sort((a, b) => a.data.localeCompare(b.data) || a.criadoEm.localeCompare(b.criadoEm)).at(-1);
@@ -169,12 +241,54 @@ export interface EntradaDoDia {
   hoje?: string;
   /** Minuto do dia em que o prompt foi montado, para o plano começar de agora. */
   agoraMin?: number | null;
+  /** Em que momento do dia o pedido é feito (3.37). Sem dizer, de manhã. */
+  momento?: MomentoDoDia;
+  /** Durante o dia e no fim dele: o plano de hoje como está guardado. */
+  plano?: PlanoDoDia | null;
+  /** De manhã: o que ficou combinado para hoje ao fechar o dia anterior. */
+  deixado?: { data: string; itens: readonly { tarefaId: string; oQue: string }[] } | null;
 }
 
 export interface PromptDoDia { prompt: string; base: BaseDoDia }
 
+/** O plano de hoje numa lista do prompt, com o que já aconteceu em cada item. Sem plano, os focos de hoje. */
+function planoNoPrompt(plano: PlanoDoDia | null, tarefas: Tarefa[], apelidoDe: (id: string) => string, hoje: string): string {
+  const situacao = (t: Tarefa | undefined) => {
+    const s = situacaoNoPlano(t, hoje);
+    if (s === "feita") return "FEITA";
+    if (s === "saiu") return "saiu do plano";
+    return ultimaAtividade(t!) >= hoje ? "por fazer (já tem registro de hoje)" : "por fazer (sem registro de hoje)";
+  };
+  if (plano)
+    return plano.itens.map((i, n) => {
+      const t = tarefas.find((x) => x.id === i.tarefaId);
+      const cod = apelidoDe(i.tarefaId);
+      return `${n + 1}. ${cod ? `[${cod}] ` : ""}${t?.titulo ?? "tarefa que não existe mais"}${i.oQue ? `: ${curto(i.oQue, 200)}` : ""}${i.inicio && i.fim ? ` (${i.inicio} às ${i.fim})` : ""} → ${situacao(t)}`;
+    }).join("\n");
+  const focos = tarefas.filter((t) => t.focoEm === hoje && apelidoDe(t.id));
+  return focos.length
+    ? `Eu não montei um plano hoje. O que estava como foco de hoje:\n${focos.map((t) => `- [${apelidoDe(t.id)}] ${t.titulo} → ${situacao(t)}`).join("\n")}`
+    : "Eu não montei um plano hoje.";
+}
+
+const ABERTURA: Record<MomentoDoDia, string> = {
+  manha: `Estou começando o dia e quero duas coisas de você:
+1. ATUALIZAR: transformar o que eu conto abaixo em atualizações organizadas das minhas tarefas.
+2. PLANEJAR: dizer em que tarefas eu devo mexer hoje, em que ordem, o que fazer em cada uma e por quê.`,
+  durante: `O meu dia já começou, eu já tenho um plano e aconteceu uma coisa. Quero duas coisas de você:
+1. ATUALIZAR: transformar o que eu conto abaixo em atualizações organizadas das minhas tarefas.
+2. REPLANEJAR: refazer o plano só do que falta do dia, de agora em diante, contando com o que aconteceu.`,
+  fim: `Estou fechando o dia e quero três coisas de você:
+1. ATUALIZAR: transformar o que eu conto abaixo em atualizações organizadas das minhas tarefas.
+2. PREPARAR o próximo dia de trabalho: dizer o que eu levo para ele, em que ordem e por quê.
+3. DAILY: escrever o que eu digo na daily (o que fiz, o que vou fazer e o que me trava).`,
+};
+
 export function promptDia(e: EntradaDoDia): PromptDoDia {
   const hoje = e.hoje ?? hojeISO();
+  const momento = e.momento ?? "manha";
+  const plano = momento !== "manha" && planoDoDiaVale(e.plano ?? null, hoje) ? e.plano! : null;
+  const proximo = momento === "fim" ? proximoDiaDeTrabalho(hoje, e.jornada.config.diasDeTrabalho) : "";
   const todas = apelidosDasTarefas(e.tarefas);
   const contei: Record<string, string> = {};
   for (const { tarefa } of todas) {
@@ -182,9 +296,10 @@ export function promptDia(e: EntradaDoDia): PromptDoDia {
     if (texto) contei[tarefa.id] = texto;
   }
   const outras = textoContado(e.outras, MAX_OUTRAS_COISAS);
-  // se há tarefa demais, vão as de que o usuário falou e as mais urgentes; os apelidos são dados depois do corte
-  const ordenadas = [...todas].sort((a, b) => Number(!!contei[b.tarefa.id]) - Number(!!contei[a.tarefa.id]) || urgencia(a.tarefa) - urgencia(b.tarefa));
-  const ids = new Set(ordenadas.slice(0, Math.max(MAX_TAREFAS_NO_DIA, Object.keys(contei).length)).map((x) => x.tarefa.id));
+  // se há tarefa demais, vão as de que o usuário falou, as do plano e do foco de hoje e as mais urgentes; os apelidos são dados depois do corte
+  const garantida = (t: Tarefa) => !!contei[t.id] || t.focoEm === hoje || !!plano?.itens.some((i) => i.tarefaId === t.id);
+  const ordenadas = [...todas].sort((a, b) => Number(garantida(b.tarefa)) - Number(garantida(a.tarefa)) || urgencia(a.tarefa) - urgencia(b.tarefa));
+  const ids = new Set(ordenadas.slice(0, Math.max(MAX_TAREFAS_NO_DIA, todas.filter((x) => garantida(x.tarefa)).length)).map((x) => x.tarefa.id));
   const comApelido = todas.filter((x) => ids.has(x.tarefa.id)).map((x, i) => ({ apelido: `T${i + 1}`, tarefa: x.tarefa }));
   const apelidoDe = (id: string | null | undefined) => comApelido.find((x) => x.tarefa.id === id)?.apelido ?? "";
   const passos: PassoDoDia[] = [];
@@ -192,8 +307,9 @@ export function promptDia(e: EntradaDoDia): PromptDoDia {
     if (contei[tarefa.id])
       for (const x of abertosEmOrdem(tarefa)) passos.push({ codigo: `P${passos.length + 1}`, tarefaId: tarefa.id, registroId: x.registro.id, passoId: x.passo.id, texto: x.passo.texto });
   const base: BaseDoDia = {
-    hoje, tarefas: comApelido, passos, contei, outras,
-    ref: refDosIds([hoje, ...comApelido.map((x) => x.tarefa.id), ...passos.map((p) => `${p.tarefaId}/${p.registroId}/${p.passoId}`)]),
+    hoje, momento, proximo, tarefas: comApelido, passos, contei, outras,
+    // o momento entra na conferência: a resposta da manhã não vale para o pedido da tarde, mesmo com a mesma lista
+    ref: refDosIds([hoje, ...(momento === "manha" ? [] : [momento]), ...comApelido.map((x) => x.tarefa.id), ...passos.map((p) => `${p.tarefaId}/${p.registroId}/${p.passoId}`)]),
     omitidas: todas.length - comApelido.length,
   };
 
@@ -212,46 +328,80 @@ export function promptDia(e: EntradaDoDia): PromptDoDia {
   });
   const temOQueAtualizar = contadas.length > 0 || !!outras;
   const agora = typeof e.agoraMin === "number" && e.agoraMin >= 0 && e.agoraMin < 24 * 60 ? ` Agora são ${emHora(e.agoraMin)}.` : "";
+  const deixados = momento === "manha" ? (e.deixado?.itens ?? []).filter((i) => apelidoDe(i.tarefaId)) : [];
 
-  const prompt = `Você é meu assistente de organização de trabalho. Estou começando o dia e quero duas coisas de você:
-1. ATUALIZAR: transformar o que eu conto abaixo em atualizações organizadas das minhas tarefas.
-2. PLANEJAR: dizer em que tarefas eu devo mexer hoje, em que ordem, o que fazer em cada uma e por quê.
-Você só PROPÕE: eu confiro tudo antes de valer.
-${quemSouEu()}Hoje é ${formatarData(hoje)} (${nomeDoDia(hoje)}).${agora}
-
-=== MEU DIA ===
-${diaNoPrompt(e.jornada, hoje, hoje, apelidoDe)}
-
-=== TAREFAS ABERTAS (${comApelido.length}${base.omitidas ? `; outras ${base.omitidas}, menos urgentes, ficaram de fora para caber` : ""}) ===
-${comApelido.map(({ apelido, tarefa }) => tarefaNoPrompt(apelido, tarefa, e.categorias.find((c) => c.id === tarefa.categoriaId), e.tarefas, apelidoDe, hoje)).join("\n") || "Nenhuma"}
-
-=== O QUE EU CONTEI ===
-${blocoContado.join("\n\n") || "Nada sobre uma tarefa em particular."}${outras ? `\n\n=== OUTRAS COISAS QUE ACONTECERAM ===\n${outras}` : ""}
-
-=== COMO ATUALIZAR ===
-${temOQueAtualizar
+  const secoes: string[] = [`=== MEU DIA ===\n${diaNoPrompt(e.jornada, hoje, hoje, apelidoDe)}`];
+  if (deixados.length && e.deixado)
+    secoes.push(`=== O QUE EU DEIXEI PARA HOJE AO FECHAR O DIA DE ${formatarData(e.deixado.data)} ===\n${deixados.map((i, n) => `${n + 1}. [${apelidoDe(i.tarefaId)}]${i.oQue ? ` ${curto(i.oQue, 200)}` : ""}`).join("\n")}`);
+  if (momento !== "manha") {
+    const feitos = linhasDoQueFoiFeito(montarFechamento({ tarefas: e.tarefas }, hoje, e.jornada.config.diasDeTrabalho).feitos);
+    secoes.push(`=== O PLANO DE HOJE ATÉ AGORA ===\n${planoNoPrompt(plano, e.tarefas, apelidoDe, hoje)}`);
+    secoes.push(`=== O QUE ESTÁ REGISTRADO DE HOJE ===\n${feitos.slice(0, 20).map((l) => curto(l, 240)).join("\n") || "Nada registrado ainda."}`);
+  }
+  if (momento === "fim") secoes.push(`=== O PRÓXIMO DIA DE TRABALHO ===\n${diaNoPrompt(e.jornada, proximo, hoje, apelidoDe)}`);
+  secoes.push(
+    `=== TAREFAS ABERTAS (${comApelido.length}${base.omitidas ? `; outras ${base.omitidas}, menos urgentes, ficaram de fora para caber` : ""}) ===\n${
+      comApelido.map(({ apelido, tarefa }) => tarefaNoPrompt(apelido, tarefa, e.categorias.find((c) => c.id === tarefa.categoriaId), e.tarefas, apelidoDe, hoje)).join("\n") || "Nenhuma"}`,
+  );
+  secoes.push(`=== O QUE EU CONTEI ===\n${blocoContado.join("\n\n") || "Nada sobre uma tarefa em particular."}${outras ? `\n\n=== OUTRAS COISAS QUE ACONTECERAM ===\n${outras}` : ""}`);
+  secoes.push(`=== COMO ATUALIZAR ===\n${temOQueAtualizar
     ? `- Uma atualização para cada tarefa de "O QUE EU CONTEI". O que estiver em "OUTRAS COISAS QUE ACONTECERAM" vai para a tarefa de que fala; se não der para saber qual é, deixe de fora.
 - "resumo" organiza o que eu contei: nada some e nada é acrescentado. Em tópicos quando for mais de um assunto.
 - "passos_concluidos": só os códigos [P...] dos passos que o que eu contei mostra que foram feitos. Na dúvida, não ponha.
 - "proximos_passos": só ações NOVAS que saem do que eu contei. Nunca repita um passo que já está em aberto.
 - "status": só quando o que eu contei mostra que mudou. Na dúvida, null.`
-    : `- Eu não contei nada desta vez: "atualizacoes" fica [].`}
+    : `- Eu não contei nada desta vez: "atualizacoes" fica [].`}`);
 
-=== COMO PLANEJAR ===
+  const prazoManda = (quando: string) => `- Prazo manda: o que vence ${quando} ou já venceu vem antes. Depois, prioridade (10 é a mais urgente).`;
+  if (momento === "manha")
+    secoes.push(`=== COMO PLANEJAR ===
 - No máximo ${MAX_ITENS_NO_PLANO} tarefas, na ordem em que devo fazer. Em dia com pouco tempo livre, 1 ou 2. Dia possível é melhor do que dia cheio.
 - Conte com o que eu acabei de contar: tarefa que terminou sai; tarefa que passou a esperar alguém só entra se houver o que eu faça hoje (cobrar, preparar o que vem depois).
-- Prazo manda: o que vence hoje ou já venceu vem antes. Depois, prioridade (10 é a mais urgente).
+${prazoManda("hoje")}
 - "o_que_fazer" é concreto e cabe no dia: parta dos meus passos em aberto quando houver.
 - "inicio" e "fim": um horário sugerido dentro da jornada, de agora em diante, sem bater com compromisso. Bloco "reservado para [T...]" é o horário que eu já separei para a tarefa: use. Sem como sugerir, null.
-- Tarefa que "já é foco de hoje" continua no plano, a não ser que haja motivo para sair (diga qual em "fica_para_depois").
-- O que alguém esperaria ver hoje e não coube vai para "fica_para_depois", com o motivo. Não precisa citar todas.
+- Tarefa que "já é foco de hoje" continua no plano, a não ser que haja motivo para sair (diga qual em "fica_para_depois").${deixados.length ? `\n- O que eu deixei para hoje ao fechar o dia anterior entra no plano, na ordem em que deixei, a não ser que o que eu contei agora ou um prazo mude isso.` : ""}
+- O que alguém esperaria ver hoje e não coube vai para "fica_para_depois", com o motivo. Não precisa citar todas.`);
+  else if (momento === "durante")
+    secoes.push(`=== COMO REPLANEJAR ===
+- "plano" é só o que falta do dia: de agora até o fim da jornada. O que já foi feito não volta.
+- No máximo ${MAX_ITENS_NO_PLANO} tarefas, na ordem em que devo fazer. Com pouco tempo sobrando, 1 ou 2.
+- Parta do plano que eu tinha: o que continua fazendo sentido fica. Se o que eu contei não muda nada, devolva o que falta do plano como está.
+- O que estava no plano e não cabe mais hoje vai para "fica_para_depois", com o motivo.
+- Conte com o que eu acabei de contar: tarefa que terminou sai; tarefa que passou a esperar alguém só fica se houver o que eu faça hoje (cobrar, preparar o que vem depois).
+${prazoManda("hoje")}
+- "o_que_fazer" é concreto e cabe no que falta do dia: parta dos meus passos em aberto quando houver.
+- "inicio" e "fim": um horário sugerido de agora em diante, dentro da jornada, sem bater com compromisso. Sem como sugerir, null.
+- "resumo" diz o que mudou no dia por causa do que aconteceu.`);
+  else
+    secoes.push(`=== COMO PREPARAR O PRÓXIMO DIA DE TRABALHO (${nomeDoDia(proximo)}, ${formatarData(proximo)}) ===
+- "amanha" é o que eu levo para o próximo dia de trabalho: no máximo ${MAX_ITENS_NO_PLANO} tarefas, na ordem em que devo fazer. Dia possível é melhor do que dia cheio.
+- O que ficou por fazer do plano de hoje e ainda faz sentido vem primeiro, a não ser que um prazo mande.
+- Conte com o que eu acabei de contar: tarefa que terminou não entra; tarefa que espera alguém só entra se houver o que eu faça (cobrar, preparar o que vem depois).
+${prazoManda("no próximo dia de trabalho")}
+- "o_que_fazer" é concreto: parta dos meus passos em aberto quando houver.
+- O que estava no plano de hoje, não foi feito e não vai para o próximo dia de trabalho vai para "fica_para_depois", com o motivo.
+
+=== COMO ESCREVER A DAILY ===
+- "fiz": o que eu fiz hoje, uma frase curta por assunto, a partir do que está registrado de hoje e do que eu contei. Frase de gente, não lista de registros.
+- "vou_fazer": o que vou fazer no próximo dia de trabalho, na ordem de "amanha".
+- "impedimentos": o que me trava (tarefa bloqueada, retorno que não veio), dizendo de quem depende. Sem nada, [].`);
+
+  const formato = momento === "fim"
+    ? FORMATO_DO_FIM
+    : FORMATO.replace("RESUMO", momento === "durante" ? "o que mudou no dia por causa do que aconteceu, em até 3 frases" : "o dia em até 3 frases: o que não pode escapar");
+  const prompt = `Você é meu assistente de organização de trabalho. ${ABERTURA[momento]}
+Você só PROPÕE: eu confiro tudo antes de valer.
+${quemSouEu()}Hoje é ${formatarData(hoje)} (${nomeDoDia(hoje)}).${agora}
+
+${secoes.join("\n\n")}
 
 Regras:
 - Responda em português do Brasil.
 - Use SOMENTE as tarefas e os passos acima, com os códigos exatamente como estão. Não invente tarefa, passo, pessoa, prazo nem compromisso.
 
 === FORMATO DA RESPOSTA ===
-${FORMATO.replace("REF", base.ref)}`;
+${formato.replace("REF", base.ref)}`;
   return { prompt, base };
 }
 
@@ -279,13 +429,20 @@ export interface AtualizacaoDoDia {
 
 export interface ItemDoPlanoLido { chave: string; tarefaId: string; oQue: string; porQue: string; inicio: string | null; fim: string | null }
 
+/** A daily que o Copilot escreve ao fechar o dia: frases, não registros. */
+export interface DailyDoCopilot { fiz: string[]; vouFazer: string[]; impedimentos: string[] }
+export const dailyTemAlgo = (d: DailyDoCopilot | null | undefined): d is DailyDoCopilot => !!d && d.fiz.length + d.vouFazer.length + d.impedimentos.length > 0;
+
 export interface LeituraDoDia {
   ok: boolean;
   erro: string;
   resumo: string;
   atualizacoes: AtualizacaoDoDia[];
+  /** De manhã e durante o dia, o plano de hoje. No fim do dia, o que vai para o próximo dia de trabalho (sem horário). */
   plano: ItemDoPlanoLido[];
   depois: { tarefaId: string; motivo: string }[];
+  /** Só no fim do dia: a daily. null quando não veio. */
+  daily: DailyDoCopilot | null;
   /** O que o Copilot avisou sobre o dia. */
   alertas: string[];
   /** O que o leitor deixou de fora ou não conseguiu conferir. */
@@ -301,13 +458,14 @@ const hora = (v: unknown): string | null => {
 
 /** Lê a resposta do dia. `base` é a foto do prompt; `agora` são as tarefas como estão: o que fechou ou mudou nesse meio tempo sai. */
 export function lerDia(resposta: string, base: BaseDoDia, agora: Tarefa[], prompt?: string): LeituraDoDia {
-  const falha = (erro: string): LeituraDoDia => ({ ok: false, erro, resumo: "", atualizacoes: [], plano: [], depois: [], alertas: [], avisos: [] });
-  const lido = lerRaiz(resposta, "dia", prompt);
+  const falha = (erro: string): LeituraDoDia => ({ ok: false, erro, resumo: "", atualizacoes: [], plano: [], depois: [], daily: null, alertas: [], avisos: [] });
+  const noFim = base.momento === "fim";
+  const lido = lerRaiz(resposta, noFim ? "fechar" : "dia", prompt);
   if (!lido.ok) return falha(lido.erro);
   const r = lido.raiz;
   const ref = linha(r.ref, 40);
   if (ref && ref !== base.ref)
-    return falha("Esta resposta foi feita para outra lista de tarefas ou para outro dia. Copie o prompt de novo, cole no Copilot e traga a resposta nova.");
+    return falha("Esta resposta foi feita para outra lista de tarefas, para outro dia ou para outro momento do dia. Copie o prompt de novo, cole no Copilot e traga a resposta nova.");
 
   const porApelido = new Map(base.tarefas.map((x) => [x.apelido, x.tarefa.id]));
   const deAgora = new Map(agora.filter((t) => STATUS_ABERTOS.includes(t.status)).map((t) => [t.id, t]));
@@ -380,7 +538,7 @@ export function lerDia(resposta: string, base: BaseDoDia, agora: Tarefa[], promp
   let foraDoPlano = 0;
   let demais = 0;
   const noPlano = new Set<string>();
-  for (const o of objetos(campo(r, ["plano", "plano_de_hoje", "foco", "hoje"]), 20)) {
+  for (const o of objetos(campo(r, noFim ? ["amanha", "amanhã", "proximo_dia", "para_amanha", "plano"] : ["plano", "plano_de_hoje", "foco", "hoje"]), 20)) {
     const tarefaId = idDe(campo(o, ["tarefa", "codigo", "id"]));
     if (!tarefaId) { foraDoPlano++; continue; }
     if (noPlano.has(tarefaId)) continue;
@@ -388,7 +546,8 @@ export function lerDia(resposta: string, base: BaseDoDia, agora: Tarefa[], promp
     noPlano.add(tarefaId);
     let inicio = hora(campo(o, ["inicio", "início", "de"]));
     let fim = hora(campo(o, ["fim", "ate", "até"]));
-    if (!inicio || !fim || emMinutos(fim) <= emMinutos(inicio)) { inicio = null; fim = null; }
+    // o que vai para o próximo dia não tem horário: a rotina dele ainda vai ser montada
+    if (noFim || !inicio || !fim || emMinutos(fim) <= emMinutos(inicio)) { inicio = null; fim = null; }
     plano.push({ chave: `p:${tarefaId}`, tarefaId, oQue: linha(campo(o, ["o_que_fazer", "oQueFazer", "acao", "fazer"]), 400), porQue: linha(campo(o, ["por_que", "porque", "motivo"]), 300), inicio, fim });
   }
   const depois = objetos(campo(r, ["fica_para_depois", "depois", "adiar"]), 40)
@@ -400,13 +559,24 @@ export function lerDia(resposta: string, base: BaseDoDia, agora: Tarefa[], promp
   if (semTarefa) avisos.push(n(semTarefa, "1 atualização citava uma tarefa que não está na lista ou que já foi fechada: ficou de fora.", "N atualizações citavam tarefas que não estão na lista ou que já foram fechadas: ficaram de fora."));
   if (inventadas) avisos.push(n(inventadas, "1 atualização era de uma tarefa de que você não contou nada: ficou de fora.", "N atualizações eram de tarefas de que você não contou nada ou vieram repetidas: ficaram de fora."));
   if (passosDeOutra) avisos.push(n(passosDeOutra, "1 passo marcado como concluído era de outra tarefa: ficou de fora.", "N passos marcados como concluídos eram de outras tarefas: ficaram de fora."));
-  if (foraDoPlano) avisos.push(n(foraDoPlano, "1 item do plano citava uma tarefa que não está na lista ou que já foi fechada: ficou de fora.", "N itens do plano citavam tarefas que não estão na lista ou que já foram fechadas: ficaram de fora."));
-  if (demais) avisos.push(`O plano veio com mais de ${MAX_ITENS_NO_PLANO} tarefas: ficaram as ${MAX_ITENS_NO_PLANO} primeiras.`);
+  const oPlano = noFim ? "do próximo dia" : "do plano";
+  if (foraDoPlano) avisos.push(n(foraDoPlano, `1 item ${oPlano} citava uma tarefa que não está na lista ou que já foi fechada: ficou de fora.`, `N itens ${oPlano} citavam tarefas que não estão na lista ou que já foram fechadas: ficaram de fora.`));
+  if (demais) avisos.push(`${noFim ? "A lista do próximo dia" : "O plano"} veio com mais de ${MAX_ITENS_NO_PLANO} tarefas: ficaram as ${MAX_ITENS_NO_PLANO} primeiras.`);
   const faltaram = Object.keys(base.contei).filter((id) => deAgora.has(id) && !comAtualizacao.has(id)).length;
   if (faltaram) avisos.push(n(faltaram, "O Copilot não devolveu a atualização de 1 tarefa de que você contou algo. O que você escreveu continua guardado na tela.", "O Copilot não devolveu a atualização de N tarefas de que você contou algo. O que você escreveu continua guardado na tela."));
-  if (!atualizacoes.length && !plano.length)
-    return falha(avisos.length ? `Não sobrou nada para aplicar. ${avisos.join(" ")}` : "A resposta não trouxe nem atualização nem plano. Peça ao Copilot para seguir o formato do prompt e cole de novo.");
-  return { ok: true, erro: "", resumo: paragrafo(r.resumo, 900), atualizacoes, plano, depois, alertas: textos(campo(r, ["avisos", "riscos", "alertas"]), 8, 300), avisos };
+  let daily: DailyDoCopilot | null = null;
+  if (noFim) {
+    const d = obj(r.daily) ?? {};
+    daily = {
+      fiz: textos(campo(d, ["fiz", "o_que_fiz", "feito"]), 12, 300),
+      vouFazer: textos(campo(d, ["vou_fazer", "vouFazer", "o_que_vou_fazer", "amanha"]), 12, 300),
+      impedimentos: textos(campo(d, ["impedimentos", "bloqueios"]), 8, 300),
+    };
+    if (!dailyTemAlgo(daily)) daily = null;
+  }
+  if (!atualizacoes.length && !plano.length && !daily)
+    return falha(avisos.length ? `Não sobrou nada para aplicar. ${avisos.join(" ")}` : `A resposta não trouxe nem atualização nem ${noFim ? "o que levar para o próximo dia" : "plano"}. Peça ao Copilot para seguir o formato do prompt e cole de novo.`);
+  return { ok: true, erro: "", resumo: paragrafo(r.resumo, 900), atualizacoes, plano, depois, daily, alertas: textos(campo(r, ["avisos", "riscos", "alertas"]), 8, 300), avisos };
 }
 
 // ---------- 5. aplicar ----------
@@ -428,7 +598,9 @@ export function passosQueJaEstao(t: Tarefa, a: AtualizacaoDoDia, pessoas: Pessoa
   return separarPassosNovos(t, a.passos, pessoas).jaExistiam.map((p) => p.chave);
 }
 
-export const tituloDaAtualizacao = (a: AtualizacaoDoDia) => a.titulo || "Atualização ao começar o dia";
+const QUANDO: Record<MomentoDoDia, string> = { manha: "ao começar o dia", durante: "durante o dia", fim: "ao fechar o dia" };
+
+export const tituloDaAtualizacao = (a: AtualizacaoDoDia, momento: MomentoDoDia = "manha") => a.titulo || `Atualização ${QUANDO[momento]}`;
 
 /**
  * A tarefa com a atualização: um registro "atividade" de hoje (as anotações são o que o usuário escreveu, o resumo
@@ -436,11 +608,11 @@ export const tituloDaAtualizacao = (a: AtualizacaoDoDia) => a.titulo || "Atualiz
  * marcou, a mudança de status (com de quem se espera, quando é "aguardando").
  */
 export function comAtualizacaoDoDia(
-  t: Tarefa, a: AtualizacaoDoDia, escolhas: EscolhasDaAtualizacao, contei: string, pessoas: Pessoa[] = [], hoje = hojeISO(), agora = agoraISO(),
+  t: Tarefa, a: AtualizacaoDoDia, escolhas: EscolhasDaAtualizacao, contei: string, pessoas: Pessoa[] = [], hoje = hojeISO(), agora = agoraISO(), momento: MomentoDoDia = "manha",
 ): Tarefa {
   const { entram } = separarPassosNovos(t, a.passos.filter((p) => escolhas.passos.includes(p.chave)), pessoas);
   const registro: Registro = normalizarRegistro({
-    id: novoId("r"), tipo: "atividade", data: hoje, titulo: tituloDaAtualizacao(a),
+    id: novoId("r"), tipo: "atividade", data: hoje, titulo: tituloDaAtualizacao(a, momento),
     anotacoes: textoContado(contei, MAX_OUTRAS_COISAS), resumoIA: a.resumo,
     decisoes: a.decisoes.map((x) => `- ${x}`).join("\n"), impedimentos: a.impedimentos.join("\n"),
     proximosPassos: entram.map((p) => normalizarPasso({ id: novoId("p"), texto: p.texto, feito: false, ...(p.responsavel ? { responsavel: p.responsavel } : {}), prazo: p.prazo })),
@@ -449,14 +621,20 @@ export function comAtualizacaoDoDia(
   let nova: Tarefa = { ...t, registros: [...t.registros, registro] };
   for (const c of a.concluidos) if (escolhas.concluidos.includes(c.chave)) nova = comPassoAlternado(nova, c.registroId, c.passoId, true);
   if (escolhas.status && a.status && a.status !== t.status) {
-    nova = aplicarStatus(nova, a.status, t, "Atualizado ao começar o dia, pelo que você contou.");
+    nova = aplicarStatus(nova, a.status, t, `Atualizado ${QUANDO[momento]}, pelo que você contou.`);
     if (a.status === "aguardando" && a.esperando) nova = comEspera(nova, a.esperando);
   }
   return nova;
 }
 
-/** A tarefa como foco de hoje. Tarefa fechada (o usuário acabou de concluir pela atualização) não vira foco. */
-export const comFocoDoPlano = (t: Tarefa, hoje = hojeISO()): Tarefa => (STATUS_ABERTOS.includes(t.status) && t.focoEm !== hoje ? comFocoEm(t, hoje) : t);
+/**
+ * A tarefa como foco do dia do plano: hoje, ou o próximo dia de trabalho quando o dia está sendo fechado (o mesmo
+ * "levar para amanhã" do fechamento de sempre). Tarefa fechada (o usuário acabou de concluir pela atualização) não vira foco.
+ */
+export const comFocoDoPlano = (t: Tarefa, dia = hojeISO()): Tarefa => (STATUS_ABERTOS.includes(t.status) && t.focoEm !== dia ? comFocoEm(t, dia) : t);
+
+/** A tarefa fora do foco de hoje: é o que acontece com o que estava no plano e não cabe mais no dia. */
+export const semFocoDeHoje = (t: Tarefa, hoje = hojeISO()): Tarefa => (t.focoEm === hoje ? comFocoEm(t, null) : t);
 
 // ---------- 6. o plano guardado no navegador ----------
 
@@ -467,6 +645,8 @@ export interface PlanoDoDia {
   /** O dia do plano (AAAA-MM-DD). No dia seguinte ele deixa de valer. */
   data: string;
   feitoEm: string;
+  /** Quando o plano foi refeito no meio do dia (3.37). Sem replanejar, o campo não existe. */
+  refeitoEm?: string;
   resumo: string;
   alertas: string[];
   itens: ItemDoPlanoDoDia[];
@@ -480,6 +660,55 @@ export function planoAplicado(l: LeituraDoDia, base: BaseDoDia, aplicados: reado
     itens: aplicados.map((i) => ({ tarefaId: i.tarefaId, oQue: i.oQue, porQue: i.porQue, inicio: i.inicio, fim: i.fim })),
     depois: l.depois,
   };
+}
+
+// ---------- o plano refeito no meio do dia (3.37) ----------
+
+export interface SaidaDoPlano { chave: string; tarefaId: string; motivo: string }
+
+export interface Replanejamento {
+  /** Itens do plano de antes cuja tarefa já foi concluída: continuam no plano, como feitas. */
+  feitas: ItemDoPlanoDoDia[];
+  /** Itens de antes ainda por fazer que o plano novo não traz: saem do foco de hoje, se o usuário deixar marcado. */
+  saem: SaidaDoPlano[];
+}
+
+/** O que acontece com o plano que existia quando chega um plano novo para o resto do dia. */
+export function replanejamento(antes: PlanoDoDia | null, l: Pick<LeituraDoDia, "plano" | "depois">, tarefas: Tarefa[], hoje: string): Replanejamento {
+  const feitas: ItemDoPlanoDoDia[] = [];
+  const saem: SaidaDoPlano[] = [];
+  // sem plano novo na resposta, ninguém sai: a resposta só trouxe atualizações
+  for (const item of l.plano.length ? antes?.itens ?? [] : []) {
+    const s = situacaoNoPlano(tarefas.find((t) => t.id === item.tarefaId), hoje);
+    if (s === "feita") feitas.push(item);
+    else if (s === "a_fazer" && !l.plano.some((p) => p.tarefaId === item.tarefaId))
+      saem.push({ chave: `x:${item.tarefaId}`, tarefaId: item.tarefaId, motivo: l.depois.find((d) => d.tarefaId === item.tarefaId)?.motivo ?? "" });
+  }
+  return { feitas, saem };
+}
+
+/**
+ * O plano de hoje depois de replanejar: o que já foi feito continua (como feito), depois vêm os itens novos que o
+ * usuário deixou marcados, depois o que era do plano, continua por fazer e ele não deixou sair. O que saiu vai
+ * para "fica para depois", com o motivo. A hora em que o dia começou continua a do plano de antes.
+ */
+export function planoRefeito(
+  antes: PlanoDoDia | null, l: LeituraDoDia, base: BaseDoDia, novos: readonly ItemDoPlanoLido[], saem: readonly SaidaDoPlano[], tarefas: Tarefa[], agora = agoraISO(),
+): PlanoDoDia {
+  const novo = planoAplicado(l, base, novos, agora);
+  if (!antes || antes.data !== base.hoje) return novo;
+  const entrou = new Set(novo.itens.map((i) => i.tarefaId));
+  const saiu = new Set(saem.map((x) => x.tarefaId));
+  const situacao = (i: ItemDoPlanoDoDia) => situacaoNoPlano(tarefas.find((t) => t.id === i.tarefaId), base.hoje);
+  const feitas = antes.itens.filter((i) => !entrou.has(i.tarefaId) && situacao(i) === "feita");
+  const ficaram = antes.itens.filter((i) => !entrou.has(i.tarefaId) && !saiu.has(i.tarefaId) && situacao(i) === "a_fazer");
+  const itens = [...feitas, ...novo.itens, ...ficaram].slice(0, 12);
+  const noPlano = new Set(itens.map((i) => i.tarefaId));
+  const depois = [...saem.map((x) => ({ tarefaId: x.tarefaId, motivo: x.motivo })), ...novo.depois, ...antes.depois]
+    .filter((d) => !noPlano.has(d.tarefaId))
+    .filter((d, i, a) => a.findIndex((y) => y.tarefaId === d.tarefaId) === i)
+    .slice(0, 40);
+  return { ...novo, feitoEm: antes.feitoEm || agora, refeitoEm: agora, resumo: novo.resumo || antes.resumo, itens, depois };
 }
 
 /** O que foi lido do navegador é entrada não confiável: data de verdade, ids no formato do app, horas válidas, tetos. Forma torta = sem plano. */
@@ -499,8 +728,9 @@ export function normalizarPlanoDoDia(v: unknown): PlanoDoDia | null {
     .filter((x) => x.tarefaId)
     .filter((x, i, a) => a.findIndex((y) => y.tarefaId === x.tarefaId) === i);
   if (!itens.length) return null;
+  const refeitoEm = linha(o.refeitoEm, 40);
   return {
-    v: 1, data: o.data, feitoEm: linha(o.feitoEm, 40), resumo: paragrafo(o.resumo, 900),
+    v: 1, data: o.data, feitoEm: linha(o.feitoEm, 40), ...(refeitoEm ? { refeitoEm } : {}), resumo: paragrafo(o.resumo, 900),
     alertas: lista(o.alertas, 8).map((x) => linha(x, 300)).filter(Boolean),
     itens,
     depois: lista(o.depois, 40).map(obj).filter((x): x is Objeto => !!x).map((x) => ({ tarefaId: id(x.tarefaId), motivo: linha(x.motivo, 300) })).filter((x) => x.tarefaId),

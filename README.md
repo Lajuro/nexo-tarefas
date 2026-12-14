@@ -82,6 +82,18 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.37: o Assistente durante o dia e no fim dele
+
+Na 3.36 o Assistente servia para **começar** o dia. Agora ele acompanha o dia inteiro, com o mesmo gesto de sempre (contar, levar um prompt ao Copilot, conferir e aplicar) em três momentos:
+
+- **Aconteceu uma coisa.** No plano de hoje há um campo "Aconteceu uma coisa?". Escreva a novidade ("a reunião das 15h caiu", "o squad pediu a revisão para hoje") e clique em **Levar ao Copilot**. Em cada tarefa do plano há também **Contar novidade**. O Copilot devolve a atualização da tarefa e o **resto do dia** refeito: o que já foi feito continua no plano, e o que não cabe mais aparece em **Sai do plano de hoje**, com o motivo, já marcado. Desmarque o que quiser manter.
+- **Fechar o dia.** O botão **Fechar o dia** do Assistente agora passa pelo Copilot. O Nexo pergunta primeiro pelas tarefas que eram seu foco e ficaram sem registro (é o que, amanhã, apareceria como "foi foco ontem e não teve registro"). A resposta traz as atualizações, o que fica **para amanhã** (o próximo dia de trabalho: sexta deixa para segunda), com o motivo, e a **daily** pronta: o que fiz, o que vou fazer, impedimentos. Aplicado, a tela vira o **dia fechado**, com **Copiar daily**. Fechou cedo demais? **Reabrir o dia**.
+- **A manhã seguinte.** Ao abrir o Assistente, o cartão **Você deixou para hoje** mostra o que foi deixado. **Começar com este plano** monta o dia na hora, sem Copilot. Se algo mudou desde ontem, conte e leve ao Copilot como sempre: ele parte do que você deixou. A daily de ontem fica à mão para a reunião.
+
+O que continua igual: **nada muda antes de você aplicar**, concluir passo e mudar status vêm desmarcados, um Desfazer volta tudo, e o que você escreveu vai inteiro para as anotações do registro. O fechamento sem Copilot (`Shift D`) continua existindo, e os dois se apontam. Na paleta (`Ctrl K`): "Aconteceu uma coisa" e "Fechar o dia com o Copilot".
+
+O resumo e a daily do fechamento ficam guardados no navegador; o que importa (os registros e o foco do dia seguinte) vai para a pasta de dados, como tudo.
+
 ## 3.36: Assistente, a tela para começar o dia com o Copilot
 
 Uma tela nova no menu, logo depois de Hoje (atalho `G` e depois `B`). A ideia: você abre o Nexo de manhã, conta o que mudou, leva **um prompt só** ao Copilot e volta com as tarefas atualizadas e o dia planejado. Sem API, como tudo no Nexo: copiar, colar, conferir.

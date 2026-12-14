@@ -296,7 +296,11 @@ export function apagarDestravarPendente(tarefaId: string) {
 // aconteceram, as tarefas que o usuário escolheu contar e a resposta colada. O usuário escreve, vai ao Copilot
 // e volta; se a aba fechar no meio, o texto volta ao reabrir a tela. Cada frase some quando vira registro (ou
 // quando é apagada); o resto fica até 14 dias. Entrada não confiável: só texto, com teto, e ids no formato do app.
+// Desde a 3.37 o mesmo rascunho serve aos três momentos do dia (manhã, durante, fim): as frases valem em qualquer
+// um, mas a resposta colada é de um prompt só, e por isso o rascunho diz de que momento ela é.
 const CHAVE_DO_DIA = "nexo:assistente-dia";
+const MOMENTOS_DO_RASCUNHO = ["manha", "durante", "fim"] as const;
+export type MomentoDoRascunho = (typeof MOMENTOS_DO_RASCUNHO)[number];
 const MAX_FRASE_DO_DIA = 1500;
 const MAX_OUTRAS_DO_DIA = 4000;
 const MAX_TAREFAS_NO_RASCUNHO = 60;
@@ -309,9 +313,11 @@ export interface DiaPendente {
   escolhidas: string[];
   outras: string;
   resposta: string;
+  /** De que momento do dia é a resposta colada (lista fechada; qualquer outra coisa lida do navegador vira "manha"). */
+  momento: MomentoDoRascunho;
 }
 
-export const DIA_PENDENTE_VAZIO: DiaPendente = { textos: {}, escolhidas: [], outras: "", resposta: "" };
+export const DIA_PENDENTE_VAZIO: DiaPendente = { textos: {}, escolhidas: [], outras: "", resposta: "", momento: "manha" };
 
 const diaTemAlgo = (v: DiaPendente) => !!v.outras.trim() || !!v.resposta.trim() || v.escolhidas.length > 0 || Object.values(v.textos).some((t) => t.trim());
 
@@ -333,7 +339,8 @@ export function lerDiaPendente(): DiaPendente {
       if (ID_DE_TAREFA.test(id) && t.trim()) textos[id] = t;
     }
     const escolhidas = (Array.isArray(x.escolhidas) ? x.escolhidas : []).filter((id): id is string => typeof id === "string" && ID_DE_TAREFA.test(id)).slice(0, MAX_TAREFAS_NO_RASCUNHO);
-    return { textos: { ...textos }, escolhidas: [...new Set(escolhidas)], outras: texto(x.outras, MAX_OUTRAS_DO_DIA), resposta: texto(x.resposta, MAX_RESPOSTA_GUARDADA) };
+    const momento = (MOMENTOS_DO_RASCUNHO as readonly unknown[]).includes(x.momento) ? (x.momento as MomentoDoRascunho) : "manha";
+    return { textos: { ...textos }, escolhidas: [...new Set(escolhidas)], outras: texto(x.outras, MAX_OUTRAS_DO_DIA), resposta: texto(x.resposta, MAX_RESPOSTA_GUARDADA), momento };
   } catch {
     return DIA_PENDENTE_VAZIO;
   }
@@ -349,6 +356,7 @@ export function gravarDiaPendente(v: DiaPendente): boolean {
     for (const [id, t] of Object.entries(v.textos).slice(0, MAX_TAREFAS_NO_RASCUNHO)) if (ID_DE_TAREFA.test(id) && t.trim()) textos[id] = t.slice(0, MAX_FRASE_DO_DIA);
     localStorage.setItem(CHAVE_DO_DIA, JSON.stringify({
       em: agoraISO(), textos, escolhidas: v.escolhidas.slice(0, MAX_TAREFAS_NO_RASCUNHO), outras: v.outras.slice(0, MAX_OUTRAS_DO_DIA), resposta: v.resposta.slice(0, MAX_RESPOSTA_GUARDADA),
+      momento: (MOMENTOS_DO_RASCUNHO as readonly unknown[]).includes(v.momento) ? v.momento : "manha",
     }));
     return true;
   } catch {
