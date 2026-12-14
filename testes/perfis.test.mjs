@@ -39,7 +39,7 @@ function teste(nome, fn) {
 }
 
 // Os itens do menu, na ordem original (o mesmo que components/shell/navegacao.ts monta).
-const HREFS = ["/", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/prompts", "/categorias", "/pessoas", "/links", "/acompanhar", "/radar", "/diario", "/decisoes", "/revisao", "/relatorios", "/conquistas"];
+const HREFS = ["/", "/assistente", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/prompts", "/categorias", "/pessoas", "/links", "/acompanhar", "/radar", "/diario", "/decisoes", "/revisao", "/relatorios", "/conquistas"];
 const padrao = P.ARRANJO_PADRAO;
 const com = (parte) => P.normalizarArranjo({ ...padrao, ...parte, moldura: { ...padrao.moldura, ...parte.moldura }, hoje: { ...padrao.hoje, ...parte.hoje } });
 const E0 = P.ESTADO_INICIAL;
@@ -77,7 +77,7 @@ teste("arranjoVivo: monta o arranjo das preferências vivas e deixa de fora o qu
 teste("mesmoArranjo: compara pelo que se vê (ordem efetiva e escondidos como conjunto)", () => {
   // ordem vazia e a ordem padrão escrita por extenso são a mesma tela
   assert.equal(P.mesmoArranjo(padrao, com({ moldura: { ordem: [...HREFS] } }), HREFS), true);
-  assert.equal(P.mesmoArranjo(padrao, com({ moldura: { ordem: ["/", "/tarefas"] } }), HREFS), true);
+  assert.equal(P.mesmoArranjo(padrao, com({ moldura: { ordem: ["/", "/assistente"] } }), HREFS), true);
   assert.equal(P.mesmoArranjo(padrao, com({ moldura: { ordem: ["/tarefas", "/"] } }), HREFS), false);
   // a ordem em que escondeu não importa; item que não existe mais no menu também não
   const a = com({ moldura: { ocultos: ["/links", "/pessoas"], ferramentasOcultas: ["foco", "agenda"] }, hoje: { ocultos: ["semana", "captura"] } });

@@ -17,6 +17,7 @@ app/
   tarefas/[id]/reuniao/page.tsx  modo reunião: pauta, captura e ata
   categorias/             lista de categorias com a aba Tags (?aba=tags) e página de cada categoria ([id])
   pendencias/page.tsx     passos em aberto
+  assistente/page.tsx     Assistente (3.36): começar o dia com o Copilot (o que mudou, um prompt só, prévia) e, depois, o plano de hoje
   notas/page.tsx          bloco de notas (folhas abertas e arquivadas)
   rotina/page.tsx         rotina: o dia em blocos, o ponto com a hora de sair e o banco de horas
   diario/page.tsx         diário: o que aconteceu dia a dia, com mapa de atividade
@@ -127,9 +128,12 @@ components/
                           Timeline.tsx (a linha do tempo, com os cards que recolhem e os ícones do que têm dentro) e ExibicaoDaLinha.tsx (o botão e o balão de como mostrar os registros; 3.31);
                           Passos.tsx (3.34: um passo editável no lugar, com o texto, o responsável e o menu; o campo de passo solto e os descartados do registro) e PassosRepetidos.tsx (3.19)
   assistentes/            assistentes do Copilot (3.35): Janela (JanelaDoAssistente: a janela comum, com copiar o prompt, colar a resposta e a prévia;
-                          GrupoDaPrevia, ItemDaPrevia, MotivoDoCopilot, useMarcadas, useAplicarEmTarefas), Limpar (JanelaLimpar), Destravar (JanelaDestravar),
+                          GrupoDaPrevia, ItemDaPrevia, MotivoDoCopilot, useMarcadas, useAplicarEmTarefas; desde a 3.36, PassosDoCopilot e PreviaDoAssistente, as duas metades fora da janela), Limpar (JanelaLimpar), Destravar (JanelaDestravar),
                           Semana (JanelaSemana, JanelaPlano, usePlanoDaSemana), Quebrar (JanelaQuebrar), evento.ts (pedirAssistente) e
                           Assistentes (o anfitrião, montado no Shell, que abre a janela pedida de qualquer tela)
+  assistente/             tela Assistente (3.36): ComecarODia (as três etapas: o que mudou, levar ao Copilot, a prévia com Atualizações e Plano de hoje),
+                          PlanoDeHoje (o plano aplicado: próxima ação, cada tarefa com o que fazer, o horário e os passos; o que ainda pede atualização) e
+                          plano.ts (usePlanoDoDia, useRascunhoDoDia)
   perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
@@ -167,7 +171,7 @@ lib/
   personalizacao.ts       levar a personalização para outro computador: textoDaPersonalizacao e lerPersonalizacao (funções puras)
   moldura.ts              barra lateral e barra superior do jeito do usuário: useMoldura(), useRecentes(), abrirPersonalizar()
   prompts.ts              prompts do Copilot e parser da resposta
-  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e dos prompts, valores preenchidos dos prompts, reunião em andamento e o que foi escrito no Destravar (3.35) (localStorage, só cliente)
+  rascunhos.ts            rascunho automático do editor de registro, texto pendente das folhas e dos prompts, valores preenchidos dos prompts, reunião em andamento, o que foi escrito no Destravar (3.35) e o que foi contado ao começar o dia (3.36) (localStorage, só cliente)
   paginas.ts              documentação: árvore de páginas, ordem de leitura, sumário, busca por seção, modelos de página (funções puras)
   grafo.ts                mapa das páginas: montarGrafo (nós e ligações), disporGrafo (posições, determinístico) e vizinhosDe (funções puras)
   fechamento.ts           fechamento do dia e daily: montarFechamento, dailyDoFechamento, dailyDaManha, proximoDiaDeTrabalho (funções puras)
@@ -199,6 +203,7 @@ lib/
   destravar.ts            destravar (3.35): promptDestravar, lerDestravar, comDestravado (etapas no checklist, passos e o registro "Destravar: ..."), assuntosDoDestravar
   semana.ts               planejar a semana (3.35): diasParaPlanejar, promptSemana, lerSemana, comFocoPlanejado, planoAplicado, normalizarPlanoDaSemana, doPlano, textoDoPlano
   quebrar.ts              quebrar a tarefa (3.35): promptQuebrar, lerQuebra, quebraDaTarefa (as tarefas novas, os passos movidos e o que muda na original)
+  dia.ts                  começar o dia (3.36): oQueConferir (o que parece desatualizado, sem IA), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, planoAplicado, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
   resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
   reuniao.ts              modo reunião: montarPauta, normalizarReuniao, registroDaReuniao, comReuniao, textoDaPauta, textoDaAta (funções puras)
@@ -278,6 +283,7 @@ testes/tempo-status.test.mjs testes do tempo em cada status e da média de esper
 testes/resumo-periodo.test.mjs testes do resumo do período e do roteiro do 1:1 (node testes/resumo-periodo.test.mjs)
 testes/panorama.test.mjs  testes do panorama da tarefa (node testes/panorama.test.mjs)
 testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): prompt, leitura do JSON colado e o que cada um grava, mais o passo movido e o plano da semana (node testes/assistentes.test.mjs)
+testes/dia.test.mjs       testes do começar o dia (3.36): o que conferir, o prompt, a leitura do JSON colado, o que é gravado em cada tarefa e o plano de hoje (node testes/dia.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
 testes/posicao-da-lista.test.mjs testes de onde uma lista presa a um campo abre (embaixo, em cima, altura que cabe, nunca some)
 testes/listas.cjs         listas de seleção que aparecem inteiras: abre cada tela e janela em 1366x768, abre cada seletor, menu, balão, campo com

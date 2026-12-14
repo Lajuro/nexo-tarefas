@@ -6,7 +6,7 @@
 
 import { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, AlarmClockOff, ArrowUpRight, CalendarClock, CalendarX, FileText, MessagesSquare, Printer, Copy, Ellipsis, Gauge, Hourglass, LayoutTemplate, Merge, MessageSquareReply, Check, UserPlus, Pin, PinOff, Presentation, Target, Timer, Trash2, Folder } from "lucide-react";
+import { AlarmClock, AlarmClockOff, ArrowUpRight, CalendarClock, CalendarX, FileText, MessagesSquare, Printer, Copy, Ellipsis, Eye, Gauge, Hourglass, LayoutTemplate, Merge, MessageSquareReply, Check, UserPlus, Pin, PinOff, Presentation, Target, Timer, Trash2, Folder } from "lucide-react";
 import { useNexo } from "./Provider";
 import { useConfirmar } from "./Raiz";
 import { pedirJuntarTarefa } from "./MoverEJuntar";
@@ -19,7 +19,7 @@ import { DURACOES, iniciarSessao } from "@/components/shell/SessaoFoco";
 import { Button } from "@/components/ui/button";
 import * as M from "@/components/ui/menu";
 import { somarDias } from "@/components/ui/data";
-import { aplicarStatus, comFixada, comFoco, comLembrete, ehFocoHoje } from "@/lib/acoes";
+import { aplicarStatus, comConferida, comFixada, comFoco, comLembrete, ehFocoHoje } from "@/lib/acoes";
 import { esperasDe } from "@/lib/espera";
 import { aberta } from "@/lib/lembretes";
 import { STATUS, Status, Tarefa, dataCurta, hojeISO, nomeStatus } from "@/lib/tipos";
@@ -56,6 +56,8 @@ export function useAcoesTarefa() {
       const ligar = !t.fixada;
       await atualizarComVolta(t.id, (x) => comFixada(x, ligar), ligar ? "Fixada na barra lateral." : "Saiu das fixadas.");
     },
+    /** "Nada mudou" (3.36): olhei a tarefa e ela continua como está. Os avisos de "sem movimento" contam de hoje. */
+    conferir: (t: Tarefa) => atualizarComVolta(t.id, (x) => comConferida(x), `“${encurtar(t.titulo)}” conferida: nada mudou.`),
     lembrarEm: async (t: Tarefa, data: string | null) => {
       await atualizarComVolta(t.id, (x) => comLembrete(x, data), data ? `Vou te lembrar em ${dataCurta(data)}.` : "Lembrete removido.");
     },
@@ -135,6 +137,11 @@ function Itens({ t, k, semAbrir, aoExcluir }: { t: Tarefa; k: Kit; semAbrir?: bo
       {aberta(t) && (
         <k.Item onSelect={() => a.abrirReuniao(t)}>
           <Presentation /> Modo reunião
+        </k.Item>
+      )}
+      {aberta(t) && t.conferidaEm !== hoje && (
+        <k.Item data-acao="conferir" onSelect={() => a.conferir(t)}>
+          <Eye /> Nada mudou (conferida hoje)
         </k.Item>
       )}
       <k.Item onSelect={() => a.alternarFixada(t)}>

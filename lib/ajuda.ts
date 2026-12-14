@@ -58,6 +58,22 @@ export const AJUDA: AjudaDaTela[] = [
     atalhos: [],
   },
   {
+    rota: "/assistente", titulo: "Assistente",
+    paraQue: "O dia guiado pelo Copilot. De manhã você conta o que mudou nas tarefas, leva um prompt só e volta com as tarefas atualizadas e o plano de hoje.",
+    como: [
+      "Em O que mudou, o app lista as tarefas que parecem desatualizadas. Escreva uma frase em cada uma que andou.",
+      "Nada mudou marca a tarefa como conferida hoje, sem criar registro: os avisos de parada voltam a contar de hoje. Concluí fecha a tarefa ali mesmo.",
+      "Levar ao Copilot monta um prompt com o que você contou, as tarefas abertas e a rotina de hoje. Copie, cole no Copilot e cole a resposta de volta.",
+      "Confira a prévia: cada atualização vira um registro na tarefa e as tarefas do plano viram o foco de hoje. Concluir passo e mudar status, só o que você marcar.",
+      "Depois de aplicar, a tela mostra o plano na ordem, com os passos de cada tarefa e o horário sugerido, que vira bloco da rotina com um clique.",
+    ],
+    mostrar: [
+      { rotulo: "Em que momento o dia está", alvo: { rota: "/assistente", seletor: "[data-slot=momento-do-dia], [data-slot=assistente]", titulo: "O momento do dia", texto: "Antes de começar o dia, a tela mostra as três etapas: o que mudou, o Copilot, conferir e aplicar. Depois de aplicar, mostra o plano de hoje, e Atualizar e replanejar volta às etapas." } },
+      { rotulo: "O perfil de uso", alvo: PERFIL },
+    ],
+    atalhos: [],
+  },
+  {
     rota: "/tarefas", titulo: "Tarefas",
     paraQue: "Todas as tarefas, com filtros, ordenação e três visões: grade, lista e quadro por status.",
     como: [
@@ -332,6 +348,8 @@ export const GLOSSARIO: { termo: string; explicacao: string }[] = [
   { termo: "Pendências", explicacao: "A lista de todos os passos em aberto. É uma tela e também um painel na página da tarefa." },
   { termo: "Panorama da IA", explicacao: "O resumo da tarefa feito pelo Copilot: saúde, situação, pendências, riscos, sugestões de passo e a mensagem para o gestor." },
   { termo: "Checklist", explicacao: "O como fazer da tarefa: as etapas que você mesmo segue, na ordem. Não tem responsável nem prazo, e não entra em Pendências." },
+  { termo: "Conferida hoje", explicacao: "Você olhou a tarefa e nada mudou. Não cria registro: só faz os avisos de tarefa parada voltarem a contar de hoje." },
+  { termo: "Plano de hoje", explicacao: "As tarefas do dia na ordem combinada com o Copilot no Assistente, com o que fazer em cada uma. As tarefas do plano são o foco de hoje." },
   { termo: "Foco de hoje", explicacao: "As poucas tarefas que você escolheu para o dia. No dia seguinte deixam de ser foco sozinhas." },
   { termo: "Próxima ação", explicacao: "A coisa a fazer agora, escolhida pelo app por uma ordem fixa. Você pode dispensar com \"Agora não\"." },
   { termo: "Lembrete de voltar", explicacao: "Uma data para a tarefa voltar a aparecer em \"Precisa de você\"." },

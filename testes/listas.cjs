@@ -152,11 +152,21 @@ function contextos(d) {
   const pagina = (d.paginas?.items ?? [])[0];
   const evento = (nome, detalhe) => async (pg) => { await pg.evaluate(([n, x]) => window.dispatchEvent(new CustomEvent(n, { detail: x })), [nome, detalhe]); await pg.locator("[role=dialog]").first().waitFor(); };
   const tela = (rota, escopo = "main") => ({ rota, escopo });
+  // o plano de hoje do Assistente é preferência do navegador: põe (ou tira) e recarrega a tela
+  const planoDoDia = (plano) => async (pg) => {
+    await pg.evaluate((p) => { if (p) localStorage.setItem("nexo:planoDoDia", JSON.stringify(p)); else localStorage.removeItem("nexo:planoDoDia"); }, plano);
+    await pg.reload();
+    await pg.locator(`[data-slot=assistente][data-modo=${plano ? "plano" : "comecar"}]`).waitFor();
+  };
   return [
     // telas (o que abre lista direto nelas)
     { nome: "hoje", ...tela("/") },
     { nome: "barra-superior", ...tela("/", "[data-slot=barra-superior]") },
     { nome: "barra-lateral", ...tela("/", "[data-slot=lateral]") },
+    // o Assistente (3.36): começar o dia (o seletor de "Contar sobre outra tarefa") e o plano de hoje (status e menus de cada tarefa do plano)
+    { nome: "assistente", rota: "/assistente", escopo: "main", abrir: planoDoDia(null) },
+    { nome: "assistente-plano", rota: "/assistente", escopo: "main", abrir: planoDoDia({ v: 1, data: hoje, feitoEm: new Date().toISOString(), resumo: "Plano de teste.", alertas: [], depois: [],
+      itens: d.tarefas.filter((x) => x.focoEm === hoje && !["concluida", "cancelada"].includes(x.status)).slice(0, 3).map((x) => ({ tarefaId: x.id, oQue: "Seguir", porQue: "É foco de hoje.", inicio: null, fim: null })) }) },
     { nome: "tarefas", ...tela("/tarefas") },
     { nome: "tarefas-lote", rota: "/tarefas", escopo: "[data-slot=barra-lote]", abrir: async (pg) => { await pg.locator("[data-slot=pagina] h1").click(); await pg.keyboard.press("Control+a"); await pg.locator("[data-slot=barra-lote]").waitFor(); } },
     { nome: "tarefa", ...tela(`/tarefas/${t.id}`) },

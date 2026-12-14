@@ -54,7 +54,8 @@ const ACOES: Comando[] = [
 const ACOES_DA_BUSCA: Comando[] = [
   ...COISAS_PARA_CRIAR.map((c) => ({ id: `criar:${c.tipo}`, nome: c.nome, palavras: c.palavras, icone: c.icone })),
   { id: "acao:tags", nome: "Gerenciar tags", palavras: "tags etiquetas renomear juntar tirar gerenciar organizar tag", icone: Tags },
-  // os assistentes do Copilot (3.35)
+  // os assistentes do Copilot (3.35) e o começar o dia (3.36)
+  { id: "copilot:dia", nome: "Começar o dia com o Copilot", palavras: "comecar dia copilot assistente planejar hoje atualizar tarefas desatualizadas o que mudou plano ia", icone: Compass },
   { id: "copilot:semana", nome: "Planejar a semana com o Copilot", palavras: "planejar semana copilot foco dias plano ia organizar", icone: CalendarRange },
   { id: "copilot:limpar", nome: "Limpar pendências com o Copilot", palavras: "limpar pendencias passos repetidos faxina copilot ia juntar reescrever descartar", icone: Eraser },
 ];
@@ -180,6 +181,7 @@ export function Paleta({
     "acao:anotar": () => fazer(acoes.anotar),
     "acao:personalizar": () => fazer(acoes.personalizar),
     "acao:tags": () => ir("/categorias?aba=tags"),
+    "copilot:dia": () => ir("/assistente"),
     "copilot:semana": () => fazer(() => pedirAssistente({ tipo: "semana" })),
     "copilot:limpar": () => fazer(() => pedirAssistente({ tipo: "limpar" })),
     "copilot:destravar": () => fazer(() => tarefaDaTela && pedirAssistente({ tipo: "destravar", tarefaId: tarefaDaTela.id })),

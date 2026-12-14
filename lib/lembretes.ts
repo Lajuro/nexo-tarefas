@@ -94,6 +94,22 @@ export function diasSemAtividade(t: Tarefa): number {
   return Math.max(0, -(diasAte(ultimaAtividade(t)) ?? 0));
 }
 
+/** O dia em que a tarefa foi conferida ("nada mudou", 3.36), se foi depois do último sinal de vida. Senão, "". */
+export function conferidaDepois(t: Tarefa): string {
+  const c = t.conferidaEm ?? "";
+  return c && c <= hojeISO() && c > ultimaAtividade(t) ? c : "";
+}
+
+/**
+ * Há quantos dias ninguém olha a tarefa: conta do último sinal de vida ou de quando o usuário a conferiu, o que
+ * for mais recente. É o que decide se "sem movimento", "bloqueada sem novidade" e "sem retorno" aparecem;
+ * o texto do aviso continua dizendo há quanto tempo não há atividade de verdade (diasSemAtividade).
+ */
+export function diasSemConferir(t: Tarefa): number {
+  const c = conferidaDepois(t);
+  return c ? Math.max(0, -(diasAte(c) ?? 0)) : diasSemAtividade(t);
+}
+
 // Nomes pelos quais o usuário aparece como responsável de um passo, além de "Eu".
 // A interface define isto a partir da preferência "meusNomes" (Configurações); ver components/Provider.tsx.
 // Fica aqui, e não como parâmetro, porque passoEhMeu() é chamada em muitos lugares.
@@ -159,6 +175,10 @@ export function gerarLembretes(tarefas: Tarefa[], extras: { modelos?: Modelo[]; 
     if (!aberta(t)) continue;
     const base = { tarefaId: t.id, tarefaTitulo: t.titulo };
     const parado = diasSemAtividade(t);
+    // "nada mudou" (3.36): quem conferiu a tarefa há pouco não é avisado de novo antes do prazo de cada aviso
+    const semOlhar = diasSemConferir(t);
+    const conferida = conferidaDepois(t);
+    const jaConferi = conferida ? ` Você conferiu em ${dataCurta(conferida)} e nada tinha mudado.` : "";
 
     // dependia de outras e todas fecharam: destravou (aparece por uns dias, ou enquanto ela segue parada esperando)
     const deps = (t.dependeDe ?? []).map((id) => porId.get(id)).filter((x): x is Tarefa => !!x);
@@ -220,14 +240,15 @@ export function gerarLembretes(tarefas: Tarefa[], extras: { modelos?: Modelo[]; 
         titulo: antigos === 1 ? `Um passo em aberto há ${dias(maisAntigo)}` : `${antigos} passos em aberto há mais de ${dias(LIMITES.passoAntigo)}`,
         detalhe: "Conclua, delegue ou descarte o que não faz mais sentido." });
 
-    if (t.status === "bloqueada" && parado >= LIMITES.bloqueada)
+    if (t.status === "bloqueada" && semOlhar >= LIMITES.bloqueada)
       out.push({ ...base, id: `bloqueada:${t.id}`, tipo: "bloqueada", gravidade: "atencao", dias: parado,
-        titulo: `Bloqueada há ${dias(parado)} sem novidade`, detalhe: "Vale escalar ou procurar outro caminho." });
-    else if (t.status === "aguardando" && parado >= LIMITES.aguardando)
-      out.push({ ...base, id: `aguardando:${t.id}`, tipo: "aguardando", gravidade: "atencao", dias: parado, ...textoDoAguardando(t, parado) });
-    else if ((t.status === "a_fazer" || t.status === "em_andamento") && parado >= LIMITES.parada && !extras.comReuniao?.has(t.id))
+        titulo: `Bloqueada há ${dias(parado)} sem novidade`, detalhe: `Vale escalar ou procurar outro caminho.${jaConferi}` });
+    else if (t.status === "aguardando" && semOlhar >= LIMITES.aguardando) {
+      const texto = textoDoAguardando(t, parado);
+      out.push({ ...base, id: `aguardando:${t.id}`, tipo: "aguardando", gravidade: "atencao", dias: parado, titulo: texto.titulo, detalhe: `${texto.detalhe}${jaConferi}` });
+    } else if ((t.status === "a_fazer" || t.status === "em_andamento") && semOlhar >= LIMITES.parada && !extras.comReuniao?.has(t.id))
       out.push({ ...base, id: `parada:${t.id}`, tipo: "parada", gravidade: "info", dias: parado,
-        titulo: `Sem movimento há ${dias(parado)}`, detalhe: "Registre o que aconteceu ou reveja a prioridade." });
+        titulo: `Sem movimento há ${dias(parado)}`, detalhe: `Registre o que aconteceu ou reveja a prioridade.${jaConferi}` });
 
     if (abertos === 0 && t.status === "em_andamento" && !extras.comReuniao?.has(t.id))
       out.push({ ...base, id: `sem-passo:${t.id}`, tipo: "sem_proximo_passo", gravidade: "info", dias: parado,
@@ -359,7 +380,7 @@ export function resumoDoDia(tarefas: Tarefa[]): ResumoDia {
     aguardando: abertas.filter((t) => t.status === "aguardando").sort((a, b) => diasSemAtividade(b) - diasSemAtividade(a)),
     bloqueadas: abertas.filter((t) => t.status === "bloqueada").sort((a, b) => diasSemAtividade(b) - diasSemAtividade(a)),
     paradas: abertas
-      .filter((t) => (t.status === "a_fazer" || t.status === "em_andamento") && diasSemAtividade(t) >= LIMITES.parada)
+      .filter((t) => (t.status === "a_fazer" || t.status === "em_andamento") && diasSemConferir(t) >= LIMITES.parada)
       .sort((a, b) => diasSemAtividade(b) - diasSemAtividade(a)),
     feitoHoje,
     totalAbertas: abertas.length,
@@ -389,10 +410,10 @@ export function sugestoesDeFoco(tarefas: Tarefa[], limite = 8): SugestaoFoco[] {
       }
       if (t.lembrarEm && t.lembrarEm <= hoje) { pontos += 35; motivos.push("lembrete de voltar"); }
       if (t.status === "em_andamento") pontos += 8;
-      if (t.status === "aguardando") { pontos -= 25; if (diasSemAtividade(t) >= LIMITES.aguardando) { pontos += 30; motivos.push("cobrar retorno"); } }
+      if (t.status === "aguardando") { pontos -= 25; if (diasSemConferir(t) >= LIMITES.aguardando) { pontos += 30; motivos.push("cobrar retorno"); } }
       if (t.status === "bloqueada") pontos -= 20;
       if (t.prioridade >= 8) motivos.push(`prioridade ${t.prioridade}`);
-      if (!motivos.length && diasSemAtividade(t) >= LIMITES.parada) motivos.push(`parada há ${dias(diasSemAtividade(t))}`);
+      if (!motivos.length && diasSemConferir(t) >= LIMITES.parada) motivos.push(`parada há ${dias(diasSemAtividade(t))}`);
       return { tarefa: t, pontos, motivos };
     })
     .sort((a, b) => b.pontos - a.pontos)

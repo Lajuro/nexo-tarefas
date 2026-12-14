@@ -291,3 +291,67 @@ export function apagarDestravarPendente(tarefaId: string) {
     localStorage.removeItem(PREFIXO_DESTRAVAR + tarefaId);
   } catch {}
 }
+
+// O que foi escrito no "Começar o dia" da tela Assistente (3.36): a frase de cada tarefa, as outras coisas que
+// aconteceram, as tarefas que o usuário escolheu contar e a resposta colada. O usuário escreve, vai ao Copilot
+// e volta; se a aba fechar no meio, o texto volta ao reabrir a tela. Cada frase some quando vira registro (ou
+// quando é apagada); o resto fica até 14 dias. Entrada não confiável: só texto, com teto, e ids no formato do app.
+const CHAVE_DO_DIA = "nexo:assistente-dia";
+const MAX_FRASE_DO_DIA = 1500;
+const MAX_OUTRAS_DO_DIA = 4000;
+const MAX_TAREFAS_NO_RASCUNHO = 60;
+const ID_DE_TAREFA = /^[a-zA-Z0-9_-]{1,80}$/;
+
+export interface DiaPendente {
+  /** O que foi escrito em cada tarefa (id da tarefa → texto). */
+  textos: Record<string, string>;
+  /** Tarefas que não estavam na lista de conferir e o usuário escolheu contar. */
+  escolhidas: string[];
+  outras: string;
+  resposta: string;
+}
+
+export const DIA_PENDENTE_VAZIO: DiaPendente = { textos: {}, escolhidas: [], outras: "", resposta: "" };
+
+const diaTemAlgo = (v: DiaPendente) => !!v.outras.trim() || !!v.resposta.trim() || v.escolhidas.length > 0 || Object.values(v.textos).some((t) => t.trim());
+
+export function lerDiaPendente(): DiaPendente {
+  try {
+    const x = JSON.parse(localStorage.getItem(CHAVE_DO_DIA) || "null") as Record<string, unknown> | null;
+    if (!x || typeof x !== "object" || Array.isArray(x)) return DIA_PENDENTE_VAZIO;
+    const em = typeof x.em === "string" ? Date.parse(x.em) : NaN;
+    if (!Number.isFinite(em) || Date.now() - em > VALORES_VALEM_MS) {
+      localStorage.removeItem(CHAVE_DO_DIA);
+      return DIA_PENDENTE_VAZIO;
+    }
+    const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+    // Object.create(null): um id como "__proto__" vira uma chave comum, não mexe no protótipo
+    const textos: Record<string, string> = Object.create(null);
+    const brutos = x.textos && typeof x.textos === "object" && !Array.isArray(x.textos) ? (x.textos as Record<string, unknown>) : {};
+    for (const id of Object.keys(brutos).slice(0, MAX_TAREFAS_NO_RASCUNHO)) {
+      const t = texto(brutos[id], MAX_FRASE_DO_DIA);
+      if (ID_DE_TAREFA.test(id) && t.trim()) textos[id] = t;
+    }
+    const escolhidas = (Array.isArray(x.escolhidas) ? x.escolhidas : []).filter((id): id is string => typeof id === "string" && ID_DE_TAREFA.test(id)).slice(0, MAX_TAREFAS_NO_RASCUNHO);
+    return { textos: { ...textos }, escolhidas: [...new Set(escolhidas)], outras: texto(x.outras, MAX_OUTRAS_DO_DIA), resposta: texto(x.resposta, MAX_RESPOSTA_GUARDADA) };
+  } catch {
+    return DIA_PENDENTE_VAZIO;
+  }
+}
+
+export function gravarDiaPendente(v: DiaPendente): boolean {
+  try {
+    if (!diaTemAlgo(v)) {
+      localStorage.removeItem(CHAVE_DO_DIA);
+      return true;
+    }
+    const textos: Record<string, string> = {};
+    for (const [id, t] of Object.entries(v.textos).slice(0, MAX_TAREFAS_NO_RASCUNHO)) if (ID_DE_TAREFA.test(id) && t.trim()) textos[id] = t.slice(0, MAX_FRASE_DO_DIA);
+    localStorage.setItem(CHAVE_DO_DIA, JSON.stringify({
+      em: agoraISO(), textos, escolhidas: v.escolhidas.slice(0, MAX_TAREFAS_NO_RASCUNHO), outras: v.outras.slice(0, MAX_OUTRAS_DO_DIA), resposta: v.resposta.slice(0, MAX_RESPOSTA_GUARDADA),
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}

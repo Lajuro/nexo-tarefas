@@ -225,7 +225,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const temAbertas = !!dados?.tarefas.some(aberta);
   useEffect(() => {
     if (ritualOferecido.current === hoje || !rotinaCarregada || !dados) return;
-    if (!rotina.abrirSozinho || rotina.ultimoPlanejamento === hoje || !temAbertas || estado?.somenteLeitura) {
+    // no Assistente (3.36) o ritual não abre sozinho: a tela já é o começar o dia
+    if (!rotina.abrirSozinho || rotina.ultimoPlanejamento === hoje || !temAbertas || estado?.somenteLeitura || pathname === "/assistente") {
       ritualOferecido.current = hoje;
       return;
     }
@@ -236,7 +237,7 @@ export function Shell({ children }: { children: ReactNode }) {
       if (!temAlgoAberto()) setRitual(true);
     }, 900);
     return () => clearTimeout(t);
-  }, [hoje, rotinaCarregada, dados, rotina.abrirSozinho, rotina.ultimoPlanejamento, temAbertas, estado?.somenteLeitura]);
+  }, [hoje, rotinaCarregada, dados, rotina.abrirSozinho, rotina.ultimoPlanejamento, temAbertas, estado?.somenteLeitura, pathname]);
 
   if (!estado) return erro ? <TelaErro mensagem={erro} pasta={null} tentar={recarregar} /> : <Carregando />;
   if (!estado.configurado) return <Onboarding />;

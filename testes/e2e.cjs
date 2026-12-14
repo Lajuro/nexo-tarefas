@@ -39,7 +39,8 @@
 // checklist, tarefa nova a partir de um e-mail), as da 3.29 (diagrama Mermaid, baixar páginas em HTML, .zip e PDF,
 // biblioteca de prompts com modelos, variáveis, conferência e melhorar com o Copilot), as da 3.33 (conversa com o Copilot no
 // Perguntar: mandar, colar o JSON com Ctrl V, F5, guardar como página, levar para a tarefa, pergunta seguinte e desistir), as da 3.34 (passo editado
-// no lugar, passo solto, descartar e restaurar, e o panorama que liga cada item ao passo pelo código) e tema escuro (pelo menu "Mais").
+// no lugar, passo solto, descartar e restaurar, e o panorama que liga cada item ao passo pelo código), as da 3.36 (Assistente: o que mudou,
+// nada mudou, o prompt do dia, a prévia com atualizações e plano, o plano de hoje e o horário que vira bloco da rotina) e tema escuro (pelo menu "Mais").
 
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -4744,6 +4745,188 @@ async function main() {
     await janela("limpar-pendencias").waitFor();
     await pg.keyboard.press("Escape");
     await janela("limpar-pendencias").waitFor({ state: "detached" });
+  });
+
+  await etapa("3.36: Assistente (o que mudou, nada mudou, um prompt só, prévia com atualizações e plano, plano de hoje)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const agora = new Date().toISOString();
+    const dia = (delta) => { const d = new Date(); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const hoje = dia(0);
+    const antigo = new Date(Date.now() - 20 * 864e5).toISOString();
+    const criar = async (t) => afirmar((await pg.request.put(`${B}/api/tarefas/${t.id}`, { headers: J, data: { tarefa: { rev: 0, descricao: "", categoriaId: null, tags: [], criadaEm: antigo, atualizadaEm: antigo, ...t }, revEsperada: null } })).ok(), `não consegui criar ${t.id}`);
+    const registro = (id, titulo, passos) => ({ id, tipo: "atividade", data: dia(-20), titulo, participantes: [], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", criadoEm: antigo, atualizadoEm: antigo, proximosPassos: passos });
+    const aTarefa = async (id) => (await dados()).tarefas.find((t) => t.id === id);
+    const [A, Bt, C] = ["te2ediaa", "te2ediab", "te2ediac"];
+    await criar({ id: A, titulo: "Dia no e2e A", status: "em_andamento", prioridade: 9, prazo: dia(-1), registros: [registro("rda1", "Começo", [{ id: "pda1", texto: "Enviar o relatório do e2e", feito: false, responsavel: "" }])] });
+    await criar({ id: Bt, titulo: "Dia no e2e B", status: "a_fazer", prioridade: 5, prazo: null, registros: [], criadaEm: agora, atualizadaEm: agora });
+    await criar({ id: C, titulo: "Dia no e2e C", status: "em_andamento", prioridade: 8, prazo: dia(-2), registros: [registro("rdc1", "Começo", [])] });
+
+    // a tela está no menu e o atalho G B leva até ela
+    await pg.goto(B + "/tarefas");
+    await pg.locator("[data-slot=pagina]").first().waitFor();
+    await pg.evaluate(() => { localStorage.removeItem("nexo:planoDoDia"); localStorage.removeItem("nexo:assistente-dia"); });
+    await pg.evaluate(() => document.activeElement?.blur());
+    await pg.keyboard.press("g");
+    await pg.keyboard.press("b");
+    await pg.waitForURL("**/assistente");
+    const tela = pg.locator("[data-slot=assistente][data-modo=comecar]");
+    await tela.waitFor();
+    await pg.locator("[data-slot=lateral] a[href='/assistente']").waitFor();
+    if (await tela.locator("[data-acao=mostrar-mais]").count()) await tela.locator("[data-acao=mostrar-mais]").click();
+    const item = (id) => tela.locator(`[data-slot=conferir-item][data-tarefa=${id}]`);
+    await item(A).waitFor();
+    afirmar((await item(A).innerText()).includes("Prazo venceu"), "a tarefa com prazo vencido não disse por que o app perguntou");
+    afirmar((await item(Bt).count()) === 0, "tarefa em dia não entra na lista do que conferir");
+
+    // "Nada mudou": conferida hoje, sem registro novo, e sai da lista
+    const registrosDeC = (await aTarefa(C)).registros.length;
+    await item(C).locator("[data-acao=nada-mudou]").click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === C).conferidaEm === hoje, "o Nada mudou não gravou o dia da conferência");
+    await item(C).waitFor({ state: "detached" });
+    afirmar((await aTarefa(C)).registros.length === registrosDeC, "conferir não pode criar registro");
+
+    // o que é escrito fica guardado: F5 não perde
+    await item(A).locator("[data-slot=conferir-texto]").fill("Mandei o relatório ontem. Agora espero o aceite do Bruno.");
+    await pg.waitForFunction(() => (localStorage.getItem("nexo:assistente-dia") || "").includes("Mandei o relatório"));
+    await pg.reload();
+    await tela.waitFor();
+    if (await tela.locator("[data-acao=mostrar-mais]").count()) await tela.locator("[data-acao=mostrar-mais]").click();
+    afirmar((await item(A).locator("[data-slot=conferir-texto]").inputValue()).includes("Mandei o relatório"), "o texto escrito sumiu com o F5");
+
+    // contar sobre uma tarefa que o app não perguntou, e as outras coisas
+    await tela.getByRole("combobox", { name: "Contar sobre outra tarefa" }).click();
+    await pg.keyboard.type("Dia no e2e B");
+    await pg.getByRole("option", { name: /Dia no e2e B/ }).click();
+    await item(Bt).locator("[data-slot=conferir-texto]").fill("Comecei o rascunho.");
+    await tela.locator("[data-slot=outras-coisas]").fill("Pediram um resumo até sexta.");
+    await tela.locator("[data-acao=ir-ao-copilot]").click();
+    await tela.locator("[data-etapa='2'][data-estado=atual]").waitFor();
+    afirmar((await tela.locator("[data-etapa='1'] [data-slot=resumo-da-etapa]").innerText()).includes("2 tarefas com novidade"), "o resumo da etapa 1 não contou as duas tarefas");
+
+    // o prompt: um só, com o que foi contado, os passos com código e a conferência
+    await tela.getByRole("button", { name: "Ver", exact: true }).click();
+    const prompt = await tela.locator("[data-slot=previa-prompt]").innerText();
+    await tela.getByRole("button", { name: "Esconder", exact: true }).click();
+    const ref = (/"ref": "([^"]+)"/.exec(prompt) || [])[1];
+    const apelido = (titulo) => (new RegExp(`\\[(T\\d+)\\] ${titulo}`).exec(prompt) || [])[1];
+    const [tA, tB, tC] = [apelido("Dia no e2e A"), apelido("Dia no e2e B"), apelido("Dia no e2e C")];
+    const pA = (/\[(P\d+)\] Enviar o relatório do e2e/.exec(prompt) || [])[1];
+    afirmar(ref && tA && tB && tC && pA && prompt.includes('"nexo": "dia"') && prompt.includes("Mandei o relatório ontem") && prompt.includes("Pediram um resumo até sexta") && prompt.includes("=== MEU DIA ==="),
+      "o prompt do dia não levou as tarefas, o que foi contado, os passos com código e a conferência");
+    const colar = async (obj) => tela.locator("[data-slot=resposta-do-assistente]").fill(typeof obj === "string" ? obj : "Aqui está o seu dia:\n```json\n" + JSON.stringify(obj, null, 2) + "\n```");
+
+    // o próprio prompt colado de volta e a resposta de outra lista são recusados
+    await colar(prompt);
+    await tela.locator("[data-slot=erro-leitura]").waitFor();
+    await colar({ nexo: "dia", ref: "outra", atualizacoes: [], plano: [{ tarefa: tA, o_que_fazer: "x" }] });
+    await tela.locator("[data-slot=erro-leitura]").waitFor();
+    afirmar((await tela.locator("[data-etapa='3'][data-estado=atual]").count()) === 0, "resposta recusada não pode abrir a prévia");
+
+    await colar({
+      nexo: "dia", ref,
+      atualizacoes: [
+        { tarefa: tA, titulo: "Relatório enviado, falta o aceite", resumo: "O relatório foi enviado ontem. Falta o aceite do Bruno.", decisoes: [], passos_concluidos: [pA, "P99"],
+          proximos_passos: [{ texto: "Cobrar o aceite do relatório", responsavel: "", prazo: dia(2) }, { texto: "Enviar o relatório do e2e", responsavel: "", prazo: null }], impedimentos: [], status: "aguardando", esperando: { quem: "Bruno", o_que: "o aceite do relatório" } },
+        { tarefa: tB, titulo: "Rascunho começado", resumo: "O rascunho foi começado.", decisoes: [], passos_concluidos: [], proximos_passos: [], impedimentos: [], status: null },
+        // de uma tarefa de que nada foi contado e que as outras coisas não citam pelo nome: entra como vinda de "outras coisas"
+        { tarefa: "T999", titulo: "não existe", resumo: "x" },
+      ],
+      plano: [
+        { tarefa: tA, o_que_fazer: "Cobrar o aceite do Bruno", por_que: "O prazo venceu ontem.", inicio: "22:00", fim: "22:30" },
+        { tarefa: tB, o_que_fazer: "Fechar o rascunho", por_que: "Está começado.", inicio: "25:00", fim: "26:00" },
+        { tarefa: "T999", o_que_fazer: "não existe" },
+        { tarefa: tA, o_que_fazer: "repetida" },
+      ],
+      fica_para_depois: [{ tarefa: tC, motivo: "Conferida hoje, nada mudou." }],
+      resumo: "Hoje é cobrar o aceite.", avisos: ["O Bruno pode demorar."],
+    });
+    const previa = tela.locator("[data-slot=previa-do-dia]");
+    await previa.waitFor();
+    const at = (id) => previa.locator(`[data-slot=atualizacao][data-tarefa=${id}]`);
+    afirmar((await previa.locator("[data-slot=atualizacao]").count()) === 2 && (await previa.locator("[data-slot=item-proposto]").count()) === 2, "a prévia tinha que trazer duas atualizações e dois itens de plano");
+    afirmar((await previa.locator("[data-slot=avisos-leitura] li").count()) >= 2, "a tarefa que não existe e a repetida tinham que virar aviso");
+    afirmar((await at(A).locator("[data-slot=voce-escreveu]").innerText()).includes("Mandei o relatório ontem"), "a prévia não mostrou o que o usuário escreveu");
+    // concluir o passo e mudar o status vêm desmarcados; o passo que já existe não entra de novo
+    afirmar((await at(A).locator("[data-slot=concluir-passo][data-marcado]").count()) === 0 && (await at(A).locator("[data-slot=mudar-status][data-marcado]").count()) === 0, "concluir passo e mudar status têm que vir desmarcados");
+    afirmar((await at(A).locator("[data-slot=passo-novo][data-marcado]").count()) === 1 && (await at(A).locator("[data-slot=passo-novo]", { hasText: "já está em aberto" }).count()) === 1, "o passo repetido tinha que vir avisado e fora");
+    afirmar((await previa.locator("[data-slot=item-proposto][data-tarefa=" + Bt + "] [data-slot=horario]").count()) === 0, "hora que não existe não pode aparecer");
+    // nada foi gravado até aqui
+    afirmar((await aTarefa(A)).registros.length === 1 && !(await aTarefa(A)).focoEm, "a prévia não pode gravar nada");
+    // F5 com a resposta colada: volta direto para a prévia
+    await pg.reload();
+    await previa.waitFor();
+    await at(A).locator("[data-slot=concluir-passo] [data-slot=checkbox]").click();
+    await at(A).locator("[data-slot=mudar-status] [data-slot=checkbox]").click();
+    afirmar((await previa.locator("[data-slot=o-que-muda]").innerText()).includes("1 mudança de status"), "o rodapé não disse o que muda");
+    await previa.locator("[data-acao=aplicar-o-dia]", { hasText: "Aplicar e começar o dia" }).click();
+    await pg.locator("[data-slot=assistente][data-modo=plano] [data-slot=plano-do-dia]").waitFor();
+    await pg.locator("[data-sonner-toast]", { hasText: "Dia começado" }).waitFor();
+
+    // o que foi gravado: um registro por tarefa com o texto do usuário, o passo concluído, o status, a espera e o foco
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === A).registros.length === 3 && x.tarefas.find((t) => t.id === Bt).focoEm === hoje, "as atualizações e o foco não foram gravados");
+    const a = await aTarefa(A);
+    const novo = a.registros.find((r) => r.titulo === "Relatório enviado, falta o aceite");
+    afirmar(novo && novo.tipo === "atividade" && novo.data === hoje && novo.anotacoes.includes("Mandei o relatório ontem") && novo.resumoIA.includes("Falta o aceite"), "o registro não guardou o texto do usuário e o resumo");
+    afirmar(novo.proximosPassos.length === 1 && novo.proximosPassos[0].texto === "Cobrar o aceite do relatório" && novo.proximosPassos[0].prazo === dia(2), "só o passo novo tinha que entrar");
+    afirmar(a.registros[0].proximosPassos[0].feito === true, "o passo marcado para concluir não foi concluído");
+    afirmar(a.status === "aguardando" && a.esperando && a.esperando.quem === "Bruno" && a.focoEm === hoje, "o status, a espera e o foco de A não foram gravados");
+    const b = await aTarefa(Bt);
+    afirmar(b.registros.some((r) => r.anotacoes === "Comecei o rascunho.") && b.status === "a_fazer", "a atualização de B não foi gravada como devia");
+    // o plano fica no navegador; o que virou registro sai do rascunho e o que não virou continua
+    const guardado = await pg.evaluate(() => ({ plano: JSON.parse(localStorage.getItem("nexo:planoDoDia")), rascunho: JSON.parse(localStorage.getItem("nexo:assistente-dia") || "null"), rotina: JSON.parse(localStorage.getItem("nexo:rotina") || "{}") }));
+    afirmar(guardado.plano && guardado.plano.v === 1 && guardado.plano.data === hoje && guardado.plano.itens.length === 2 && guardado.plano.itens[0].inicio === "22:00" && guardado.plano.itens[1].inicio === null, "o plano de hoje não foi guardado no navegador");
+    afirmar(guardado.rascunho && guardado.rascunho.outras === "Pediram um resumo até sexta." && !guardado.rascunho.textos[A] && !guardado.rascunho.resposta, "o rascunho tinha que ficar só com o que não virou registro");
+    afirmar(guardado.rotina.ultimoPlanejamento === hoje, "aplicar o plano conta como ter planejado o dia");
+
+    // o plano de hoje: os itens na ordem, o passo marcável, o horário que vira bloco da rotina, copiar
+    const plano = pg.locator("[data-slot=plano-do-dia]");
+    afirmar((await plano.locator("[data-slot=item-do-dia]").count()) === 2 && (await plano.locator("[data-slot=resumo-do-plano]").innerText()).includes("cobrar o aceite"), "o plano de hoje não mostrou os dois itens e o resumo");
+    afirmar((await plano.locator(`[data-slot=item-do-dia][data-tarefa=${A}]`).innerText()).includes("Cobrar o aceite do relatório"), "o passo novo não apareceu no item do plano");
+    await plano.locator(`[data-slot=item-do-dia][data-tarefa=${A}] [data-acao=reservar-na-rotina]`).click();
+    await plano.locator(`[data-slot=item-do-dia][data-tarefa=${A}] [data-slot=na-rotina]`).waitFor();
+    await ateOsDados((x) => (x.jornada?.items ?? []).some((d) => d.id === hoje && (d.blocos ?? []).some((bl) => bl.tarefaId === A && bl.inicio === "22:00" && bl.fim === "22:30")), "o horário do plano não virou bloco da rotina");
+    await pg.locator("[data-acao=copiar-plano]").click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Plano de hoje copiado" }).waitFor();
+    // concluir a tarefa pelo plano: o item fica como feito
+    await plano.locator(`[data-slot=item-do-dia][data-tarefa=${Bt}] [data-slot=seletor-status]`).click();
+    await pg.getByRole("menuitemradio", { name: "Concluída" }).click();
+    await plano.locator(`[data-slot=item-do-dia][data-tarefa=${Bt}][data-feita]`).waitFor();
+    afirmar((await plano.locator("[data-slot=plano-feitas]").innerText()).includes("1 de 2"), "o plano não contou a tarefa concluída");
+
+    // atualizar e replanejar volta ao começo, com o caminho de volta; F5 abre no plano
+    await pg.locator("[data-acao=refazer-o-plano]").click();
+    await tela.waitFor();
+    afirmar((await tela.locator("[data-slot=outras-coisas]").inputValue()) === "Pediram um resumo até sexta.", "o que não virou registro tinha que continuar escrito");
+    await pg.locator("[data-acao=voltar-ao-plano]").click();
+    await plano.waitFor();
+    await pg.reload();
+    await plano.waitFor();
+    // a ajuda da tela acha o que mostra
+    await pg.evaluate(() => document.activeElement?.blur());
+    await pg.keyboard.press("?");
+    await pg.locator('[data-slot=ajuda][data-rota="/assistente"]').waitFor();
+    await pg.locator("[data-slot=ajuda] [data-slot=ajuda-mostrar] button").first().click();
+    await pg.locator("[data-slot=holofote-balao]").waitFor();
+    afirmar((await pg.locator("[data-slot=holofote][data-achou]").count()) === 1, "a ajuda do Assistente não achou o que mostrar");
+    await pg.locator("[data-slot=holofote-entendi]").click();
+    await pg.evaluate(() => document.activeElement?.blur());
+    await pg.keyboard.press("?");
+    await pg.locator("[data-slot=ajuda]").waitFor({ state: "detached" });
+
+    // um plano torto no navegador não aparece, e o de outro dia não vale
+    await pg.evaluate(() => localStorage.setItem("nexo:planoDoDia", JSON.stringify({ v: 1, data: "ontem", itens: [{ tarefaId: "../x", oQue: "<script>" }] })));
+    await pg.reload();
+    await tela.waitFor();
+    await pg.evaluate((d) => localStorage.setItem("nexo:planoDoDia", JSON.stringify({ v: 1, data: d, feitoEm: "", resumo: "", alertas: [], itens: [{ tarefaId: "te2ediaa", oQue: "de ontem", porQue: "", inicio: null, fim: null }], depois: [] })), dia(-1));
+    await pg.reload();
+    await tela.waitFor();
+    // "Nada mudou" também está no menu da tarefa, e some depois de usado no dia
+    await pg.goto(`${B}/tarefas/${A}`);
+    await pg.locator("[data-slot=propriedades]").waitFor();
+    await pg.locator("button[aria-label='Mais ações da tarefa']").first().click();
+    await pg.locator("[data-acao=conferir]").click();
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === A).conferidaEm === hoje, "o Nada mudou do menu da tarefa não gravou");
+    await pg.evaluate(() => { localStorage.removeItem("nexo:planoDoDia"); localStorage.removeItem("nexo:assistente-dia"); });
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

@@ -1,7 +1,7 @@
 // Ícones com silhuetas diferentes entre si (3.9): com a barra recolhida, só o ícone diz qual tela é.
 // Evite repetir a "folha com linhas" (FileText, BookText, NotebookPen, ListTodo...) em dois itens.
 import {
-  CalendarClock, ChartColumn, ClipboardCheck, Footprints, Gavel, History, Library, Link2, type LucideIcon, MessageCircleQuestion, Radar, Settings, Shapes,
+  CalendarClock, ChartColumn, ClipboardCheck, Compass, Footprints, Gavel, History, Library, Link2, type LucideIcon, MessageCircleQuestion, Radar, Settings, Shapes,
   SquareKanban, StickyNote, Sun, Telescope, Trophy, Users, WandSparkles,
 } from "lucide-react";
 
@@ -18,6 +18,7 @@ export const NAV: { grupo: string; itens: ItemNav[] }[] = [
     grupo: "Dia a dia",
     itens: [
       { href: "/", nome: "Hoje", icone: Sun, tecla: "h" },
+      { href: "/assistente", nome: "Assistente", icone: Compass, tecla: "b" },
       { href: "/tarefas", nome: "Tarefas", icone: SquareKanban, tecla: "t" },
       { href: "/rotina", nome: "Rotina", icone: CalendarClock, tecla: "o" },
       { href: "/pendencias", nome: "Pendências", icone: Footprints, tecla: "p" },
@@ -82,6 +83,7 @@ export const ATALHOS: { teclas: string[]; descricao: string }[] = [
   { teclas: ["Ctrl", "K"], descricao: "Paleta de comandos: buscar e ir para qualquer lugar" },
   { teclas: ["/"], descricao: "Buscar" },
   { teclas: ["G", "H"], descricao: "Ir para Hoje" },
+  { teclas: ["G", "B"], descricao: "Ir para o Assistente (começar o dia com o Copilot e seguir o plano de hoje)" },
   { teclas: ["G", "T"], descricao: "Ir para Tarefas" },
   { teclas: ["G", "O"], descricao: "Ir para a Rotina (o dia em blocos, a hora de sair e o banco de horas)" },
   { teclas: ["G", "P"], descricao: "Ir para Pendências" },

@@ -58,7 +58,8 @@ export interface BaseDoPlano {
   omitidas: number;
 }
 
-function diaNoPrompt(j: Jornada, data: string, hoje: string, apelidoDe: (id: string | null | undefined) => string): string {
+/** Um dia de trabalho numa linha do prompt: a jornada, os compromissos da rotina e quanto sobra livre. */
+export function diaNoPrompt(j: Jornada, data: string, hoje: string, apelidoDe: (id: string | null | undefined) => string): string {
   const esperado = esperadoNoDia(j.config, j.dias.get(data), data);
   const blocos = blocosDoDia(j, data).blocos.filter((b) => b.tipo !== "pausa");
   const ocupado = minutosCobertos(blocos);
@@ -69,10 +70,13 @@ function diaNoPrompt(j: Jornada, data: string, hoje: string, apelidoDe: (id: str
   return `${data} (${nomeDoDia(data)}${data === hoje ? ", hoje" : ""}): jornada de ${duracao(esperado)}; ${compromissos.length ? `compromissos: ${compromissos.join("; ")}; ` : "sem compromisso marcado; "}livre: cerca de ${duracao(Math.max(0, esperado - ocupado))}`;
 }
 
-const urgencia = (t: Tarefa) => (t.prazo ? diasAte(t.prazo) ?? 999 : 999) * 10 - t.prioridade;
+/** Quanto menor, mais urgente: o prazo manda, a prioridade desempata. */
+export const urgencia = (t: Tarefa) => (t.prazo ? diasAte(t.prazo) ?? 999 : 999) * 10 - t.prioridade;
 
-function tarefaNoPrompt(apelido: string, t: Tarefa, cat: Categoria | undefined, tarefas: Tarefa[], apelidoDe: (id: string) => string, hoje: string): string {
-  const d = t.prazo ? diasAte(t.prazo) : null;
+/** Uma tarefa aberta numa linha do prompt, com o que decide se ela entra no plano. */
+export function tarefaNoPrompt(apelido: string, t: Tarefa, cat: Categoria | undefined, tarefas: Tarefa[], apelidoDe: (id: string) => string, hoje: string): string {
+  // os dias contam a partir do "hoje" do prompt, não do relógio (o teste e a virada do dia dependem disso)
+  const d = t.prazo && dataReal(t.prazo) ? Math.round((new Date(t.prazo + "T00:00:00").getTime() - new Date(hoje + "T00:00:00").getTime()) / 86400000) : null;
   const prazo = t.prazo ? `prazo ${formatarData(t.prazo)}${d == null ? "" : d < 0 ? ` (vencido há ${-d} ${d === -1 ? "dia" : "dias"})` : d === 0 ? " (hoje)" : ` (em ${d} ${d === 1 ? "dia" : "dias"})`}` : "sem prazo";
   const esperas = esperasAtivas(t);
   const dep = dependenciasDe(t, tarefas).abertas;

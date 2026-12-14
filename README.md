@@ -82,6 +82,29 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.36: Assistente, a tela para começar o dia com o Copilot
+
+Uma tela nova no menu, logo depois de Hoje (atalho `G` e depois `B`). A ideia: você abre o Nexo de manhã, conta o que mudou, leva **um prompt só** ao Copilot e volta com as tarefas atualizadas e o dia planejado. Sem API, como tudo no Nexo: copiar, colar, conferir.
+
+1. **O que mudou desde a última vez?** O Nexo lista as tarefas que parecem desatualizadas e diz por quê (prazo que passou, passo atrasado, parada há dias, sem retorno, foi foco ontem e não teve registro). Em cada uma você escolhe:
+   - escreve solto o que aconteceu ("falei com a Ana, ela manda até sexta");
+   - clica em **Nada mudou**: a tarefa fica **conferida hoje**, sem criar registro, e o Nexo para de perguntar por ela (o aviso de "parada" recomeça a contar daí);
+   - clica em **Concluí**.
+   Dá para contar sobre qualquer outra tarefa e escrever "outras coisas" que aconteceram.
+2. **Leve ao Copilot.** O prompt leva o seu dia (jornada e compromissos da rotina), as tarefas abertas e o que você contou. Cole a resposta de volta.
+3. **Confira a prévia.** Dois grupos, com caixas de marcar:
+   - **Atualizações**: um registro por tarefa, com o resumo organizado, os passos novos e o que você escreveu guardado inteiro nas anotações. Se o Copilot entendeu que um passo foi feito ou que o status mudou, ele **propõe, desmarcado**: quem marca é você.
+   - **Plano de hoje**: até 4 tarefas, na ordem, com o que fazer em cada uma, por quê e um horário sugerido.
+   **Nada muda antes de você aplicar**, e um Desfazer volta tudo.
+
+Depois de aplicar, a tela vira o **plano de hoje**: a próxima ação, cada tarefa do plano com os passos para marcar ali mesmo, o horário com **Reservar na rotina** (vira um bloco no seu dia), o que ainda pede atualização, as reuniões e o progresso. **Atualizar e replanejar** refaz o caminho a qualquer hora, e **Copiar o plano** dá o texto para a daily.
+
+- **A tela Hoje continua igual.** Ela é o painel; o Assistente é o roteiro. Para o Nexo abrir no Assistente: Personalizar > Perfis > "O perfil abre em".
+- **Nada do que você escreve se perde**: os textos e a resposta colada ficam guardados no navegador até virarem registro (F5 ou fechar a janela não apagam).
+- **Nada mudou** também está no menu de qualquer tarefa (botão direito ou "...").
+- O plano vale para o dia. Amanhã a tela começa de novo, e o que era foco e ficou sem registro é o primeiro da lista.
+- **Seus dados de antes continuam iguais.** A data da conferência é um campo novo e opcional da tarefa; uma versão antiga do Nexo só não o enxerga.
+
 ## 3.35: quatro pedidos ao Copilot para quando o trabalho emperra
 
 Os quatro funcionam do mesmo jeito, sem API: o Nexo monta o prompt, você cola no Copilot do navegador, traz a resposta e confere a prévia. **Nada muda antes de você aplicar**, e cada proposta tem uma caixa de marcar.

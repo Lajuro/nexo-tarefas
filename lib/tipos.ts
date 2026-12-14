@@ -143,6 +143,11 @@ export interface Tarefa {
   lembrarEm?: string | null;
   /** Dia (AAAA-MM-DD) em que a tarefa foi escolhida como foco. Só vale como foco se for hoje. */
   focoEm?: string | null;
+  /**
+   * Dia (AAAA-MM-DD) em que o usuário olhou a tarefa e disse "nada mudou" (3.36). Não é atividade: não entra na
+   * linha do tempo. Só faz os avisos de "sem movimento" contarem a partir desse dia.
+   */
+  conferidaEm?: string | null;
   /** Presa na barra lateral, para abrir com um clique. */
   fixada?: boolean;
   /**
@@ -1049,8 +1054,10 @@ export function normalizarRegistro(r: Partial<Registro>): Registro {
 export function normalizarTarefa(t: Partial<Tarefa>): Tarefa {
   const status = STATUS.some((s) => s.id === t.status) ? (t.status as Status) : "a_fazer";
   const prio = Number(t.prioridade);
+  // conferidaEm (3.36) só fica se for um dia de verdade; valor torto sai, e tarefa nunca conferida não ganha o campo
+  const { conferidaEm, ...resto } = t;
   return {
-    ...t,
+    ...resto,
     id: str(t.id) || novoId("t"),
     rev: Number(t.rev) || 0,
     titulo: str(t.titulo, "Sem título"),
@@ -1068,6 +1075,7 @@ export function normalizarTarefa(t: Partial<Tarefa>): Tarefa {
     concluidaEm: t.concluidaEm ?? null,
     lembrarEm: typeof t.lembrarEm === "string" && t.lembrarEm ? t.lembrarEm : null,
     focoEm: typeof t.focoEm === "string" && t.focoEm ? t.focoEm : null,
+    ...(dataReal(conferidaEm) ? { conferidaEm } : {}),
     fixada: t.fixada === true,
     ...comEsperasNormalizadas(t),
     dependeDe: normalizarDependencias(t.dependeDe, typeof t.id === "string" ? t.id : undefined),

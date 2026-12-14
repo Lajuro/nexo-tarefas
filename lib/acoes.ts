@@ -204,6 +204,16 @@ export function comFixada(t: Tarefa, ligado: boolean): Tarefa {
 }
 
 /** Define a data de follow-up ("me lembre de voltar nisso em..."). null remove. */
+/**
+ * "Nada mudou" (3.36): o usuário olhou a tarefa e ela continua como está. Guarda o dia; os avisos de "sem
+ * movimento" passam a contar dele. Não cria registro: não aconteceu nada para registrar.
+ */
+export function comConferida(t: Tarefa, dia: string | null = hojeISO()): Tarefa {
+  if ((t.conferidaEm ?? null) === (dia || null)) return t;
+  const { conferidaEm: _antes, ...resto } = t;
+  return dia ? { ...resto, conferidaEm: dia } : resto;
+}
+
 export function comLembrete(t: Tarefa, data: string | null): Tarefa {
   return { ...t, lembrarEm: data || null };
 }

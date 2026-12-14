@@ -23,7 +23,7 @@ import { type TelaHoje, TELA_HOJE_PADRAO, normalizarTelaHoje } from "./tela-hoje
 
 /** As telas em que o app pode abrir: só as do menu (lista fechada; um código colado nunca escolhe um endereço). */
 export const INICIOS = [
-  "/", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/prompts", "/categorias", "/pessoas", "/links", "/radar", "/diario", "/decisoes", "/revisao",
+  "/", "/assistente", "/tarefas", "/rotina", "/pendencias", "/notas", "/paginas", "/perguntar", "/prompts", "/categorias", "/pessoas", "/links", "/radar", "/diario", "/decisoes", "/revisao",
   "/relatorios", "/conquistas",
 ] as const;
 export type Inicio = (typeof INICIOS)[number];

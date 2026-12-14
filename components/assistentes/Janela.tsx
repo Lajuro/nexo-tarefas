@@ -22,6 +22,108 @@ import { cn } from "@/lib/utils";
 
 export interface PassoAntes { titulo: ReactNode; feito?: boolean; conteudo: ReactNode }
 
+/**
+ * Os passos do Copilot: o que o usuário conta antes (se houver), copiar o prompt e colar a resposta.
+ * É o lado esquerdo da janela dos assistentes; a tela Assistente (3.36) usa a mesma peça fora de uma janela.
+ */
+export function PassosDoCopilot({
+  antes = [], prompt, sobreOPrompt, promptPronto = true, tituloDoCopiar = "Copiar o prompt e colar no Copilot", resposta, aoMudarResposta, erro, depoisDeColar, className,
+}: {
+  antes?: PassoAntes[];
+  prompt: string;
+  /** Uma linha ao lado do botão de copiar: o que o prompt leva. */
+  sobreOPrompt?: ReactNode;
+  /** false enquanto falta algo para o prompt fazer sentido (o botão de copiar fica desligado). */
+  promptPronto?: boolean;
+  tituloDoCopiar?: ReactNode;
+  resposta: string; aoMudarResposta: (texto: string) => void;
+  /** A resposta foi colada e não deu para ler. */
+  erro?: string;
+  /** A frase embaixo do campo de colar (onde a prévia aparece). */
+  depoisDeColar?: ReactNode;
+  className?: string;
+}) {
+  const [verPrompt, setVerPrompt] = useState(false);
+  const [jaCopiou, setJaCopiou] = useState(false);
+  const n = antes.length;
+  const temResposta = !!resposta.trim();
+  return (
+    <BlocoCopilot titulo="Copilot" descricao="Sem API: o Nexo monta o prompt, você cola no Copilot do navegador e traz a resposta." className={className}>
+      {antes.map((p, i) => (
+        <PassoCopilot key={i} n={i + 1} titulo={p.titulo} feito={p.feito}>{p.conteudo}</PassoCopilot>
+      ))}
+      <PassoCopilot n={n + 1} titulo={tituloDoCopiar} feito={jaCopiou}>
+        {promptPronto ? (
+          <Collapsible open={verPrompt} onOpenChange={setVerPrompt}>
+            <CopiarPrompt prompt={prompt} slot="copiar-prompt-do-assistente" mostrarTamanho={false} aoCopiar={(i, total) => i === total - 1 && setJaCopiou(true)}
+              aoFalhar={() => setVerPrompt(true)} className="gap-x-2 gap-y-1.5"
+              extra={
+                <CollapsibleTrigger asChild>
+                  <Button variant="ghost" className="group/ver">
+                    <ChevronRight className="transition-transform duration-200 group-data-[state=open]/ver:rotate-90" />
+                    {verPrompt ? "Esconder" : "Ver"}
+                  </Button>
+                </CollapsibleTrigger>
+              } />
+            <p className="mt-1.5 text-xs leading-snug text-muted-foreground tabular-nums">
+              {sobreOPrompt}{sobreOPrompt ? " · " : ""}{prompt.length.toLocaleString("pt-BR")} caracteres
+            </p>
+            <CollapsibleContent>
+              <pre data-slot="previa-prompt" tabIndex={0}
+                className="mt-2 max-h-56 overflow-auto rounded-lg border bg-card p-3 font-mono text-[11.5px] leading-relaxed text-muted-foreground outline-none texto-pre focus-visible:ring-[3px] focus-visible:ring-ring/25 dark:bg-input/20">
+                {prompt}
+              </pre>
+            </CollapsibleContent>
+          </Collapsible>
+        ) : (
+          <p className="text-xs leading-snug text-muted-foreground">{sobreOPrompt}</p>
+        )}
+      </PassoCopilot>
+      <PassoCopilot n={n + 2} titulo="Colar a resposta do Copilot" feito={temResposta && !erro} ultimo
+        acao={<ColarDoCopilot prompt={prompt} aoColar={aoMudarResposta} />}>
+        <Textarea rows={5} value={resposta} placeholder="Cole aqui o bloco de código que o Copilot devolveu..."
+          aria-label="Resposta do Copilot" data-slot="resposta-do-assistente" className="max-h-40 min-h-20 font-mono text-xs"
+          onChange={(e) => aoMudarResposta(e.target.value)} />
+        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{depoisDeColar ?? "A prévia aparece ao lado assim que a resposta é colada."}</p>
+      </PassoCopilot>
+    </BlocoCopilot>
+  );
+}
+
+/** A prévia do que o Copilot propôs: vazia enquanto não há resposta, o erro quando não deu para ler, ou as propostas. */
+export function PreviaDoAssistente({
+  titulo, temResposta, vazio, erro, avisos, children, className,
+}: {
+  titulo?: ReactNode; temResposta: boolean; vazio?: ReactNode; erro?: string; avisos?: readonly string[]; children?: ReactNode; className?: string;
+}) {
+  return (
+    <section data-slot="previa-do-assistente" data-estado={!temResposta ? "vazia" : erro ? "erro" : "ok"} className={cn("min-w-0", className)}>
+      {titulo && <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold tracking-tight sem-selecao">{titulo}</h3>}
+      {!temResposta && vazio && (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-5 py-9 text-center text-[13px] leading-relaxed text-muted-foreground">
+          <Sparkles className="size-5 text-primary/60" aria-hidden />
+          <div className="max-w-md">{vazio}</div>
+        </div>
+      )}
+      {temResposta && erro && (
+        <p data-slot="erro-leitura" role="alert" className="flex items-start gap-2 rounded-xl border border-alerta/40 bg-alerta/8 px-3.5 py-3 text-[13px] leading-snug">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-alerta" /> {erro}
+        </p>
+      )}
+      {temResposta && !erro && (
+        <div className="flex flex-col gap-4">
+          {children}
+          {!!avisos?.length && (
+            <ul data-slot="avisos-leitura" className="flex flex-col gap-1 text-xs leading-snug text-muted-foreground">
+              {avisos.map((a, i) => <li key={i} className="flex gap-1.5"><TriangleAlert className="mt-px size-3 shrink-0 text-alerta" /> {a}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function JanelaDoAssistente({
   aberto, fechar, titulo, descricao, slot, antes = [], prompt, sobreOPrompt, promptPronto = true, tituloDoCopiar = "Copiar o prompt e colar no Copilot",
   resposta, aoMudarResposta, tituloDaPrevia, vazio, erro, avisos, children, rodape, sujo = false, semPerguntarAoFechar = false,
@@ -53,17 +155,12 @@ export function JanelaDoAssistente({
   /** O que foi escrito já fica guardado no navegador (o Destravar): fechar não precisa perguntar. */
   semPerguntarAoFechar?: boolean;
 }) {
-  const [verPrompt, setVerPrompt] = useState(false);
-  const [jaCopiou, setJaCopiou] = useState(false);
+  // cada abertura começa do zero: o prompt recolhido e o passo de copiar sem o visto
+  const [abertura, setAbertura] = useState(0);
   useEffect(() => {
-    if (aberto) {
-      setVerPrompt(false);
-      setJaCopiou(false);
-    }
+    if (aberto) setAbertura((n) => n + 1);
   }, [aberto]);
   const tentarFechar = useFecharComCuidado(aberto && !semPerguntarAoFechar && (sujo || !!resposta.trim()), fechar);
-  const n = antes.length;
-  const temResposta = !!resposta.trim();
 
   return (
     <Modal
@@ -81,70 +178,9 @@ export function JanelaDoAssistente({
       }
     >
       <div data-slot={slot} className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <BlocoCopilot titulo="Copilot" descricao="Sem API: o Nexo monta o prompt, você cola no Copilot do navegador e traz a resposta." className="self-start">
-          {antes.map((p, i) => (
-            <PassoCopilot key={i} n={i + 1} titulo={p.titulo} feito={p.feito}>{p.conteudo}</PassoCopilot>
-          ))}
-          <PassoCopilot n={n + 1} titulo={tituloDoCopiar} feito={jaCopiou}>
-            {promptPronto ? (
-              <Collapsible open={verPrompt} onOpenChange={setVerPrompt}>
-                <CopiarPrompt prompt={prompt} slot="copiar-prompt-do-assistente" mostrarTamanho={false} aoCopiar={(i, total) => i === total - 1 && setJaCopiou(true)}
-                  aoFalhar={() => setVerPrompt(true)} className="gap-x-2 gap-y-1.5"
-                  extra={
-                    <CollapsibleTrigger asChild>
-                      <Button variant="ghost" className="group/ver">
-                        <ChevronRight className="transition-transform duration-200 group-data-[state=open]/ver:rotate-90" />
-                        {verPrompt ? "Esconder" : "Ver"}
-                      </Button>
-                    </CollapsibleTrigger>
-                  } />
-                <p className="mt-1.5 text-xs leading-snug text-muted-foreground tabular-nums">
-                  {sobreOPrompt}{sobreOPrompt ? " · " : ""}{prompt.length.toLocaleString("pt-BR")} caracteres
-                </p>
-                <CollapsibleContent>
-                  <pre data-slot="previa-prompt" tabIndex={0}
-                    className="mt-2 max-h-56 overflow-auto rounded-lg border bg-card p-3 font-mono text-[11.5px] leading-relaxed text-muted-foreground outline-none texto-pre focus-visible:ring-[3px] focus-visible:ring-ring/25 dark:bg-input/20">
-                    {prompt}
-                  </pre>
-                </CollapsibleContent>
-              </Collapsible>
-            ) : (
-              <p className="text-xs leading-snug text-muted-foreground">{sobreOPrompt}</p>
-            )}
-          </PassoCopilot>
-          <PassoCopilot n={n + 2} titulo="Colar a resposta do Copilot" feito={temResposta && !erro} ultimo
-            acao={<ColarDoCopilot prompt={prompt} aoColar={aoMudarResposta} />}>
-            <Textarea rows={5} value={resposta} placeholder="Cole aqui o bloco de código que o Copilot devolveu..."
-              aria-label="Resposta do Copilot" data-slot="resposta-do-assistente" className="max-h-40 min-h-20 font-mono text-xs"
-              onChange={(e) => aoMudarResposta(e.target.value)} />
-            <p className="mt-1.5 text-xs leading-snug text-muted-foreground">A prévia aparece ao lado assim que a resposta é colada.</p>
-          </PassoCopilot>
-        </BlocoCopilot>
-
-        <section data-slot="previa-do-assistente" data-estado={!temResposta ? "vazia" : erro ? "erro" : "ok"} className="min-w-0">
-          <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold tracking-tight sem-selecao">{tituloDaPrevia}</h3>
-          {!temResposta && (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-5 py-9 text-center text-[13px] leading-relaxed text-muted-foreground">
-              <Sparkles className="size-5 text-primary/60" aria-hidden />
-              <div className="max-w-md">{vazio}</div>
-            </div>
-          )}
-          {temResposta && erro && (
-            <p data-slot="erro-leitura" role="alert" className="flex items-start gap-2 rounded-xl border border-alerta/40 bg-alerta/8 px-3.5 py-3 text-[13px] leading-snug">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-alerta" /> {erro}
-            </p>
-          )}
-          {temResposta && !erro && (
-            <div className="flex flex-col gap-4">
-              {children}
-              {!!avisos?.length && (
-                <ul data-slot="avisos-leitura" className="flex flex-col gap-1 text-xs leading-snug text-muted-foreground">
-                  {avisos.map((a, i) => <li key={i} className="flex gap-1.5"><TriangleAlert className="mt-px size-3 shrink-0 text-alerta" /> {a}</li>)}
-                </ul>
-              )}
-            </div>
-          )}
-        </section>
+        <PassosDoCopilot key={abertura} antes={antes} prompt={prompt} sobreOPrompt={sobreOPrompt} promptPronto={promptPronto} tituloDoCopiar={tituloDoCopiar}
+          resposta={resposta} aoMudarResposta={aoMudarResposta} erro={erro} className="self-start" />
+        <PreviaDoAssistente titulo={tituloDaPrevia} temResposta={!!resposta.trim()} vazio={vazio} erro={erro} avisos={avisos}>{children}</PreviaDoAssistente>
       </div>
     </Modal>
   );

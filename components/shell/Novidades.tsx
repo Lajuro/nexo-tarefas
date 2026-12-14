@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, BookText, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { ArrowRight, BookText, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.35";
+export const VERSAO_NOVIDADES = "3.36";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,18 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.36", icone: Sunrise, titulo: "Assistente: comece o dia com um prompt só", texto: "A tela Assistente (no menu, logo abaixo de Hoje) guia o começo do dia com o Copilot. Ela lista as tarefas que parecem desatualizadas, você escreve uma frase em cada uma que andou e leva um prompt só. A resposta volta como atualizações das tarefas e o plano de hoje, para conferir antes de valer.", href: "/assistente", rotulo: "Abrir o Assistente",
+    pontos: [
+      "O que mudou: uma frase por tarefa. O que você escreve fica guardado até virar registro, mesmo se fechar a tela.",
+      "Conferir e aplicar: cada atualização vira um registro de hoje na tarefa, com o seu texto guardado junto. Concluir passo e mudar status, só o que você marcar.",
+      "Plano de hoje: as tarefas na ordem, com o que fazer em cada uma, os passos para marcar ali mesmo e o horário sugerido, que vira bloco da rotina com um clique.",
+      "Atalho G B. Em Personalizar, o Assistente pode ser a tela em que o app abre.",
+    ] },
+  { versao: "3.36", icone: Eye, titulo: "Nada mudou: a tarefa foi conferida hoje", texto: "Tarefa parada nem sempre está esquecida: às vezes você olhou e não havia o que fazer. No Assistente e no menu de qualquer tarefa, Nada mudou marca que ela foi conferida hoje. Não cria registro: os avisos de tarefa parada, bloqueada sem novidade e sem retorno voltam a contar a partir de hoje.", href: "/assistente", rotulo: "Abrir o Assistente",
+    pontos: [
+      "Um clique, com Desfazer. A linha do tempo fica só com o que aconteceu de verdade.",
+      "Prazo vencido e passo atrasado continuam avisando: conferir não muda prazo.",
+    ] },
   { versao: "3.35", icone: Compass, titulo: "Não sabe como seguir? O Copilot devolve um caminho", texto: "No menu Copilot da tarefa, Não sei como seguir pergunta onde você travou e o que já tentou, e a resposta volta como um caminho em etapas pequenas. As etapas entram no checklist da tarefa (o seu como fazer), o que depende de alguém vira passo e as perguntas vão para Para falar com a pessoa.", href: "/tarefas", rotulo: "Abrir uma tarefa",
     pontos: [
       "Menu Copilot da tarefa > Não sei como seguir. Os atalhos preenchem o motivo com um clique.",
@@ -339,7 +351,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "Agora dá para editar um passo onde ele está, descartar o que não vai ser feito e o panorama parou de repetir passo.",
+          description: "Chegou o Assistente: conte o que mudou nas tarefas, leve um prompt só ao Copilot e volte com tudo atualizado e o plano de hoje.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });
