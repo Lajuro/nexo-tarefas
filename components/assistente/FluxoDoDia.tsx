@@ -47,7 +47,7 @@ import { cn } from "@/lib/utils";
 import { DeixadoNoFechamento } from "./Deixado";
 import { Etapa, type NumeroDaEtapa } from "./Etapa";
 import { AtualizacoesDaPrevia, PlanoDaPrevia, chaveDoStatus } from "./Previa";
-import { useMarcarDia } from "./habito";
+import { useMarcarDia } from "./useHabito";
 import { type PedidoDeMomento, useFechamentoDoDia, usePlanoDoDia, useRascunhoDoDia } from "./plano";
 
 /** Quantas tarefas a lista de conferir mostra de início; o resto abre com "Mostrar mais". */

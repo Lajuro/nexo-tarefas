@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import { ArrowLeft, Sunrise } from "lucide-react";
-import { useMarcarDia } from "@/components/assistente/habito";
+import { useMarcarDia } from "@/components/assistente/useHabito";
 import { useNexo } from "@/components/Provider";
 import { Button } from "@/components/ui/button";
 import { CampoSwitch } from "@/components/ui/controles";

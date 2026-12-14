@@ -14,7 +14,7 @@ import type { DiaDoRitmo } from "@/lib/habito";
 import { DIA_CURTO, diaDaSemana } from "@/lib/jornada";
 import { dataCurta, dataRelativa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
-import { useEmDia, useHabito, useRevisaoDaSemana } from "./habito";
+import { useEmDia, useHabito, useRevisaoDaSemana } from "./useHabito";
 
 /** "12 de 15 tarefas em dia", com a barra. Sem tarefa aberta, não aparece. */
 export function BarraEmDia({ className }: { className?: string }) {

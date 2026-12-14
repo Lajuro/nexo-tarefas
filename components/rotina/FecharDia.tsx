@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ArrowRight, CircleCheckBig, CircleMinus, ClipboardCopy, LogOut, Moon, OctagonAlert, Sparkles, Target, CalendarClock } from "lucide-react";
-import { useMarcarDia } from "@/components/assistente/habito";
+import { useMarcarDia } from "@/components/assistente/useHabito";
 import { pedirMomentoDoDia } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
 import { CatTag, ItemPasso, PrioBadge, copiarTexto } from "@/components/comum";

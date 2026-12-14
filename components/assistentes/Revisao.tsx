@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Lightbulb, ListChecks, Sparkles, TrendingUp, TriangleAlert } from "lucide-react";
-import { useRevisaoDaSemana } from "@/components/assistente/habito";
+import { useRevisaoDaSemana } from "@/components/assistente/useHabito";
 import { useNexo } from "@/components/Provider";
 import { PontoCor } from "@/components/comum";
 import { useLembretes } from "@/components/useLembretes";

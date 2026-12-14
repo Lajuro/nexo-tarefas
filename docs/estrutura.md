@@ -138,7 +138,7 @@ components/
                           cada tarefa com o que fazer, o horário, os passos e "Contar novidade"; o que ainda pede atualização; a daily pronta), Deixado
                           (DeixadoNoFechamento: "Você deixou para hoje", na manhã seguinte; useCopiarDailyDoFechamento), DiaFechado (o dia fechado: resumo,
                           para amanhã, daily; useDailyDoDiaFechado) e plano.ts (usePlanoDoDia, useRascunhoDoDia, useFechamentoDoDia, pedirMomentoDoDia)
-                          desde a 3.38: Habito (PainelDoHabito, BarraEmDia, SeloEmDia, LinhaDaRevisao: o "em dia", a grade dos dias e a sequência) e habito.ts (useMarcarDia, useEmDia, useHabito, useRevisaoDaSemana)
+                          desde a 3.38: Habito (PainelDoHabito, BarraEmDia, SeloEmDia, LinhaDaRevisao: o "em dia", a grade dos dias e a sequência) e useHabito.ts (até a 3.38 era habito.ts; useMarcarDia, useEmDia, useHabito, useRevisaoDaSemana)
   perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
@@ -292,6 +292,7 @@ testes/resumo-periodo.test.mjs testes do resumo do período e do roteiro do 1:1 
 testes/panorama.test.mjs  testes do panorama da tarefa (node testes/panorama.test.mjs)
 testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): prompt, leitura do JSON colado e o que cada um grava, mais o passo movido e o plano da semana (node testes/assistentes.test.mjs)
 testes/dia.test.mjs       testes dos momentos do dia do Assistente (3.36, 3.37): o que conferir e o que perguntar, os três prompts, a leitura do JSON colado, o que é gravado em cada tarefa, o plano de hoje, o plano refeito, o fechamento e a manhã seguinte (node testes/dia.test.mjs)
+testes/nomes-de-arquivo.test.mjs testes dos nomes de arquivo (3.38.1): nenhum caminho se repete quando maiúsculas não contam, e na mesma pasta dois arquivos de código não têm o mesmo nome sem a extensão, porque no Windows o import acharia o errado (node testes/nomes-de-arquivo.test.mjs)
 testes/habito.test.mjs    testes do hábito (3.38): a marca do dia, o que quebra a sequência, a grade dos dias, a contagem do período, o "em dia" e as conquistas (node testes/habito.test.mjs)
 testes/revisao-semana.test.mjs testes da revisão da semana com o Copilot (3.38): o prompt, a leitura do JSON colado, as recusas, a sugestão que vira passo, a revisão guardada e a página (node testes/revisao-semana.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)

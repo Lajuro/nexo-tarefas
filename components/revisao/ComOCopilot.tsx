@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { ClipboardCopy, FileText, Lightbulb, Sparkles, TrendingUp, TriangleAlert } from "lucide-react";
-import { useRevisaoDaSemana } from "@/components/assistente/habito";
+import { useRevisaoDaSemana } from "@/components/assistente/useHabito";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { useNexo } from "@/components/Provider";
 import { Secao, copiarTexto } from "@/components/comum";
