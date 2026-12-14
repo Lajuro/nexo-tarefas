@@ -86,13 +86,13 @@ O Nexo lembra você do que fazer:
 
 Uma tela nova no menu, logo depois de Hoje (atalho `G` e depois `B`). A ideia: você abre o Nexo de manhã, conta o que mudou, leva **um prompt só** ao Copilot e volta com as tarefas atualizadas e o dia planejado. Sem API, como tudo no Nexo: copiar, colar, conferir.
 
-1. **O que mudou desde a última vez?** O Nexo lista as tarefas que parecem desatualizadas e diz por quê (prazo que passou, passo atrasado, parada há dias, sem retorno, foi foco ontem e não teve registro). Em cada uma você escolhe:
+1. **O que mudou?** O Nexo lista as tarefas que parecem desatualizadas e diz por quê (prazo que passou, passo atrasado, parada há dias, sem retorno, foi foco ontem e não teve registro). Em cada uma você escolhe:
    - escreve solto o que aconteceu ("falei com a Ana, ela manda até sexta");
    - clica em **Nada mudou**: a tarefa fica **conferida hoje**, sem criar registro, e o Nexo para de perguntar por ela (o aviso de "parada" recomeça a contar daí);
    - clica em **Concluí**.
    Dá para contar sobre qualquer outra tarefa e escrever "outras coisas" que aconteceram.
-2. **Leve ao Copilot.** O prompt leva o seu dia (jornada e compromissos da rotina), as tarefas abertas e o que você contou. Cole a resposta de volta.
-3. **Confira a prévia.** Dois grupos, com caixas de marcar:
+2. **Copilot.** O prompt leva o seu dia (jornada e compromissos da rotina), as tarefas abertas e o que você contou. Cole a resposta de volta.
+3. **Conferir e aplicar.** A prévia tem dois grupos, com caixas de marcar:
    - **Atualizações**: um registro por tarefa, com o resumo organizado, os passos novos e o que você escreveu guardado inteiro nas anotações. Se o Copilot entendeu que um passo foi feito ou que o status mudou, ele **propõe, desmarcado**: quem marca é você.
    - **Plano de hoje**: até 4 tarefas, na ordem, com o que fazer em cada uma, por quê e um horário sugerido.
    **Nada muda antes de você aplicar**, e um Desfazer volta tudo.
