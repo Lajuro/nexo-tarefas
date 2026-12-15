@@ -136,6 +136,10 @@ teste("os marcos que o próprio app grava (aplicarStatus) dão uma conta sem est
   let t = tarefa("a_fazer", [marco(1, "", "a_fazer")]);
   t = A.aplicarStatus(t, "aguardando");
   t = A.aplicarStatus(t, "em_andamento");
+  // as duas mudanças são "no mesmo instante": com o carimbo igual, o teste não depende de as duas chamadas
+  // caírem no mesmo milissegundo (falhava de vez em quando, com um trecho de aguardando de 1 ms)
+  const [antes, depois] = t.registros.slice(-2);
+  t = { ...t, registros: [...t.registros.slice(0, -2), antes, { ...depois, criadoEm: antes.criadoEm, atualizadoEm: antes.atualizadoEm }] };
   const r = S.tempoPorStatus(t, Date.now() + 5 * 86_400_000);
   assert.equal(r.estimado, false);
   assert.deepEqual(r.trechos.map((x) => x.status), ["a_fazer", "em_andamento"], "o trecho de aguardando durou zero e não aparece");

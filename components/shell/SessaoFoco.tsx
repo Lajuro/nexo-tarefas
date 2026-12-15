@@ -16,6 +16,7 @@ import { useNexo } from "@/components/Provider";
 import { useConfirmar } from "@/components/Raiz";
 import { Campo, Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
+import { AnelMini } from "@/components/ui/graficos";
 import { Textarea } from "@/components/ui/input";
 import { Dica, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { comSessaoDeFoco, formatarMinutos } from "@/lib/acoes";
@@ -144,7 +145,6 @@ export function SessaoFoco() {
   };
 
   const parte = Math.min(1, Math.max(0, 1 - restante / (sessao.alvoMin * 60)));
-  const c = 2 * Math.PI * 6;
   const estourou = restante <= 0;
 
   return (
@@ -160,11 +160,7 @@ export function SessaoFoco() {
                     "inline-flex h-7 max-w-64 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-[border-color,background-color,transform] duration-150 outline-none sem-selecao focus-visible:ring-[3px] focus-visible:ring-ring/35 active:scale-[0.97]",
                     estourou || !correndo ? "border-alerta/50 bg-alerta/12 text-foreground" : "border-primary/40 bg-primary/10 text-foreground hover:bg-primary/15",
                   )}>
-                  <svg viewBox="0 0 16 16" className="size-3.5 shrink-0 -rotate-90" aria-hidden>
-                    <circle cx="8" cy="8" r="6" fill="none" strokeWidth="2.2" className="stroke-foreground/14" />
-                    <circle cx="8" cy="8" r="6" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - parte)}
-                      className={cn("transition-[stroke-dashoffset] duration-1000 ease-linear", estourou ? "stroke-alerta" : "stroke-primary")} />
-                  </svg>
+                  <AnelMini parte={parte} className="size-3.5" devagar tom={estourou ? "alerta" : undefined} />
                   <span className="tabular-nums">{correndo ? `${estourou ? "+" : ""}${relogio(restante)}` : "Registrar"}</span>
                   <span className="hidden min-w-0 truncate font-normal text-muted-foreground @[64rem]/barra:inline">{tarefa.titulo}</span>
                 </button>

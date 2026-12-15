@@ -120,6 +120,40 @@ teste("ritmoDosDias: os últimos dias de trabalho até hoje, do mais antigo para
   assert.equal(H.ritmoDosDias(j, "2026-12-14").length, 10);
 });
 
+teste("mapaDoHabito: colunas de semana e linhas de dia da semana, com o futuro marcado e o fim de semana só quando teve marca", () => {
+  const j = jornada(marcado("2026-12-10"), marcado("2026-12-11", { f: false }), marcado("2026-12-13", { p: false }));
+  const m = H.mapaDoHabito(j, "2026-12-15", 3);
+  assert.deepEqual(m.semanas.map((s) => s.inicio), ["2026-11-30", "2026-12-07", "2026-12-14"], "cada coluna começa numa segunda; a última é a semana de hoje");
+  assert.deepEqual(m.linhas, [1, 2, 3, 4, 5, 0], "segunda a sexta e o domingo que teve marca, no fim");
+  const atual = m.semanas[2].dias;
+  assert.deepEqual(atual.map((d) => d.data), ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-20"]);
+  assert.deepEqual(atual.map((d) => d.futuro), [false, false, true, true, true, true]);
+  assert.equal(atual[1].hoje, true);
+  assert.deepEqual(m.semanas[1].dias.map((d) => [d.planejou, d.fechou]), [[false, false], [false, false], [false, false], [true, true], [true, false], [false, true]]);
+  // a conta começa no primeiro dia marcado (quinta, 10/12): quinta e sexta, o domingo marcado, e segunda e terça desta semana
+  assert.deepEqual({ deTrabalho: m.deTrabalho, planejou: m.planejou, fechou: m.fechou, inteiros: m.inteiros }, { deTrabalho: 5, planejou: 2, fechou: 2, inteiros: 1 });
+  assert.deepEqual(m.semanas[1].dias.map((d) => d.antes), [true, true, true, false, false, false], "antes do primeiro dia marcado, o dia não é falha");
+  assert.ok(m.semanas[0].dias.every((d) => d.antes) && m.semanas[2].dias.every((d) => !d.antes));
+  // o primeiro dia marcado vale mesmo fora do mapa: com uma marca antiga, nada do mapa é "antes"
+  const antigo = H.mapaDoHabito(jornada(marcado("2026-06-01")), "2026-12-15", 2);
+  assert.ok(antigo.semanas.every((s) => s.dias.every((d) => !d.antes)));
+  assert.equal(antigo.deTrabalho, 7, "a semana passada inteira, e segunda e terça desta");
+  assert.deepEqual(H.habitoDosDias(j, "2026-12-15").mapa.semanas.length, H.SEMANAS_DO_MAPA);
+
+  const vazio = H.mapaDoHabito(jornada(), "2026-12-15");
+  assert.deepEqual(vazio.linhas, [1, 2, 3, 4, 5], "sem marca no fim de semana, só os dias de trabalho");
+  assert.equal(vazio.semanas.length, 10);
+  assert.ok(vazio.deTrabalho === 0 && vazio.semanas.every((s) => s.dias.every((d) => d.antes)), "sem nenhum dia marcado, o mapa inteiro é de antes");
+  assert.ok(vazio.semanas.every((s) => s.dias.length === 5));
+  assert.ok(H.mapaDoHabito(jornada(), "2026-12-12", 2).linhas.includes(6), "hoje é sábado: a linha de hoje existe mesmo sem marca");
+  // quem trabalha de terça a sábado não tem linha de segunda
+  assert.deepEqual(H.mapaDoHabito(jornada({ id: "config", tipo: "config", diasDeTrabalho: [2, 3, 4, 5, 6] }), "2026-12-15").linhas, [2, 3, 4, 5, 6]);
+  // número torto de semanas não quebra
+  assert.equal(H.mapaDoHabito(jornada(), "2026-12-15", 999).semanas.length, 26);
+  assert.equal(H.mapaDoHabito(jornada(), "2026-12-15", -3).semanas.length, 1);
+  assert.equal(H.mapaDoHabito(jornada(), "2026-12-15", Number.NaN).semanas.length, 10);
+});
+
 teste("contarNoPeriodo e habitoDosDias: os números da semana e o resumo que a tela mostra", () => {
   const j = jornada(marcado("2026-12-07"), marcado("2026-12-08"), marcado("2026-12-09", { f: false }), marcado("2026-12-10"));
   assert.deepEqual(H.contarNoPeriodo(j, "2026-12-07", "2026-12-13"), { deTrabalho: 5, planejou: 4, fechou: 3 });

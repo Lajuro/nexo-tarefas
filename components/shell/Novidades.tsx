@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, BookText, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.39";
+export const VERSAO_NOVIDADES = "3.40";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,13 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.40", icone: ChartPie, titulo: "Números que se veem: a meta em arcos, o em dia em traços e o hábito num mapa", texto: "O que era número solto ganhou desenho. A meta do dia é um anel com um arco por avanço, a semana aparece em sete anéis, o em dia tem um traço por tarefa, o painel Hábito virou um mapa das últimas dez semanas e cada categoria do Radar mostra as tarefas abertas na cor do status.", href: "/", rotulo: "Ver a tela Hoje",
+    pontos: [
+      "Progresso de hoje: um arco por avanço da meta, e os últimos sete dias em anéis (verde no dia em que a meta foi batida).",
+      "Em dia e passos nos focos: um traço por tarefa ou passo, os feitos cheios. O checklist da tarefa também.",
+      "Hábito: dez semanas num mapa. A metade de cima do dia é começou, a de baixo é fechou, o quadrado cheio é o dia inteiro.",
+      "Radar: em cada categoria, um traço por tarefa aberta, na cor do status. Os números continuam escritos em todo lugar.",
+    ] },
   { versao: "3.39", icone: Layers, titulo: "Visual com mais profundidade e avisos mais calmos", texto: "A tela ficou um tom mais funda e os cartões passaram a flutuar sobre ela, com sombra suave, nos dois temas. Na tela Hoje, a Próxima ação ganhou destaque na sua cor, e em Precisa de você só o motivo mais forte de cada tarefa é um selo colorido.", href: "/", rotulo: "Ver a tela Hoje",
     pontos: [
       "No tema escuro, o cartão agora se separa do fundo: são três níveis de superfície em vez de dois.",
@@ -385,7 +392,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "O visual ganhou profundidade: os cartões flutuam sobre a tela nos dois temas, a Próxima ação tem destaque e os avisos de Precisa de você ficaram mais calmos.",
+          description: "Os números ganharam desenho: a meta do dia em arcos, a semana em anéis, o em dia em traços e o hábito num mapa das últimas semanas.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

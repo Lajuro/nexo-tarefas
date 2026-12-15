@@ -12,7 +12,7 @@ import { CatTag, PrioBadge, SeletorStatus } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/controles";
 import { SeletorData } from "@/components/ui/data";
-import { Progress } from "@/components/ui/diversos";
+import { Unidades } from "@/components/ui/graficos";
 import { Dica } from "@/components/ui/popover";
 import { comLembrete, comPassoAlternado, comPrazoDoPasso } from "@/lib/acoes";
 import { itemLista, lista } from "@/lib/animacoes";
@@ -129,7 +129,7 @@ export function EtapaAtras({
               {tudoResolvido && <PartyPopper className="size-3.5" />}
               {contagem.resolvidas} de {contagem.total} {contagem.total === 1 ? "resolvido" : "resolvidos"}
             </div>
-            <Progress valor={(contagem.resolvidas / contagem.total) * 100} className={tudoResolvido ? "[&>div]:bg-sucesso" : undefined} />
+            <Unidades feitas={contagem.resolvidas} total={contagem.total} rotulo="Itens resolvidos" />
           </div>
         }
       />

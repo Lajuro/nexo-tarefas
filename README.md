@@ -82,6 +82,17 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.40: números que se veem
+
+O que era número solto ganhou desenho. Os números continuam escritos; o desenho é para ver antes de ler.
+
+- **A meta do dia em arcos.** No Progresso de hoje, o anel tem um arco para cada avanço da meta: com a meta em 3 e dois avanços feitos, são dois arcos cheios e um vazio. Embaixo, os últimos sete dias, um anel por dia; o dia em que a meta foi batida fica verde.
+- **Em dia em traços.** "4 de 7 tarefas em dia" são sete traços, quatro cheios. O mesmo vale para os seus passos nos focos e para o checklist da tarefa.
+- **O hábito num mapa.** O painel Hábito mostra as últimas dez semanas: uma coluna por semana, uma linha por dia. A metade de cima do quadrado cheia quer dizer que você começou o dia; a de baixo, que fechou; o quadrado cheio é o dia inteiro. Os dias de antes do seu primeiro dia marcado ficam apagados e não contam como falha.
+- **Radar com as tarefas à vista.** Em cada categoria, um traço por tarefa aberta, na cor do status. Dá para ver quantas são e em que pé estão sem ler os números.
+
+Não há nada novo para configurar, e a sua cor de destaque continua valendo em todos os desenhos.
+
 ## 3.39: visual com mais profundidade e avisos mais calmos
 
 Nada mudou de lugar; mudou o quanto cada coisa aparece.

@@ -5,9 +5,9 @@
 import Link from "next/link";
 import { Check, Trophy } from "lucide-react";
 import { NumeroAnimado } from "@/components/comum";
+import { Anel } from "@/components/ui/graficos";
 import { Dica } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { Anel } from "./pecas";
 import { useJogo } from "./useJogo";
 
 export function NivelLateral({ recolhida }: { recolhida: boolean }) {
@@ -15,7 +15,7 @@ export function NivelLateral({ recolhida }: { recolhida: boolean }) {
   if (!estado) return null;
   const { nivel, hoje } = estado;
   const anel = (
-    <Anel parte={hoje.avancos / hoje.meta} tamanho={recolhida ? 30 : 34} espessura={3.5}>
+    <Anel parte={hoje.avancos / hoje.meta} tamanho={recolhida ? 30 : 34} espessura={3.5} partes={hoje.meta <= 6 ? hoje.meta : undefined}>
       {/* aberta, o número fica escrito ao lado ("meta 0/3"): sozinho no anel, "0/3" se confundia com os passos do Foco (3.28) */}
       {hoje.bateu ? <Check className="size-3.5 text-sucesso" strokeWidth={3} />
         : recolhida ? <span className="text-[11px] font-semibold tabular-nums">{hoje.avancos}/{hoje.meta}</span>

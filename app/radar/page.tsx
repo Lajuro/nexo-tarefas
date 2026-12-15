@@ -13,12 +13,13 @@ import { useNexo } from "@/components/Provider";
 import { useHoje } from "@/components/useHoje";
 import { Estatistica, Pagina, PontoCor, Secao, Vazio, copiarTexto } from "@/components/comum";
 import { Button } from "@/components/ui/button";
+import { BarraEmPartes } from "@/components/ui/graficos";
 import { Dica } from "@/components/ui/popover";
 import { itemLista, lista } from "@/lib/animacoes";
 import { esperasDe, nomesEsperados } from "@/lib/espera";
 import { dataRelativa } from "@/lib/lembretes";
 import { type Frente, type ItemPrazo, type Saude, colunaDoPrazo, montarRadar, nomeSaude, textoDaEspera, textoDoRadar } from "@/lib/radar";
-import { dataCurta } from "@/lib/tipos";
+import { STATUS_ABERTOS, type Status, type Tarefa, dataCurta, nomeStatus } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 const VISUAL: Record<Saude, { icone: LucideIcon; selo: string; texto: string }> = {
@@ -39,6 +40,19 @@ function SeloSaude({ saude }: { saude: Saude }) {
       <v.icone className="size-3" /> {nomeSaude(saude)}
     </span>
   );
+}
+
+const FUNDO_DO_STATUS: Partial<Record<Status, string>> = {
+  a_fazer: "bg-st-a-fazer", em_andamento: "bg-st-andamento", aguardando: "bg-st-aguardando", bloqueada: "bg-st-bloqueada",
+};
+
+/** As tarefas abertas da categoria, um traço por tarefa, na cor do status (a mesma do selo e do quadro): quantas são e em que pé estão (3.40). */
+function AbertasPorStatus({ abertas }: { abertas: Tarefa[] }) {
+  const partes = STATUS_ABERTOS.map((s) => {
+    const n = abertas.filter((t) => t.status === s).length;
+    return { chave: s, valor: n, classe: FUNDO_DO_STATUS[s] ?? "bg-muted-foreground", rotulo: `${n} ${nomeStatus(s).toLowerCase()}` };
+  });
+  return <BarraEmPartes emUnidades partes={partes} rotulo="Abertas por status" />;
 }
 
 /** Movimento das últimas semanas: uma barra por semana, a atual em destaque. */
@@ -102,6 +116,8 @@ function CartaoFrente({ f, aoCopiar }: { f: Frente; aoCopiar: () => void }) {
           ))}
           {f.concluidas30 > 0 && <span><span className="text-sm font-semibold tabular-nums text-sucesso">{f.concluidas30}</span> {f.concluidas30 === 1 ? "concluída" : "concluídas"} no mês</span>}
         </div>
+
+        <AbertasPorStatus abertas={f.abertas} />
 
         {textoDaEspera(f.espera) && (
           <p data-slot="espera-media" className="text-xs leading-snug text-muted-foreground">

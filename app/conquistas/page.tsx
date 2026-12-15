@@ -5,9 +5,10 @@
 
 import { Check, Flame, Medal, Sparkles, Target, Trophy, Zap } from "lucide-react";
 import { useJogo } from "@/components/jogo/useJogo";
-import { Anel, CartaoConquista } from "@/components/jogo/pecas";
+import { CartaoConquista } from "@/components/jogo/pecas";
 import { Contador, Estatistica, NumeroAnimado, Pagina, Painel, Vazio } from "@/components/comum";
 import { Button } from "@/components/ui/button";
+import { Anel } from "@/components/ui/graficos";
 import { Dica } from "@/components/ui/popover";
 import { formatarMinutos } from "@/lib/acoes";
 import { type GrupoDeConquista, NOME_DO_GRUPO, XP } from "@/lib/jogo";
@@ -88,7 +89,7 @@ export default function Conquistas() {
 
           <div className="flex min-w-0 flex-col gap-4">
             <section data-slot="meta-do-dia" className="flex items-center gap-4 rounded-xl border bg-card p-4 elevado">
-              <Anel parte={hoje.avancos / hoje.meta} tamanho={68} espessura={6}>
+              <Anel parte={hoje.avancos / hoje.meta} tamanho={68} espessura={6} partes={hoje.meta}>
                 {hoje.bateu ? <Check className="size-6 text-sucesso" strokeWidth={3} /> : <span className="text-base font-semibold tabular-nums">{hoje.avancos}<span className="text-muted-foreground">/{hoje.meta}</span></span>}
               </Anel>
               <div className="min-w-0 flex-1">

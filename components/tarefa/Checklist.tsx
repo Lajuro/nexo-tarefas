@@ -15,8 +15,8 @@ import { useNexo } from "@/components/Provider";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { Painel } from "@/components/comum";
 import { Button } from "@/components/ui/button";
+import { Unidades } from "@/components/ui/graficos";
 import { Checkbox } from "@/components/ui/controles";
-import { Progress } from "@/components/ui/diversos";
 import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menu";
@@ -168,7 +168,7 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
         </>
       }
     >
-      {total > 0 && <Progress valor={(feitos / total) * 100} className="mb-2 h-1" />}
+      {total > 0 && <Unidades feitas={feitos} total={total} rotulo="Etapas do checklist feitas" maximo={24} className="mb-2 h-1" />}
       <ul className="flex flex-col">
         <AnimatePresence initial={false}>{itens.map(linha)}</AnimatePresence>
       </ul>

@@ -92,7 +92,7 @@ components/
   paginas/baixar.ts       baixar sem tela: pedirBaixarPaginas(ids), useBaixarPaginas(), desenhar os diagramas, salvar (HTML) ou imprimirHtml() (PDF pela janela de imprimir, 3.30.1)
   paginas/                documentação: Explorador (árvore, favoritas, busca, arrastar com três zonas e Alt+setas), Abas, EditorPagina (a página aberta e o sumário), QuadroPaginas, ListaPaginas, MapaDePaginas (quem cita quem), Historico (versões guardadas), MoverPagina (a janela "para dentro de outra página") e pecas (ações, menu com Mover, ícone, estado)
   paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
-  jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (Anel, CartaoConquista, Confete)
+  jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (CartaoConquista, Confete; o Anel foi para ui/graficos.tsx na 3.40)
   jornada/                rotina e ponto: LinhaDoDia (linha do tempo com arrastar), Paineis (ponto, plano, semana, banco de horas), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
                           Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje) e pecas (useJornada, usePonto, useMinuto, CampoHora)
   editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança, prévia do diagrama);
@@ -114,7 +114,7 @@ components/
   LinkForm.tsx            link ou arquivo, hrefLink()
   CategoriaForm.tsx       criar e editar categoria
   CardTarefa.tsx          cartão de tarefa (grade, quadro e categorias)
-  ui/                     kit genérico no padrão Shadcn sobre Radix (seção 13); ui/flutuante.tsx é a lista presa a um campo, desenhada por cima de tudo
+  ui/                     kit genérico no padrão Shadcn sobre Radix (seção 13); ui/flutuante.tsx é a lista presa a um campo, desenhada por cima de tudo; ui/graficos.tsx (3.40) são os dados desenhados: Anel (com partes), AnelMini, Unidades e BarraEmPartes
                           (sugestões de CampoChips e CampoSugestoes, menu "/" do editor), e haListaFlutuanteAberta() para o Esc da janela e do balão
   shell/                  moldura: Novidades (o que há de novo), Lateral (navegação e seções), BarraSuperior, Ferramentas (agenda, foco, anotar rápido, menu Mais),
                           Acompanhar (abas das telas de acompanhar, última aba, revisão atrasada),
@@ -138,7 +138,7 @@ components/
                           cada tarefa com o que fazer, o horário, os passos e "Contar novidade"; o que ainda pede atualização; a daily pronta), Deixado
                           (DeixadoNoFechamento: "Você deixou para hoje", na manhã seguinte; useCopiarDailyDoFechamento), DiaFechado (o dia fechado: resumo,
                           para amanhã, daily; useDailyDoDiaFechado) e plano.ts (usePlanoDoDia, useRascunhoDoDia, useFechamentoDoDia, pedirMomentoDoDia)
-                          desde a 3.38: Habito (PainelDoHabito, BarraEmDia, SeloEmDia, LinhaDaRevisao: o "em dia", a grade dos dias e a sequência) e useHabito.ts (até a 3.38 era habito.ts; useMarcarDia, useEmDia, useHabito, useRevisaoDaSemana)
+                          desde a 3.38: Habito (PainelDoHabito, BarraEmDia, SeloEmDia, LinhaDaRevisao: o "em dia", o mapa das últimas semanas (3.40; até a 3.39, a grade dos dias) e a sequência) e useHabito.ts (até a 3.38 era habito.ts; useMarcarDia, useEmDia, useHabito, useRevisaoDaSemana)
   perguntar/              conversa com o Copilot (3.33): TelaPerguntar (a tela: lista, conversa, colar com Ctrl V em qualquer lugar),
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
@@ -210,7 +210,7 @@ lib/
   quebrar.ts              quebrar a tarefa (3.35): promptQuebrar, lerQuebra, quebraDaTarefa (as tarefas novas, os passos movidos e o que muda na original)
   dia.ts                  os momentos do dia do Assistente (3.36, 3.37): oQueConferir (o que parece desatualizado, sem IA), oQuePerguntar (por momento), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, semFocoDeHoje, planoAplicado, replanejamento, planoRefeito, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
   fechar-dia.ts           o fechamento do dia com o Copilot (3.37): fechamentoAplicado, normalizarFechamentoDoDia, diaFechado, fechamentoDeAntes, itensDeixados, planoDoFechamento (a manhã seguinte), textoDaDailyDoCopilot (funções puras)
-  habito.ts               manter o hábito (3.38): comDiaMarcado (as marcas planejouEm e fechouEm do dia da jornada), diaDeTrabalho, sequenciaDoHabito, ritmoDosDias, contarNoPeriodo, habitoDosDias (funções puras; o "em dia" é emDia() de dia.ts)
+  habito.ts               manter o hábito (3.38): comDiaMarcado (as marcas planejouEm e fechouEm do dia da jornada), diaDeTrabalho, sequenciaDoHabito, ritmoDosDias, mapaDoHabito (3.40: as últimas semanas, dia a dia), contarNoPeriodo, habitoDosDias (funções puras; o "em dia" é emDia() de dia.ts)
   revisao-semana.ts       revisar a semana com o Copilot (3.38): periodoDaRevisao, promptRevisao, lerRevisao, comSugestaoDaRevisao, revisaoAplicada, normalizarRevisaoDaSemana, revisaoVale, textoDaRevisao, paginasComARevisao (a página da semana dentro de "Revisões da semana")
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
   resumo-periodo.ts       resumo de um período sem IA: resumoDoPeriodo, textoDoResumo, textoDoUmAUm (funções puras)
@@ -294,7 +294,7 @@ testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): pr
 testes/dia.test.mjs       testes dos momentos do dia do Assistente (3.36, 3.37): o que conferir e o que perguntar, os três prompts, a leitura do JSON colado, o que é gravado em cada tarefa, o plano de hoje, o plano refeito, o fechamento e a manhã seguinte (node testes/dia.test.mjs)
 testes/classes.test.mjs  testes de cn() com as sombras de cartão (3.39): elevado e elevado-alto entram no grupo de sombra do tailwind-merge, então shadow-none depois de elevado tira a sombra (node testes/classes.test.mjs)
 testes/nomes-de-arquivo.test.mjs testes dos nomes de arquivo (3.38.1): nenhum caminho se repete quando maiúsculas não contam, e na mesma pasta dois arquivos de código não têm o mesmo nome sem a extensão, porque no Windows o import acharia o errado (node testes/nomes-de-arquivo.test.mjs)
-testes/habito.test.mjs    testes do hábito (3.38): a marca do dia, o que quebra a sequência, a grade dos dias, a contagem do período, o "em dia" e as conquistas (node testes/habito.test.mjs)
+testes/habito.test.mjs    testes do hábito (3.38): a marca do dia, o que quebra a sequência, a grade dos dias, o mapa das semanas (3.40), a contagem do período, o "em dia" e as conquistas (node testes/habito.test.mjs)
 testes/revisao-semana.test.mjs testes da revisão da semana com o Copilot (3.38): o prompt, a leitura do JSON colado, as recusas, a sugestão que vira passo, a revisão guardada e a página (node testes/revisao-semana.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
 testes/posicao-da-lista.test.mjs testes de onde uma lista presa a um campo abre (embaixo, em cima, altura que cabe, nunca some)

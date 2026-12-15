@@ -17,6 +17,7 @@ import { useHoje } from "@/components/useHoje";
 import { useLembretes } from "@/components/useLembretes";
 import { IconeStatus, PontoCor } from "@/components/comum";
 import { Kbd } from "@/components/ui/diversos";
+import { AnelMini } from "@/components/ui/graficos";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/menu";
 import { Dica } from "@/components/ui/popover";
 import { comFixada } from "@/lib/acoes";
@@ -122,20 +123,6 @@ function Secao({
         )}
       </AnimatePresence>
     </motion.div>
-  );
-}
-
-/** Anel pequeno com o quanto dos passos da tarefa já saiu. */
-function Anel({ feitos, total }: { feitos: number; total: number }) {
-  const r = 6;
-  const c = 2 * Math.PI * r;
-  const parte = total ? feitos / total : 0;
-  return (
-    <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden>
-      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-foreground/12" />
-      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - parte)}
-        className={cn("transition-[stroke-dashoffset] duration-500 ease-out", parte >= 1 ? "stroke-sucesso" : "stroke-primary")} />
-    </svg>
   );
 }
 
@@ -272,7 +259,7 @@ export function Lateral({
               <MenuContextoTarefa tarefa={t}>
                 <Link href={`/tarefas/${t.id}`} data-slot="tarefa-nav" className={cn(classeTarefa(pathname === `/tarefas/${t.id}`), "py-1.5")}>
                   <span className="inline-flex w-4 shrink-0 justify-center">
-                    {total > 0 ? <Anel feitos={feitos} total={total} /> : <IconeStatus status={t.status} />}
+                    {total > 0 ? <AnelMini parte={feitos / total} /> : <IconeStatus status={t.status} />}
                   </span>
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-medium">{t.titulo}</span>

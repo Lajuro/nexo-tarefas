@@ -87,8 +87,64 @@ export function contarNoPeriodo(j: Jornada, de: string, ate: string): { deTrabal
   return r;
 }
 
+export interface DiaDoMapa extends DiaDoRitmo {
+  /** Depois de hoje: o lugar existe na grade, mas ainda não há o que mostrar. */
+  futuro: boolean;
+  /** Antes do primeiro dia marcado da história: o hábito ainda não tinha começado, então o dia não conta como falha. */
+  antes: boolean;
+}
+
+export interface MapaDoHabito {
+  /** Os dias da semana que viram linha, de segunda a domingo (0 = domingo ... 6 = sábado). */
+  linhas: number[];
+  /** Uma coluna por semana, da mais antiga para a atual; em cada uma, um dia por linha, na ordem de `linhas`. */
+  semanas: { inicio: string; dias: DiaDoMapa[] }[];
+  /** Do começo do mapa (ou do primeiro dia marcado, se veio depois) até hoje: os dias em que se esperava trabalho (ou houve marca) e o que se fez neles. */
+  deTrabalho: number;
+  planejou: number;
+  fechou: number;
+  inteiros: number;
+}
+
+export const SEMANAS_DO_MAPA = 10;
+
+/**
+ * As últimas semanas como um mapa (3.40): colunas de semana, linhas de dia da semana. As linhas são os dias de
+ * trabalho da jornada, mais o dia da semana de hoje e os de fim de semana ou folga em que houve marca no período
+ * (um sábado trabalhado aparece; sábado nenhum, a linha não existe).
+ */
+export function mapaDoHabito(j: Jornada, hoje: string, semanas = SEMANAS_DO_MAPA): MapaDoHabito {
+  const n = Math.min(26, Math.max(1, Math.floor(semanas) || SEMANAS_DO_MAPA));
+  const segundaDeHoje = semanaDe(hoje)[0];
+  const inicios = Array.from({ length: n }, (_, i) => somarDiasA(segundaDeHoje, -7 * (n - 1 - i)));
+  // o primeiro dia marcado de toda a história (não só do mapa): antes dele não havia hábito para falhar
+  let primeiro = "";
+  for (const [data, d] of j.dias) if (dataReal(data) && (d.planejouEm || d.fechouEm) && (!primeiro || data < primeiro)) primeiro = data;
+  const dia = (data: string): DiaDoMapa => ({
+    data, ...marcasDoDia(j.dias.get(data)), hoje: data === hoje, deTrabalho: diaDeTrabalho(j, data), futuro: data > hoje, antes: !primeiro || data < primeiro,
+  });
+  const todas = inicios.map((inicio) => ({ inicio, dias: semanaDe(inicio).map(dia) }));
+
+  const comLinha = new Set<number>([...j.config.diasDeTrabalho, diaDaSemana(hoje)]);
+  const r = { deTrabalho: 0, planejou: 0, fechou: 0, inteiros: 0 };
+  for (const s of todas)
+    for (const d of s.dias) {
+      if (d.futuro || d.antes || (!d.deTrabalho && !d.planejou && !d.fechou)) continue;
+      comLinha.add(diaDaSemana(d.data));
+      r.deTrabalho++;
+      if (d.planejou) r.planejou++;
+      if (d.fechou) r.fechou++;
+      if (d.planejou && d.fechou) r.inteiros++;
+    }
+  // de segunda a domingo: (dia + 6) % 7 põe a segunda em 0 e o domingo em 6
+  const linhas = [...comLinha].filter((x) => x >= 0 && x <= 6).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  return { linhas, semanas: todas.map((s) => ({ inicio: s.inicio, dias: linhas.map((l) => s.dias[(l + 6) % 7]) })), ...r };
+}
+
 export interface Habito {
   dias: DiaDoRitmo[];
+  /** As últimas semanas, dia a dia, para o mapa (3.40). */
+  mapa: MapaDoHabito;
   planejou: { atual: number; melhor: number };
   fechou: { atual: number; melhor: number };
   inteiro: { atual: number; melhor: number };
@@ -103,6 +159,7 @@ export function habitoDosDias(j: Jornada, hoje: string): Habito {
   const fechou = sequenciaDoHabito(j, hoje, "fechou");
   return {
     dias: ritmoDosDias(j, hoje),
+    mapa: mapaDoHabito(j, hoje),
     planejou, fechou,
     inteiro: sequenciaDoHabito(j, hoje, "inteiro"),
     naSemana: contarNoPeriodo(j, semanaDe(hoje)[0], hoje),

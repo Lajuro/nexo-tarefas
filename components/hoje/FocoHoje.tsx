@@ -11,6 +11,7 @@ import { abrirPlanejarDia } from "@/components/Shell";
 import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { CatTag, ItemPasso, PrazoTag, PrioBadge, Secao, SeletorStatus } from "@/components/comum";
 import { Button } from "@/components/ui/button";
+import { AnelMini } from "@/components/ui/graficos";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/menu";
@@ -158,6 +159,8 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
 
           <div className="min-w-0 border-t bg-muted/35 px-4 py-3 @2xl/foco:border-t-0 @2xl/foco:border-l dark:bg-muted/25">
             <div className="mb-1 flex items-center gap-2 text-xs font-medium text-muted-foreground sem-selecao">
+              {/* o anel conta o que já saiu hoje sobre o que está à vista (abertos mais os feitos de hoje); vazio, pareceria uma caixa de marcar */}
+              {feitosHoje > 0 && <AnelMini parte={feitosHoje / (abertos + feitosHoje)} className="size-3.5" />}
               <span>Passos em aberto</span>
               {feitosHoje > 0 && <span className="text-sucesso">{feitosHoje === 1 ? "1 feito hoje" : `${feitosHoje} feitos hoje`}</span>}
               {abertos > 0 && <span className="ml-auto tabular-nums">{abertos}</span>}

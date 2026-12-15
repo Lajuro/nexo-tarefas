@@ -1,6 +1,7 @@
 "use client";
 
-// Peças visuais da gamificação: anel de progresso, ícone de cada conquista, cartão de conquista e o confete.
+// Peças visuais da gamificação: ícone de cada conquista, cartão de conquista e o confete.
+// O anel de progresso mora no kit (components/ui/graficos.tsx) desde a 3.40.
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -14,27 +15,6 @@ export const ICONE_CONQUISTA: Record<string, LucideIcon> = {
   passo: CircleCheckBig, registro: NotebookText, reuniao: Users, referencia: BookMarked, tarefa: PackageCheck, cobranca: MessageSquareReply,
   chama: Flame, raio: Zap, foco: Timer, relogio: Clock, modelo: LayoutTemplate, folha: NotebookPen, pessoas: UsersRound, habito: CalendarCheck2,
 };
-
-/** Anel que enche conforme `parte` (0 a 1). O que vai dentro é com quem usa. */
-export function Anel({
-  parte, tamanho = 40, espessura = 4, children, className, completo,
-}: {
-  parte: number; tamanho?: number; espessura?: number; children?: React.ReactNode; className?: string; completo?: boolean;
-}) {
-  const r = (tamanho - espessura) / 2;
-  const c = 2 * Math.PI * r;
-  const p = Math.min(1, Math.max(0, parte));
-  return (
-    <span className={cn("relative inline-flex shrink-0 items-center justify-center", className)} style={{ width: tamanho, height: tamanho }}>
-      <svg viewBox={`0 0 ${tamanho} ${tamanho}`} className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" strokeWidth={espessura} className="stroke-foreground/10" />
-        <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" strokeWidth={espessura} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p)}
-          className={cn("transition-[stroke-dashoffset] duration-700 ease-out", completo ?? p >= 1 ? "stroke-sucesso" : "stroke-primary")} />
-      </svg>
-      <span className="relative inline-flex items-center justify-center">{children}</span>
-    </span>
-  );
-}
 
 export function CartaoConquista({ c }: { c: Conquista }) {
   const Icone = ICONE_CONQUISTA[c.icone] ?? Trophy;

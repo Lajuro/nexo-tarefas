@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/controles";
 import { deISO, somarDias } from "@/components/ui/data";
 import { Kbd } from "@/components/ui/diversos";
+import { AnelMini } from "@/components/ui/graficos";
 import { Input, Textarea } from "@/components/ui/input";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
@@ -224,7 +225,6 @@ export function FocoRapido({ planejarDia }: { planejarDia: () => void }) {
   const feitos = focos.reduce((n, f) => n + f.passos.filter((x) => x.p.feito).length, 0);
   const sugestoes = useMemo(() => (focos.length ? [] : sugestoesDeFoco(dados?.tarefas ?? [], 3)), [dados?.tarefas, focos.length]);
   const parte = total ? feitos / total : 0;
-  const c = 2 * Math.PI * 6;
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
@@ -232,11 +232,7 @@ export function FocoRapido({ planejarDia }: { planejarDia: () => void }) {
         <PopoverTrigger asChild>
           <button type="button" data-slot="ferramenta-foco" aria-label="Foco de hoje" className={ficha}>
             {total > 0 ? (
-              <svg viewBox="0 0 16 16" className="size-3.5 -rotate-90" aria-hidden>
-                <circle cx="8" cy="8" r="6" fill="none" strokeWidth="2.2" className="stroke-foreground/14" />
-                <circle cx="8" cy="8" r="6" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - parte)}
-                  className={cn("transition-[stroke-dashoffset] duration-500 ease-out", parte >= 1 ? "stroke-sucesso" : "stroke-primary")} />
-              </svg>
+              <AnelMini parte={parte} className="size-3.5" />
             ) : (
               <Target className={cn("size-3.5", focos.length > 0 && "text-primary")} />
             )}

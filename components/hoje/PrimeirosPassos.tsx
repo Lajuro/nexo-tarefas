@@ -9,7 +9,7 @@ import { Check, Crosshair, Rocket, X } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { mostrarOnde } from "@/components/shell/Holofote";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/diversos";
+import { Unidades } from "@/components/ui/graficos";
 import { Dica } from "@/components/ui/popover";
 import { usePref, useRotina } from "@/lib/preferencias";
 import { normalizarEstadoDosPrimeirosPassos, primeirosPassos, resumoDosPrimeirosPassos } from "@/lib/primeiros-passos";
@@ -39,7 +39,7 @@ export function PrimeirosPassos() {
         <Rocket className="size-4 shrink-0 text-primary" />
         <h2 className="text-[13px] font-semibold tracking-tight">Primeiros passos</h2>
         <span data-slot="primeiros-passos-contagem" className="text-xs text-muted-foreground tabular-nums">{resumo.feitos} de {resumo.total}</span>
-        <Progress valor={(resumo.feitos / resumo.total) * 100} className="ml-1 hidden h-1 w-24 @lg:block" />
+        <Unidades feitas={resumo.feitos} total={resumo.total} rotulo="Primeiros passos feitos" className="ml-1 hidden h-1 w-24 @lg:flex" />
         <Dica texto="Esconder os primeiros passos. Nada é apagado.">
           <Button variant="ghost" size="icon-sm" aria-label="Esconder os primeiros passos" data-slot="dispensar-primeiros-passos" className="ml-auto" onClick={dispensar}><X /></Button>
         </Dica>
