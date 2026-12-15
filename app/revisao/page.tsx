@@ -253,7 +253,7 @@ export default function Revisao() {
                 </Vazio>
               ) : (
                 <Secao titulo="Fila da revisão" contagem={abertas.length} acoes={<span className="text-xs text-muted-foreground">clique para começar por uma tarefa</span>}>
-                  <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
+                  <ul className="divide-y overflow-hidden rounded-xl border bg-card elevado">
                     {abertas.map((t, i) => (
                       <LinhaFila key={t.id} t={t} cat={catPorId.get(t.categoriaId ?? "")} aoClicar={() => comecar(i)} />
                     ))}
@@ -401,7 +401,7 @@ function Fechamento({
                 Nenhuma alteração: estava tudo em dia. Só de olhar você já garantiu que nada ficou para trás.
               </p>
             ) : (
-              <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
+              <ul className="divide-y overflow-hidden rounded-xl border bg-card elevado">
                 {alteradas.map((r) => (
                   <li key={r.id} data-slot="mudanca-revisao" className="flex flex-col gap-1.5 px-3.5 py-2.5">
                     <div className="flex min-w-0 items-center gap-2">

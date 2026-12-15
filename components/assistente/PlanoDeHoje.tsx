@@ -104,7 +104,7 @@ function ItemDoPlano({ n, item, tarefa: t, cor, feita, aoContar }: { n: number; 
   return (
     <MenuContextoTarefa tarefa={t}>
       <article data-slot="item-do-dia" data-tarefa={t.id} data-feita={feita || undefined}
-        className={cn("@container/item rounded-xl border bg-card shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-ring/30", feita && "bg-card/60 shadow-none")}>
+        className={cn("@container/item rounded-xl border bg-card elevado transition-[border-color,box-shadow] duration-150 hover:border-ring/30", feita && "bg-card/60 shadow-none")}>
         <div className="flex gap-3 px-4 py-3.5">
           <span aria-hidden
             className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums sem-selecao",
@@ -313,7 +313,7 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
 
           {outrosFocos.length > 0 && (
             <Secao titulo="Também no foco de hoje" icone={<Target />} contagem={outrosFocos.length}>
-              <ul data-slot="outros-focos" className="flex flex-col divide-y rounded-xl border bg-card shadow-xs">
+              <ul data-slot="outros-focos" className="flex flex-col divide-y rounded-xl border bg-card elevado">
                 {outrosFocos.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 px-3.5 py-2">
                     <PontoCor cor={cor(t)} />

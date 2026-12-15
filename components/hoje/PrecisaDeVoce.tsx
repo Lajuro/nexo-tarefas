@@ -62,7 +62,7 @@ export function PrecisaDeVoce({ grupos, adiados, adiar, reativarTodos }: ReturnT
         ) : undefined
       }
     >
-      <div data-slot="precisa-de-voce" className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div data-slot="precisa-de-voce" className="overflow-hidden rounded-xl border bg-card elevado">
         <AnimatePresence initial={false}>
           {mostrados.map((g) => (
             <LinhaDaTarefa key={g.id} grupo={g} aoAdiar={aoAdiar} />
@@ -107,7 +107,7 @@ export function PrecisaDeVoce({ grupos, adiados, adiar, reativarTodos }: ReturnT
             </button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <div className="mt-1.5 overflow-hidden rounded-xl border bg-card shadow-xs">
+            <div className="mt-1.5 overflow-hidden rounded-xl border bg-card elevado">
               <AnimatePresence initial={false}>
                 {deOlho.map((g) => (
                   <LinhaDaTarefa key={g.id} grupo={g} aoAdiar={aoAdiar} />
@@ -122,6 +122,7 @@ export function PrecisaDeVoce({ grupos, adiados, adiar, reativarTodos }: ReturnT
 }
 
 const SELO_DO_MOTIVO: Record<Gravidade, "perigo" | "alerta" | "secondary"> = { critico: "perigo", atencao: "alerta", info: "secondary" };
+const PONTO_DO_MOTIVO: Record<Gravidade, string> = { critico: "bg-destructive", atencao: "bg-alerta", info: "bg-muted-foreground/50" };
 
 /**
  * Uma tarefa que pede atenção: o título uma vez só, os motivos como selos numa linha (a cor diz a gravidade)
@@ -164,18 +165,26 @@ function LinhaDaTarefa({
             {g.tarefaTitulo}
           </Link>
         )}
-        <ul data-slot="motivos" className="mt-0.5 flex flex-wrap gap-1.5">
-          {g.lembretes.map((l) => {
+        <ul data-slot="motivos" className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {g.lembretes.map((l, i) => {
             // o texto de um passo já aparece logo abaixo, com o botão de concluir
             const explicacao = l.passoId ? "" : l.detalhe;
-            const selo = (
+            // Só o motivo mais forte (a lista vem do mais grave para o menos) é um selo colorido. Os outros são
+            // texto calmo com um ponto da cor da gravidade: quatro selos em fila gritavam mais que o título (3.39).
+            const selo = i === 0 ? (
               <Badge variant={SELO_DO_MOTIVO[l.gravidade]}>
                 {l.titulo}
                 {explicacao && <span className="sr-only">. {explicacao}</span>}
               </Badge>
+            ) : (
+              <span className="inline-flex min-h-5 items-center gap-1.5 text-xs text-muted-foreground">
+                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", PONTO_DO_MOTIVO[l.gravidade])} />
+                {l.titulo}
+                {explicacao && <span className="sr-only">. {explicacao}</span>}
+              </span>
             );
             return (
-              <li key={l.id} data-slot="motivo" data-tipo={l.tipo} data-gravidade={l.gravidade} className="inline-flex">
+              <li key={l.id} data-slot="motivo" data-tipo={l.tipo} data-gravidade={l.gravidade} data-principal={i === 0 ? "" : undefined} className="inline-flex">
                 {explicacao ? <Dica texto={explicacao}>{selo}</Dica> : selo}
               </li>
             );

@@ -66,7 +66,7 @@ export function EtapaPronto({
           {focos.map((t, i) => {
             const passo = proximoPasso(t);
             return (
-              <motion.li key={t.id} variants={itemLista} data-slot="foco-escolhido" className="flex items-start gap-3 rounded-xl border bg-card px-3.5 py-3 shadow-xs">
+              <motion.li key={t.id} variants={itemLista} data-slot="foco-escolhido" className="flex items-start gap-3 rounded-xl border bg-card px-3.5 py-3 elevado">
                 <span className="mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-solido text-xs font-semibold text-primary-foreground tabular-nums">
                   {i + 1}
                 </span>

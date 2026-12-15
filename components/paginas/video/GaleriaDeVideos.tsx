@@ -37,7 +37,7 @@ export function GaleriaDeVideos({ paginas, categorias, acoes, aoAbrir, aoNova }:
           return (
             <MenuContextoPagina key={p.id} pagina={p} acoes={acoes} aoAbrir={aoAbrir}>
               <button type="button" data-slot="cartao-de-video" data-id={p.id} onClick={() => aoAbrir(p.id)}
-                className="group flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-[border-color,box-shadow,transform] outline-none hover:-translate-y-0.5 hover:border-ring/40 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/35">
+                className="group flex flex-col overflow-hidden rounded-xl border bg-card text-left elevado transition-[border-color,box-shadow,transform] outline-none hover:-translate-y-0.5 hover:border-ring/40 hover:elevado-alto focus-visible:ring-[3px] focus-visible:ring-ring/35">
                 <div className="relative aspect-video w-full overflow-hidden bg-linear-to-br from-primary/25 via-muted to-muted">
                   {capa ? (
                     // eslint-disable-next-line @next/next/no-img-element

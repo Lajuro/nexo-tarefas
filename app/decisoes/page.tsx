@@ -168,7 +168,7 @@ function Conteudo() {
                 <h2 className="text-[13px] font-semibold tracking-tight first-letter:uppercase">{tituloDoMes(m.mes)}</h2>
                 <span className="text-xs text-muted-foreground tabular-nums">{plural(m.decisoes.length, "decisão", "decisões")}</span>
               </header>
-              <ul className="divide-y rounded-xl border bg-card shadow-xs">
+              <ul className="divide-y rounded-xl border bg-card elevado">
                 {m.decisoes.map((d) => <Linha key={d.chave} d={d} cat={d.categoriaId ? cats.get(d.categoriaId) : undefined} />)}
               </ul>
             </section>

@@ -46,7 +46,7 @@ export default function Conquistas() {
     <Pagina titulo="Conquistas" descricao="O que você já construiu usando o Nexo. Tudo vem dos seus registros: nada é inventado.">
       <div className="w-full max-w-[1360px]">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <section data-slot="cartao-nivel" className="relative overflow-hidden rounded-xl border bg-card p-5 shadow-xs">
+          <section data-slot="cartao-nivel" className="relative overflow-hidden rounded-xl border bg-card p-5 elevado">
             <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-primary/10 blur-3xl" />
             <div className="relative flex items-center gap-5">
               <Anel parte={nivel.parte} tamanho={104} espessura={8} completo={false}>
@@ -87,7 +87,7 @@ export default function Conquistas() {
           </section>
 
           <div className="flex min-w-0 flex-col gap-4">
-            <section data-slot="meta-do-dia" className="flex items-center gap-4 rounded-xl border bg-card p-4 shadow-xs">
+            <section data-slot="meta-do-dia" className="flex items-center gap-4 rounded-xl border bg-card p-4 elevado">
               <Anel parte={hoje.avancos / hoje.meta} tamanho={68} espessura={6}>
                 {hoje.bateu ? <Check className="size-6 text-sucesso" strokeWidth={3} /> : <span className="text-base font-semibold tabular-nums">{hoje.avancos}<span className="text-muted-foreground">/{hoje.meta}</span></span>}
               </Anel>

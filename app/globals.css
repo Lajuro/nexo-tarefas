@@ -21,7 +21,9 @@
   --neutro: 265;
   --tinta: 1;
 
-  --background: oklch(0.984 calc(0.003 * var(--tinta)) var(--neutro));
+  /* Três níveis de superfície (3.39): a tela (--background) é mais funda que o cartão (--card), e o que fica
+     dentro do cartão usa --muted. Antes a tela era quase branca e o cartão só se separava pela borda. */
+  --background: oklch(0.968 calc(0.006 * var(--tinta)) var(--neutro));
   --foreground: oklch(0.21 calc(0.02 * var(--tinta)) var(--neutro));
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.21 calc(0.02 * var(--tinta)) var(--neutro));
@@ -35,21 +37,21 @@
   /* Texto na cor de destaque sobre o fundo tingido da própria cor (selo "Atividade"). No claro é o --primary;
      no escuro é mais claro que ele: sobre o tingido, o --primary dava 4,4:1 (3.24). */
   --primary-texto: var(--primary);
-  --secondary: oklch(0.955 calc(0.006 * var(--tinta)) var(--neutro));
+  --secondary: oklch(0.946 calc(0.008 * var(--tinta)) var(--neutro));
   --secondary-foreground: oklch(0.27 calc(0.02 * var(--tinta)) var(--neutro));
-  --muted: oklch(0.962 calc(0.005 * var(--tinta)) var(--neutro));
+  --muted: oklch(0.952 calc(0.007 * var(--tinta)) var(--neutro));
   --muted-foreground: oklch(0.5 calc(0.02 * var(--tinta)) var(--neutro));
   --accent: oklch(0.948 calc(0.014 * var(--croma)) var(--matiz));
   --accent-foreground: oklch(0.25 calc(0.03 * var(--croma)) var(--matiz));
   --destructive: oklch(0.5 0.2 25);
-  --border: oklch(0.915 calc(0.007 * var(--tinta)) var(--neutro));
+  --border: oklch(0.918 calc(0.008 * var(--tinta)) var(--neutro));
   --input: oklch(0.875 calc(0.01 * var(--tinta)) var(--neutro));
   --ring: oklch(0.51 calc(0.215 * var(--croma)) var(--matiz));
 
-  --sidebar: oklch(0.969 calc(0.005 * var(--tinta)) var(--neutro));
+  --sidebar: oklch(0.955 calc(0.008 * var(--tinta)) var(--neutro));
   --sidebar-foreground: oklch(0.36 calc(0.02 * var(--tinta)) var(--neutro));
   --sidebar-accent: oklch(0.925 calc(0.014 * var(--croma)) var(--matiz));
-  --sidebar-border: oklch(0.905 calc(0.008 * var(--tinta)) var(--neutro));
+  --sidebar-border: oklch(0.9 calc(0.01 * var(--tinta)) var(--neutro));
 
   /* Cores de estado e de status: no claro, escuras o bastante para o texto delas passar de 4,5:1
      também sobre o fundo tingido da mesma cor (selos, contadores). Ver AGENTS.md, seção 13. */
@@ -66,24 +68,29 @@
 
   --marca-texto: oklch(0.9 0.16 95);
   --sombra-cor: 250 30% 20%;
+  /* Sombra do cartão (utilitário `elevado`): curta e nítida embaixo, larga e fraca em volta. */
+  --sombra-cartao: 0 1px 2px hsl(var(--sombra-cor) / 0.05), 0 3px 10px -2px hsl(var(--sombra-cor) / 0.07);
+  --sombra-cartao-alta: 0 1px 2px hsl(var(--sombra-cor) / 0.06), 0 8px 22px -6px hsl(var(--sombra-cor) / 0.14);
+  /* O tingido do bloco de destaque (utilitário `superficie-destaque`), no ponto mais forte. */
+  --tinta-destaque: color-mix(in oklch, var(--primary) 8%, transparent);
   color-scheme: light;
 }
 
 .dark,
 .tema-escuro {
-  --background: oklch(0.158 calc(0.012 * var(--tinta)) var(--neutro));
+  --background: oklch(0.148 calc(0.012 * var(--tinta)) var(--neutro));
   --foreground: oklch(0.945 calc(0.006 * var(--tinta)) var(--neutro));
-  --card: oklch(0.193 calc(0.014 * var(--tinta)) var(--neutro));
+  --card: oklch(0.205 calc(0.015 * var(--tinta)) var(--neutro));
   --card-foreground: oklch(0.945 calc(0.006 * var(--tinta)) var(--neutro));
-  --popover: oklch(0.215 calc(0.016 * var(--tinta)) var(--neutro));
+  --popover: oklch(0.228 calc(0.016 * var(--tinta)) var(--neutro));
   --popover-foreground: oklch(0.945 calc(0.006 * var(--tinta)) var(--neutro));
   --primary: oklch(0.63 calc(0.2 * var(--croma)) var(--matiz));
   --primary-foreground: oklch(0.99 0.005 var(--matiz));
   --primary-solido: oklch(0.52 calc(0.2 * var(--croma)) var(--matiz));
   --primary-texto: color-mix(in oklch, var(--primary) 68%, var(--foreground));
-  --secondary: oklch(0.245 calc(0.016 * var(--tinta)) var(--neutro));
+  --secondary: oklch(0.255 calc(0.016 * var(--tinta)) var(--neutro));
   --secondary-foreground: oklch(0.93 calc(0.006 * var(--tinta)) var(--neutro));
-  --muted: oklch(0.232 calc(0.015 * var(--tinta)) var(--neutro));
+  --muted: oklch(0.245 calc(0.015 * var(--tinta)) var(--neutro));
   --muted-foreground: oklch(0.69 calc(0.02 * var(--tinta)) var(--neutro));
   --accent: oklch(0.262 calc(0.026 * var(--croma)) var(--matiz));
   --accent-foreground: oklch(0.96 calc(0.006 * var(--tinta)) var(--neutro));
@@ -92,7 +99,7 @@
   --input: oklch(1 0 0 / 0.14);
   --ring: oklch(0.66 calc(0.19 * var(--croma)) var(--matiz));
 
-  --sidebar: oklch(0.14 calc(0.012 * var(--tinta)) var(--neutro));
+  --sidebar: oklch(0.128 calc(0.012 * var(--tinta)) var(--neutro));
   --sidebar-foreground: oklch(0.76 calc(0.015 * var(--tinta)) var(--neutro));
   --sidebar-accent: oklch(0.235 calc(0.024 * var(--croma)) var(--matiz));
   --sidebar-border: oklch(1 0 0 / 0.07);
@@ -110,6 +117,12 @@
 
   --marca-texto: oklch(0.47 0.11 90);
   --sombra-cor: 250 50% 2%;
+  /* No escuro a sombra quase não aparece: o cartão ganha um fio de luz em cima, como se a luz viesse do alto. */
+  --sombra-cartao: inset 0 1px 0 oklch(1 0 0 / 0.045), 0 1px 2px oklch(0 0 0 / 0.3), 0 4px 12px -2px oklch(0 0 0 / 0.25);
+  --sombra-cartao-alta: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 1px 2px oklch(0 0 0 / 0.35), 0 10px 26px -6px oklch(0 0 0 / 0.45);
+  /* No escuro o tingido não pode clarear o cartão (o texto colorido perderia contraste): quase a mesma
+     luminosidade do cartão, só com a cor de destaque. */
+  --tinta-destaque: oklch(0.218 calc(0.05 * var(--croma)) var(--matiz));
   color-scheme: dark;
 }
 
@@ -142,6 +155,7 @@
   --muted: oklch(0.192 calc(0.013 * var(--tinta)) var(--neutro));
   --accent: oklch(0.225 calc(0.026 * var(--croma)) var(--matiz));
   --sidebar: oklch(0.085 calc(0.01 * var(--tinta)) var(--neutro));
+  --tinta-destaque: oklch(0.165 calc(0.05 * var(--croma)) var(--matiz));
   --sidebar-accent: oklch(0.195 calc(0.024 * var(--croma)) var(--matiz));
 }
 
@@ -1138,6 +1152,28 @@ html[data-movimento="nenhum"] [data-revelar] {
 body:has([data-slot="lateral"][data-arrastando]) {
   cursor: col-resize;
   user-select: none;
+}
+
+/* Cartão que flutua sobre a tela (3.39): troca o `shadow-xs` dos cartões. A sombra é um token por tema
+   (--sombra-cartao), porque no escuro ela é outra coisa (um fio de luz em cima). Escreve em --tw-shadow, como as sombras do
+   Tailwind, para o anel de foco e de seleção (ring-*) continuar aparecendo junto; lib/utils.ts põe os dois no
+   grupo de sombra do tailwind-merge. */
+@utility elevado {
+  --tw-shadow: var(--sombra-cartao);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+@utility elevado-alto {
+  --tw-shadow: var(--sombra-cartao-alta);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+/* O bloco mais importante da tela (a Próxima ação): o cartão tingido da cor de destaque, que esmaece até o
+   cartão comum antes da metade (o que fica à direita, como o selo de saúde do Panorama, está sobre o cartão puro).
+   O texto continua nos tokens de sempre; o contraste foi medido no ponto mais tingido, com as dez cores. */
+@utility superficie-destaque {
+  background-image: linear-gradient(120deg, var(--tinta-destaque), transparent 45%);
+  border-color: color-mix(in oklch, var(--primary) 30%, var(--border));
+  --tw-shadow: var(--sombra-cartao-alta);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
 
 @utility texto-pre {

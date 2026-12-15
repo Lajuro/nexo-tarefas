@@ -34,7 +34,7 @@ export function usePrimeirosPassos() {
 export function PrimeirosPassos() {
   const { lista, resumo, dispensar } = usePrimeirosPassos();
   return (
-    <section data-slot="primeiros-passos" aria-label="Primeiros passos" className="rounded-xl border bg-card shadow-xs">
+    <section data-slot="primeiros-passos" aria-label="Primeiros passos" className="rounded-xl border bg-card elevado">
       <header className="flex items-center gap-2.5 border-b px-3.5 py-2">
         <Rocket className="size-4 shrink-0 text-primary" />
         <h2 className="text-[13px] font-semibold tracking-tight">Primeiros passos</h2>

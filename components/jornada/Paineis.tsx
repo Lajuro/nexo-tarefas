@@ -270,7 +270,7 @@ const ROTULO_ESTADO: Record<LinhaDoBanco["estado"], string> = { "sem-registro": 
 
 function Cartao({ rotulo, valor, detalhe, tom, icone, slot }: { rotulo: string; valor: string; detalhe: string; tom: string; icone: React.ReactNode; slot: string }) {
   return (
-    <motion.div variants={itemLista} className="rounded-xl border bg-card p-3.5 shadow-xs">
+    <motion.div variants={itemLista} className="rounded-xl border bg-card p-3.5 elevado">
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="truncate">{rotulo}</span>
         <span className="opacity-70 [&_svg]:size-3.5">{icone}</span>

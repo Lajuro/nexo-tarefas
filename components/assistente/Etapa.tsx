@@ -25,7 +25,7 @@ export function Etapa({
     jaEstava.current = atual;
   }, [atual]);
   return (
-    <section ref={ref} data-slot="etapa" data-etapa={n} data-estado={estado} className={cn("scroll-mt-3 rounded-xl border bg-card shadow-xs", estado === "depois" && "bg-card/50 shadow-none")}>
+    <section ref={ref} data-slot="etapa" data-etapa={n} data-estado={estado} className={cn("scroll-mt-3 rounded-xl border bg-card elevado", estado === "depois" && "bg-card/50 shadow-none")}>
       <header className="flex min-h-12 items-center gap-3 px-4 py-2.5">
         <span aria-hidden
           className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums sem-selecao",

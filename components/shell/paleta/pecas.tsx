@@ -65,7 +65,7 @@ export function TituloSecao({ children, extra }: { children: ReactNode; extra?: 
 
 /** Classe dos cartões e azulejos: borda, leve elevação no hover e borda acesa quando selecionado. */
 export const cartao =
-  "rounded-xl border bg-card shadow-xs transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-px hover:shadow-sm aria-selected:border-primary/40 aria-selected:shadow-sm";
+  "rounded-xl border bg-card elevado transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-px hover:elevado-alto aria-selected:border-primary/40 aria-selected:elevado-alto";
 
 /** Miniatura de uma janela do app no tema pedido, para o seletor de tema. */
 export function Miniatura({ modo }: { modo: Tema }) {

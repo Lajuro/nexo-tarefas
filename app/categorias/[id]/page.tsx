@@ -188,7 +188,7 @@ export default function PaginaCategoria() {
                 <div data-slot="paginas-do-assunto" className="flex flex-wrap gap-2">
                   {paginasDoAssunto.map((p) => (
                     <Link key={p.id} href={`/paginas?p=${p.id}`}
-                      className="inline-flex h-8 max-w-full items-center gap-2 rounded-lg border bg-card px-3 text-[13px] font-medium shadow-xs transition-[border-color,transform] outline-none hover:-translate-y-0.5 hover:border-ring/45 focus-visible:ring-[3px] focus-visible:ring-ring/35">
+                      className="inline-flex h-8 max-w-full items-center gap-2 rounded-lg border bg-card px-3 text-[13px] font-medium elevado transition-[border-color,transform] outline-none hover:-translate-y-0.5 hover:border-ring/45 focus-visible:ring-[3px] focus-visible:ring-ring/35">
                       <BookText className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="truncate">{p.titulo || "Página sem título"}</span>
                     </Link>
@@ -201,7 +201,7 @@ export default function PaginaCategoria() {
               <Secao titulo="Referência da categoria" contagem={referencias.length} icone={<BookMarked />}>
                 <div data-slot="referencias" className="flex flex-col gap-3">
                   {referencias.map(({ t, r }) => (
-                    <article key={r.id} data-slot="referencia" className="rounded-xl border bg-card px-4 py-3 shadow-xs">
+                    <article key={r.id} data-slot="referencia" className="rounded-xl border bg-card px-4 py-3 elevado">
                       <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <TipoBadge tipo={r.tipo} />
                         <span className="text-xs text-muted-foreground tabular-nums">{dataCurta(r.data)}</span>

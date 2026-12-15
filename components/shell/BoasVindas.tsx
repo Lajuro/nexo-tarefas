@@ -114,7 +114,7 @@ export function BoasVindas() {
                 return (
                   <button key={p.id} type="button" role="radio" aria-checked={marcado} data-slot="boas-vindas-perfil" data-perfil={p.id} onClick={() => trocarDePerfil(p.id)}
                     className={cn(
-                      "flex items-start gap-3 rounded-lg border bg-card p-2.5 text-left shadow-xs outline-none transition-[border-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/35",
+                      "flex items-start gap-3 rounded-lg border bg-card p-2.5 text-left elevado outline-none transition-[border-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/35",
                       marcado ? "border-primary/55 ring-[3px] ring-primary/15" : "hover:border-ring/40",
                     )}>
                     <MiniaturaDoArranjo arranjo={p.arranjo} />

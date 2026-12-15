@@ -68,7 +68,7 @@ export function DiaFechado({ fechamento: f }: { fechamento: FechamentoDoDia }) {
                 Nada foi levado para {nomeDoProximo}. De manhã, o Assistente monta o plano a partir das tarefas abertas.
               </p>
             ) : (
-              <ol data-slot="para-amanha" className="flex flex-col divide-y rounded-xl border bg-card shadow-xs">
+              <ol data-slot="para-amanha" className="flex flex-col divide-y rounded-xl border bg-card elevado">
                 {levadas.map((i, n) => {
                   const t = i.tarefa!;
                   const aberta = STATUS_ABERTOS.includes(t.status);
@@ -110,7 +110,7 @@ export function DiaFechado({ fechamento: f }: { fechamento: FechamentoDoDia }) {
 
           <Secao titulo="Daily" icone={<MessageSquareText />}>
             <pre data-slot="texto-daily" tabIndex={0}
-              className="max-h-72 overflow-auto rounded-xl border bg-card p-4 font-sans text-[13px] leading-relaxed whitespace-pre-wrap shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25">
+              className="max-h-72 overflow-auto rounded-xl border bg-card p-4 font-sans text-[13px] leading-relaxed whitespace-pre-wrap elevado outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25">
               {daily.texto}
             </pre>
             <p className="mt-2 text-xs text-muted-foreground">

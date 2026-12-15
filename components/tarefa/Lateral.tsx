@@ -221,7 +221,7 @@ function Resumo({ tarefa }: { tarefa: Tarefa }) {
   const valor = "truncate text-base leading-tight font-semibold tracking-tight tabular-nums";
   const rotulo = "text-xs leading-snug text-muted-foreground";
   return (
-    <section data-slot="resumo-tarefa" className="rounded-xl border bg-card shadow-xs">
+    <section data-slot="resumo-tarefa" className="rounded-xl border bg-card elevado">
       <div className="flex divide-x">
         <div className={celula}>
           <span className={valor}>{dias}</span>

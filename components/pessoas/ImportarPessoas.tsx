@@ -626,7 +626,7 @@ function ResultadoLeitura({ leitura }: { leitura: Leitura }) {
 
 function Numero({ valor, rotulo }: { valor: number; rotulo: string }) {
   return (
-    <div className="rounded-xl border bg-card px-4 py-3 shadow-xs">
+    <div className="rounded-xl border bg-card px-4 py-3 elevado">
       <div className={cn("text-2xl font-semibold tabular-nums", !valor && "text-muted-foreground")}>{valor}</div>
       <div className="text-xs text-muted-foreground">{rotulo}</div>
     </div>

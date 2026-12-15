@@ -125,7 +125,7 @@ export function CartaoPanorama({
   // Sem panorama: uma linha só, com o convite (painel vazio ocupa uma linha, 3.12)
   if (!p) {
     return (
-      <section data-slot="panorama-tarefa" data-estado="vazio" className="rounded-xl border bg-card shadow-xs">
+      <section data-slot="panorama-tarefa" data-estado="vazio" className="rounded-xl border bg-card elevado">
         <header className="flex min-h-10 items-center gap-2 px-3.5 py-1.5">
           <SeloCopilot className="size-5 [&_svg]:size-3" />
           <h3 className="min-w-0 flex-1 text-[13px] font-semibold tracking-tight">Panorama da IA</h3>
@@ -141,7 +141,7 @@ export function CartaoPanorama({
   const novos = registrosDepoisDoPanorama(tarefa, p);
   const resumo = e ? plano(e.situacao || e.motivo || e.mensagem) : plano(p.texto);
   return (
-    <section data-slot="panorama-tarefa" data-estado={e ? "partes" : "texto"} data-saude={e?.saude ?? undefined} className="rounded-xl border bg-card shadow-xs">
+    <section data-slot="panorama-tarefa" data-estado={e ? "partes" : "texto"} data-saude={e?.saude ?? undefined} className="rounded-xl border bg-card superficie-destaque">
       <header className="flex min-h-10 items-center gap-2 border-b px-3.5 py-1.5">
         <SeloCopilot className="size-5 [&_svg]:size-3" />
         <div className="min-w-0 flex-1">

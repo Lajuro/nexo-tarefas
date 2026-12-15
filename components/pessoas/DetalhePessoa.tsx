@@ -142,7 +142,7 @@ export function DetalhePessoa({ entrada }: { entrada: EntradaPessoa }) {
         <Estatistica rotulo="Registros" valor={entrada.registros.length} icone={<MessagesSquare />} />
         <Estatistica rotulo="Tarefas" valor={tarefas.length} icone={<ListTodo />} />
         <Estatistica rotulo="Em aberto com ela" valor={entrada.passosAbertos.length} icone={<Hourglass />} />
-        <div data-slot="estatistica" className="rounded-xl border bg-card px-3.5 py-3 shadow-xs">
+        <div data-slot="estatistica" className="rounded-xl border bg-card px-3.5 py-3 elevado">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs text-muted-foreground">Último contato</span>
             {entrada.ultimoContato && <span className="text-xs text-muted-foreground tabular-nums">{dataCurta(entrada.ultimoContato)}</span>}
@@ -257,7 +257,7 @@ export function DetalhePessoa({ entrada }: { entrada: EntradaPessoa }) {
 function Sobre({ p, editar }: { p: Pessoa; editar: () => void }) {
   const ajuda = p.ajudaCom.trim();
   return (
-    <section data-slot="ajuda-com" className="overflow-hidden rounded-xl border border-primary/25 bg-card shadow-xs">
+    <section data-slot="ajuda-com" className="overflow-hidden rounded-xl border border-primary/25 bg-card elevado">
       <div className="bg-primary/[0.04] px-4 pt-3.5 pb-4 dark:bg-primary/[0.08]">
         <div className="mb-1.5 flex items-center gap-2">
           <span className="inline-flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary"><HandHelping className="size-3.5" /></span>

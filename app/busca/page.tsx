@@ -591,7 +591,7 @@ const CLASSE_RESULTADO =
 
 function ListaResultados({ children }: { children: ReactNode }) {
   return (
-    <motion.div variants={cascata} initial="escondido" animate="visivel" className="overflow-hidden rounded-xl border bg-card shadow-xs">
+    <motion.div variants={cascata} initial="escondido" animate="visivel" className="overflow-hidden rounded-xl border bg-card elevado">
       {children}
     </motion.div>
   );
@@ -644,7 +644,7 @@ function Convite({ sugestoes, aoEscolher }: { sugestoes: string[]; aoEscolher: (
 
       <div className="mt-8 grid w-full gap-3 text-left sm:grid-cols-3">
         {COBERTURA.map((c) => (
-          <motion.div key={c.titulo} variants={itemLista} className="rounded-xl border bg-card p-3.5 shadow-xs">
+          <motion.div key={c.titulo} variants={itemLista} className="rounded-xl border bg-card p-3.5 elevado">
             <span className="inline-flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-3.5">{c.icone}</span>
             <h3 className="mt-2.5 text-[13px] font-semibold">{c.titulo}</h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{c.texto}</p>

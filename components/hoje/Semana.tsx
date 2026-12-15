@@ -78,7 +78,7 @@ export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: T
         </>
       }
     >
-      <div data-slot="semana" className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+      <div data-slot="semana" className="overflow-x-auto rounded-xl border bg-card elevado">
         <div className="grid min-w-[620px] grid-cols-7 divide-x">
           {dias.map(({ data, itens }, i) => {
             const d = deISO(data);

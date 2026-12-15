@@ -286,7 +286,7 @@ export function OrganizarNota({ nota, fechar }: { nota: Nota | null; fechar: () 
                 const sobra = p.tipo === "registro" && p.origem === "sobras";
                 return (
                   <article key={p.chave} data-slot="proposta" data-tipo={sobra ? "sobras" : p.tipo}
-                    className={cn("flex gap-3 rounded-xl border bg-card px-3.5 py-3 shadow-xs transition-opacity", sobra && "border-dashed", !marcada && "opacity-70")}>
+                    className={cn("flex gap-3 rounded-xl border bg-card px-3.5 py-3 elevado transition-opacity", sobra && "border-dashed", !marcada && "opacity-70")}>
                     <Checkbox checked={marcada && !semDestino} disabled={semDestino} onCheckedChange={(v) => alternar(p.chave, v === true)} className="mt-0.5"
                       aria-label={marcada ? "Não aplicar este item" : "Aplicar este item"} />
                     <div className="min-w-0 flex-1">

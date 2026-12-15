@@ -157,7 +157,7 @@ function CartaoPendencias({
 
   return (
     <MenuContextoTarefa tarefa={t}>
-      <article data-slot="pendencia" data-tarefa={t.id} className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <article data-slot="pendencia" data-tarefa={t.id} className="overflow-hidden rounded-xl border bg-card elevado">
         <div className="flex items-start gap-2 py-3 pr-2.5 pl-3.5">
           <div className="min-w-0 flex-1">
             <CatTag cat={categoria} className="text-xs" />

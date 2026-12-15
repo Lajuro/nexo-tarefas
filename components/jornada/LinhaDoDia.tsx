@@ -126,7 +126,7 @@ export function LinhaDoDia({
   const extraDesde = semJornada ? de : fimDoExpediente != null && fimDoExpediente < ate ? Math.max(de, fimDoExpediente) : null;
 
   return (
-    <div ref={rolagem} data-slot="linha-do-dia" data-padrao={doPadrao || undefined} className="min-h-0 flex-1 overflow-y-auto rounded-xl border bg-card shadow-xs">
+    <div ref={rolagem} data-slot="linha-do-dia" data-padrao={doPadrao || undefined} className="min-h-0 flex-1 overflow-y-auto rounded-xl border bg-card elevado">
       <div className="relative flex py-3 pr-3" style={{ height: (ate - de) * PX + 24 }}>
         {/* as horas */}
         <div className="relative w-14 shrink-0 sem-selecao" aria-hidden>

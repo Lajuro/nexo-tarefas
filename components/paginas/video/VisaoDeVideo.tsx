@@ -51,7 +51,7 @@ function FonteDoVideo({ aoEscolher }: { aoEscolher: (v: Partial<VideoDaPagina>) 
   };
 
   return (
-    <section data-slot="fonte-do-video" className="mb-6 rounded-xl border bg-card p-4 shadow-xs">
+    <section data-slot="fonte-do-video" className="mb-6 rounded-xl border bg-card p-4 elevado">
       <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight"><Clapperboard className="size-4 text-primary" /> De onde vem o vídeo?</h2>
       <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Vídeo ou áudio (MP4, WebM, MOV, MKV, MP3, M4A, WAV). Nada sai do seu computador.</p>
       <div className="mt-3 grid gap-3 lg:grid-cols-3">
@@ -262,7 +262,7 @@ export function VisaoDeVideo({
             }}>
             {!src && !video.url && !pagina.arquivadaEm && <FonteDoVideo aoEscolher={(v) => mudarVideo(v)} />}
             {!src && video.url && (
-              <section data-slot="video-de-fora" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs">
+              <section data-slot="video-de-fora" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3 elevado">
                 <Clapperboard className="size-5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="text-[13px] font-medium">Este vídeo está em um link de fora</p>

@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, BookText, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { ArrowRight, BookText, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.38";
+export const VERSAO_NOVIDADES = "3.39";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,13 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.39", icone: Layers, titulo: "Visual com mais profundidade e avisos mais calmos", texto: "A tela ficou um tom mais funda e os cartões passaram a flutuar sobre ela, com sombra suave, nos dois temas. Na tela Hoje, a Próxima ação ganhou destaque na sua cor, e em Precisa de você só o motivo mais forte de cada tarefa é um selo colorido.", href: "/", rotulo: "Ver a tela Hoje",
+    pontos: [
+      "No tema escuro, o cartão agora se separa do fundo: são três níveis de superfície em vez de dois.",
+      "O bloco mais importante da tela tem a superfície tingida da sua cor de destaque: a Próxima ação, em Hoje, e o Panorama, na tarefa.",
+      "Em Precisa de você, os outros motivos viram texto com um ponto da cor da gravidade. Nenhum motivo saiu da lista.",
+      "Nada mudou de lugar, e a sua cor, os tons neutros e os temas prontos continuam valendo.",
+    ] },
   { versao: "3.38", icone: CalendarCheck2, titulo: "Hábito: os dias começados e fechados, e quantas tarefas estão em dia", texto: "O Assistente agora mostra se o ritmo está se mantendo. Cada dia começado e cada dia fechado fica marcado, com ou sem o Copilot, e o painel Hábito mostra os últimos dias, a sequência e quantas tarefas abertas estão em dia.", href: "/assistente", rotulo: "Abrir o Assistente",
     pontos: [
       "Em dia é a tarefa que o Assistente não tem por que perguntar. Contar a novidade ou marcar Nada mudou põe a tarefa em dia na hora.",
@@ -378,7 +385,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "O Assistente agora mostra o seu hábito (os dias começados e fechados e quantas tarefas estão em dia) e a semana pode ser revisada com o Copilot.",
+          description: "O visual ganhou profundidade: os cartões flutuam sobre a tela nos dois temas, a Próxima ação tem destaque e os avisos de Precisa de você ficaram mais calmos.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

@@ -87,7 +87,7 @@ export function ComecarConversa({ c, tarefas, categorias, aoAlternarTarefa, aoSu
                   <button type="button" data-slot="tarefa-sugerida" data-id={t.id} aria-pressed={marcada} disabled={!marcada && cheio}
                     onClick={() => aoAlternarTarefa(t.id)}
                     className={cn(
-                      "group/t relative flex h-full w-full flex-col gap-1.5 rounded-xl border bg-card px-3 py-2.5 text-left shadow-xs outline-none transition-[border-color,box-shadow,background-color,transform] duration-200 hover:-translate-y-px hover:border-ring/40 hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:opacity-50",
+                      "group/t relative flex h-full w-full flex-col gap-1.5 rounded-xl border bg-card px-3 py-2.5 text-left elevado outline-none transition-[border-color,box-shadow,background-color,transform] duration-200 hover:-translate-y-px hover:border-ring/40 hover:elevado-alto focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:opacity-50",
                       marcada && "border-primary/50 bg-primary/6 shadow-[0_0_0_3px] shadow-primary/12",
                     )}>
                     <span className="flex items-start gap-1.5 pr-5">

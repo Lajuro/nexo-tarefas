@@ -69,7 +69,7 @@ function Recolhivel({
   const ver = aberto || !!travado;
   return (
     <Collapsible open={ver} onOpenChange={(v) => !travado && aoMudar(v)} data-slot={slot} data-aberto={ver || undefined}
-      className={cn("rounded-xl border bg-card shadow-xs dark:bg-input/10", className)}>
+      className={cn("rounded-xl border bg-card elevado dark:bg-input/10", className)}>
       <CollapsibleTrigger
         disabled={travado}
         data-slot={`${slot}-botao`}

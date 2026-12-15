@@ -54,7 +54,7 @@ function ItemOrdenavel({
       data-slot="item-ordenavel"
       data-valor={valor}
       whileDrag={{ scale: 1.02, boxShadow: "0 8px 24px -8px rgb(0 0 0 / 0.28)" }}
-      className="relative flex items-center gap-2 rounded-lg border bg-card py-1.5 pr-2.5 pl-1 shadow-xs"
+      className="relative flex items-center gap-2 rounded-lg border bg-card py-1.5 pr-2.5 pl-1 elevado"
     >
       <Dica texto="Arraste para mudar a ordem (ou use as setas)" side="left">
         <button type="button" aria-label={`Mover ${nome}. Use as setas para cima e para baixo.`}
@@ -157,7 +157,7 @@ function AbaSuperior() {
           {FERRAMENTAS.map((id) => {
             const ligado = !moldura.ferramentasOcultas.includes(id);
             return (
-              <div key={id} data-slot="opcao-ferramenta" data-valor={id} className="flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-1.5 shadow-xs">
+              <div key={id} data-slot="opcao-ferramenta" data-valor={id} className="flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-1.5 elevado">
                 <span className={cn("min-w-0 flex-1 transition-opacity", !ligado && "opacity-50")}>
                   <span className="block text-[13px] font-medium sem-selecao">{NOME_FERRAMENTA[id].nome}</span>
                   <span className="block text-xs leading-snug text-muted-foreground">{NOME_FERRAMENTA[id].descricao}</span>
@@ -182,7 +182,7 @@ function AbaSuperior() {
 /** Liga e desliga um bloco fixo (sem ordem). */
 function ItemFixo({ nome, descricao, ligado, aoLigar }: { nome: string; descricao: string; ligado: boolean; aoLigar: (v: boolean) => void }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-1.5 shadow-xs">
+    <div className="flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-1.5 elevado">
       <span className={cn("min-w-0 flex-1 transition-opacity", !ligado && "opacity-50")}>
         <span className="block text-[13px] font-medium sem-selecao">{nome}</span>
         <span className="block text-xs leading-snug text-muted-foreground">{descricao}</span>

@@ -48,7 +48,7 @@ export function CapturaRapida({ className }: { className?: string }) {
     <div data-slot="captura-rapida" className={className}>
       <div
         className={cn(
-          "group/captura flex h-11 items-center gap-2.5 rounded-xl border bg-card pr-3 pl-2.5 shadow-xs transition-[border-color,box-shadow] duration-150",
+          "group/captura flex h-11 items-center gap-2.5 rounded-xl border bg-card pr-3 pl-2.5 elevado transition-[border-color,box-shadow] duration-150",
           "hover:border-ring/40 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20 focus-within:hover:border-ring",
         )}
         onClick={() => campo.current?.focus()}

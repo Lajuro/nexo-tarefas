@@ -200,7 +200,7 @@ export default function Relatorios() {
         </>
       }
     >
-      <section data-slot="painel-relatorio" className="rounded-xl border bg-card shadow-xs">
+      <section data-slot="painel-relatorio" className="rounded-xl border bg-card elevado">
         <div className="flex flex-col gap-3.5 p-4">
           <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
             <Campo rotulo="Período" className="flex-none">
@@ -353,7 +353,7 @@ export default function Relatorios() {
             className="flex flex-col gap-3"
           >
             {grupos.map((g) => (
-              <motion.section key={g.chave} variants={itemLista} data-slot="grupo-relatorio" className="overflow-hidden rounded-xl border bg-card shadow-xs">
+              <motion.section key={g.chave} variants={itemLista} data-slot="grupo-relatorio" className="overflow-hidden rounded-xl border bg-card elevado">
                 {p.agrupar === "dia" ? <CabecalhoDia data={g.chave} n={g.itens.length} /> : <CabecalhoTarefa t={g.itens[0].t} cat={catPorId.get(g.itens[0].t.categoriaId ?? "")} n={g.itens.length} />}
                 <ul className="divide-y">
                   {g.itens.map((i) => (

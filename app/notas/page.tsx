@@ -182,7 +182,7 @@ function Conteudo() {
                     Escrita em {dataCurta(atual.criadaEm)} · arquivada em {dataCurta(atual.arquivadaEm)}
                   </p>
                   {!!atual.gerou?.length && (
-                    <div data-slot="frutos" className="mt-3 rounded-xl border bg-card px-3.5 py-3 shadow-xs">
+                    <div data-slot="frutos" className="mt-3 rounded-xl border bg-card px-3.5 py-3 elevado">
                       <p className="text-xs font-medium sem-selecao">O que esta folha criou</p>
                       <ul className="mt-1.5 flex flex-col gap-1">
                         {atual.gerou.map((f, i) => {

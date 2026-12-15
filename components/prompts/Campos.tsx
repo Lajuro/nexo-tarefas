@@ -126,7 +126,7 @@ function ItemDeCampo({ campo, aberto, aoAlternar, aoSalvar, aoEsquecer, aoRenome
 
   return (
     <li data-slot="item-de-campo" data-campo={campo.chave} data-tipo={def.tipo} data-guardada={campo.guardada || undefined}
-      className={cn("rounded-lg border bg-card shadow-xs dark:bg-input/20", aberto && "ring-[3px] ring-ring/15")}>
+      className={cn("rounded-lg border bg-card elevado dark:bg-input/20", aberto && "ring-[3px] ring-ring/15")}>
       <button type="button" onClick={aoAlternar} aria-expanded={aberto}
         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35">
         <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-150", aberto && "rotate-90")} />

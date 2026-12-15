@@ -34,7 +34,7 @@ export function BarraDoContexto({ c, tarefas, categorias, aoMudar, desabilitado 
         {escolhidas.map((t) => (
           <motion.span key={t.id} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
             data-slot="tarefa-da-conversa" data-id={t.id}
-            className="inline-flex h-7 max-w-64 items-center gap-1.5 rounded-lg border bg-card pr-0.5 pl-2 text-xs font-medium shadow-xs">
+            className="inline-flex h-7 max-w-64 items-center gap-1.5 rounded-lg border bg-card pr-0.5 pl-2 text-xs font-medium elevado">
             <IconeStatus status={t.status} />
             <Link href={`/tarefas/${t.id}`} className="min-w-0 truncate underline-offset-2 hover:underline">{t.titulo}</Link>
             <Dica texto="Tirar da conversa">

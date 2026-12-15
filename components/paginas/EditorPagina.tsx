@@ -270,7 +270,7 @@ export function EditorPagina({
                 <div className="grid gap-2 sm:grid-cols-2">
                   {filhas.map((f) => (
                     <button key={f.id} type="button" onClick={() => aoAbrir(f.id)}
-                      className="flex items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left shadow-xs transition-[border-color,box-shadow] outline-none hover:border-ring/40 hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/35">
+                      className="flex items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left elevado transition-[border-color,box-shadow] outline-none hover:border-ring/40 hover:elevado-alto focus-visible:ring-[3px] focus-visible:ring-ring/35">
                       <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"><IconePagina pagina={f} temFilhas={ativas.some((x) => x.paiId === f.id)} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-medium">{nomeDaPagina(f)}</span>

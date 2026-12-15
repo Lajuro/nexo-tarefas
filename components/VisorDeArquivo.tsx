@@ -349,7 +349,7 @@ function Corpo({ pedido, jeito, conteudo, aba, aoMudarAba, cru, quebrar }: {
         <Aviso>Só o texto de cada slide, sem o desenho e as imagens. Para ver a apresentação, baixe e abra no PowerPoint.</Aviso>
         <ol className="mx-auto flex w-full max-w-[820px] flex-col gap-3 px-6 py-5">
           {slides.map((s) => (
-            <li key={s.numero} data-slot="slide" className="rounded-xl border bg-card px-5 py-4 shadow-xs">
+            <li key={s.numero} data-slot="slide" className="rounded-xl border bg-card px-5 py-4 elevado">
               <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase sem-selecao">Slide {s.numero}</p>
               {s.titulo && <h3 className="mt-0.5 text-[15px] leading-snug font-semibold tracking-tight">{s.titulo}</h3>}
               {s.linhas.length > 0 && <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">{s.linhas.map((l, i) => <li key={i}>{l}</li>)}</ul>}

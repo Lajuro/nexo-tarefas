@@ -65,7 +65,7 @@ export function RevisaoComOCopilot() {
           devolve <b className="font-medium text-foreground">o que andou, o que emperrou e o que vale mudar</b>. Nada muda nas tarefas sem você marcar.
         </p>
       ) : (
-        <div data-slot="revisao-guardada" className="rounded-xl border bg-card shadow-xs">
+        <div data-slot="revisao-guardada" className="rounded-xl border bg-card elevado">
           <div className="border-b px-4 py-3">
             <p className="text-xs text-muted-foreground">
               De {dataCurta(r.de)} a {dataCurta(r.ate)} · feita {dataRelativa(r.ate)}

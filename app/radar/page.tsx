@@ -70,7 +70,7 @@ function CartaoFrente({ f, aoCopiar }: { f: Frente; aoCopiar: () => void }) {
     { n: f.aguardando.length, rotulo: "aguardando", classe: "text-alerta" },
   ].filter((x, i) => i === 0 || x.n > 0);
   return (
-    <motion.article variants={itemLista} data-slot="frente" data-saude={f.saude} className="flex flex-col rounded-xl border bg-card shadow-xs">
+    <motion.article variants={itemLista} data-slot="frente" data-saude={f.saude} className="flex flex-col rounded-xl border bg-card elevado">
       <header className="flex items-start gap-2 px-3.5 pt-3">
         <PontoCor cor={f.cor} className="mt-1.5 size-2.5" />
         <Link href={href} className="min-w-0 flex-1 rounded text-[13px] leading-snug font-semibold tracking-tight outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
@@ -218,7 +218,7 @@ export default function PaginaRadar() {
                 <p>Prazos de tarefa, de passo e lembretes de voltar aparecem aqui, por categoria e por semana.</p>
               </Vazio>
             ) : (
-              <div data-slot="linha-de-prazos" className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+              <div data-slot="linha-de-prazos" className="overflow-x-auto rounded-xl border bg-card elevado">
                 <div className="grid min-w-[860px] text-xs" style={{ gridTemplateColumns: `minmax(140px, 1.1fr) repeat(${colunasVisiveis.length}, minmax(0, 1fr))` }}>
                   <div className="border-b bg-muted/40 px-3 py-2 font-medium text-muted-foreground sem-selecao">Categoria</div>
                   {colunasVisiveis.map((c) => (

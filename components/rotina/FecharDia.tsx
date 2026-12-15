@@ -153,7 +153,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
                 const levado = t.focoEm === f.proximo;
                 const solto = !t.focoEm || (t.focoEm !== hoje && !levado);
                 return (
-                  <div key={t.id} data-slot="foco-do-fechamento" className="flex items-center gap-2.5 rounded-lg border bg-card py-1.5 pr-1.5 pl-2.5 shadow-xs">
+                  <div key={t.id} data-slot="foco-do-fechamento" className="flex items-center gap-2.5 rounded-lg border bg-card py-1.5 pr-1.5 pl-2.5 elevado">
                     <PrioBadge p={t.prioridade} />
                     <Link href={`/tarefas/${t.id}`} onClick={fechar} className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline">{t.titulo}</Link>
                     <CatTag cat={categorias.find((c) => c.id === t.categoriaId)} className="hidden sm:inline-flex" />

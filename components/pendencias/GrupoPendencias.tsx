@@ -165,7 +165,7 @@ export function GrupoPendencias({
       <section
         data-slot="grupo-pendencias"
         data-grupo={grupo.chave}
-        className="@container mb-4 rounded-xl border bg-card shadow-xs"
+        className="@container mb-4 rounded-xl border bg-card elevado"
       >
         <Cabecalho grupo={grupo} cat={grupo.tarefa?.categoriaId ? categorias.get(grupo.tarefa.categoriaId) : undefined} aoCopiar={aoCopiar} />
         <ul className="flex flex-col p-1.5">

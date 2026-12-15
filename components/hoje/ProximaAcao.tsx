@@ -145,18 +145,18 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
 
   const v = VISUAL[agora.tipo];
   return (
-    <section data-slot="proxima-acao" data-tipo={agora.tipo} data-chave={agora.chave} data-pausa={pausa ? "sim" : undefined} aria-label="Próxima ação" className="rounded-xl border border-primary/30 bg-card shadow-xs">
+    <section data-slot="proxima-acao" data-tipo={agora.tipo} data-chave={agora.chave} data-pausa={pausa ? "sim" : undefined} aria-label="Próxima ação" className="rounded-xl border bg-card superficie-destaque">
       {pausa && <FaixaDaPausa pausa={pausa} />}
       {/* A ação nova entra com um deslize curto, mas a antiga sai NA HORA: com animação de saída, o botão velho
           continuava clicável por um instante e um segundo clique rápido em "Agora não" caía nele. */}
-        <motion.div key={agora.chave} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={suave} className="flex items-start gap-3.5 px-4 py-3">
-          <span className={cn("mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-[18px]", v.tom)}><v.icone /></span>
+        <motion.div key={agora.chave} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={suave} className="flex items-start gap-3.5 px-4 py-3.5">
+          <span className={cn("mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:size-5", v.tom)}><v.icone /></span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase sem-selecao">{pausa ? "Quando voltar" : "Próxima ação"}</span>
               <Button variant="ghost" size="sm" data-slot="agora-nao" className="-my-1 ml-auto shrink-0 text-muted-foreground" onClick={() => dispensar(agora.chave)}>Agora não</Button>
             </div>
-            <h2 data-slot="proxima-acao-titulo" className="mt-0.5 text-[15px] leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]">{agora.titulo}</h2>
+            <h2 data-slot="proxima-acao-titulo" className="mt-0.5 text-[17px] leading-snug font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">{agora.titulo}</h2>
             <p data-slot="proxima-acao-motivo" className="mt-0.5 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{agora.motivo}</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <Button data-slot="proxima-acao-botao" disabled={somenteLeitura && grava(agora.comando)} onClick={() => executar(agora.comando)}>{agora.rotulo}</Button>

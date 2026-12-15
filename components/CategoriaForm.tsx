@@ -183,7 +183,7 @@ export function CategoriaForm({ aberto, fechar, cat }: { aberto: boolean; fechar
         <div data-slot="previa-categoria" className="rounded-xl border border-dashed bg-muted/40 p-3">
           <div className="mb-2 text-xs font-medium text-muted-foreground sem-selecao">Prévia</div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <div className="flex min-w-0 flex-1 basis-56 items-center gap-3 rounded-lg border bg-card p-2.5 shadow-xs">
+            <div className="flex min-w-0 flex-1 basis-56 items-center gap-3 rounded-lg border bg-card p-2.5 elevado">
               <EmblemaCategoria nome={nomeLimpo || "?"} cor={cor} />
               <div className="min-w-0">
                 <div className={cn("truncate text-[13px] font-semibold", !nomeLimpo && "text-muted-foreground")}>{previa.nome}</div>

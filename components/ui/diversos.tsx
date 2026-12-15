@@ -33,7 +33,7 @@ function Badge({ className, variant, ...props }: React.ComponentProps<"span"> & 
 // ---------- Card ----------
 
 function Card({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card" className={cn("rounded-xl border bg-card text-card-foreground shadow-xs", className)} {...props} />;
+  return <div data-slot="card" className={cn("rounded-xl border bg-card text-card-foreground elevado", className)} {...props} />;
 }
 
 // ---------- Separator / Skeleton / Kbd ----------
@@ -126,7 +126,7 @@ function Progress({ valor, className, cor }: { valor: number; className?: string
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+    <div className="overflow-hidden rounded-xl border bg-card elevado">
       <div className="overflow-x-auto">
         <table data-slot="table" className={cn("w-full caption-bottom text-[13px]", className)} {...props} />
       </div>

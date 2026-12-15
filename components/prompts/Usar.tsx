@@ -169,7 +169,7 @@ export function PainelDeUso({ promptId, texto, definicoes, limite, aoCopiar, aoE
           <span className="font-mono text-xs text-muted-foreground tabular-nums">{pronto.length.toLocaleString("pt-BR")} caracteres</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 esmaece-fim-y">
-          <div data-slot="previa-do-prompt" className="rounded-xl border bg-card px-4 py-3 shadow-xs dark:bg-input/20">
+          <div data-slot="previa-do-prompt" className="rounded-xl border bg-card px-4 py-3 elevado dark:bg-input/20">
             <TextoComCampos pedacos={pedacos} aoClicar={irPara} vazio={<p className="text-xs text-muted-foreground">O prompt está em branco.</p>} />
           </div>
         </div>

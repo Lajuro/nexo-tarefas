@@ -122,7 +122,7 @@ export function Painel({
 }) {
   const temCorpo = children != null && children !== false;
   return (
-    <section data-slot="painel" className={cn("rounded-xl border bg-card shadow-xs", className)}>
+    <section data-slot="painel" className={cn("rounded-xl border bg-card elevado", className)}>
       {(titulo || acoes) && (
         <header className={cn("flex min-h-10 items-center gap-2 px-3.5 py-1.5", temCorpo && "border-b")}>
           {icone && <span className="text-muted-foreground [&_svg]:size-3.5">{icone}</span>}
@@ -191,8 +191,8 @@ export function Estatistica({
     </>
   );
   const classe = cn(
-    "block rounded-xl border bg-card px-3.5 py-3 text-left shadow-xs transition-[border-color,box-shadow,transform] duration-150",
-    (href || aoClicar) && "hover:border-ring/40 hover:shadow-sm active:scale-[0.99]",
+    "block rounded-xl border bg-card px-3.5 py-3 text-left elevado transition-[border-color,box-shadow,transform] duration-150",
+    (href || aoClicar) && "hover:border-ring/40 hover:elevado-alto active:scale-[0.99]",
     ativo && "border-primary/60 ring-2 ring-primary/15",
   );
   if (href) return <Link href={href} data-slot="estatistica" className={classe}>{conteudo}</Link>;

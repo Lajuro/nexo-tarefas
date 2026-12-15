@@ -118,7 +118,7 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
       <article
         data-slot="foco"
         data-tarefa={t.id}
-        className="@container/foco relative overflow-hidden rounded-xl border bg-card shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-ring/30 hover:shadow-sm"
+        className="@container/foco relative overflow-hidden rounded-xl border bg-card elevado transition-[border-color,box-shadow] duration-150 hover:border-ring/30 hover:elevado-alto"
       >
         <div className="grid @2xl/foco:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <div className="flex min-w-0 flex-col gap-2 py-3.5 pr-3 pl-4">
@@ -271,7 +271,7 @@ function SemFoco({
           <div className="flex flex-col gap-1.5">
             {sugestoes.map(({ tarefa: t, motivos }) => (
               <MenuContextoTarefa key={t.id} tarefa={t}>
-                <div data-slot="sugestao-foco" className="flex items-center gap-3 rounded-lg border bg-card py-2 pr-2 pl-3 shadow-xs transition-colors hover:border-ring/30">
+                <div data-slot="sugestao-foco" className="flex items-center gap-3 rounded-lg border bg-card py-2 pr-2 pl-3 elevado transition-colors hover:border-ring/30">
                   <PrioBadge p={t.prioridade} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/tarefas/${t.id}`} className="block truncate rounded-sm text-[13px] font-medium outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/35">

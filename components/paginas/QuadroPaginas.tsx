@@ -16,7 +16,7 @@ function Cartao({ p, paginas, cat, flutuando }: { p: Pagina; paginas: Pagina[]; 
   const caminho = caminhoDaPagina(paginas, p.id).map(nomeDaPagina).join(" / ");
   const resumo = paraTextoPlano(p.texto).replace(/\n+/g, " ").slice(0, 140);
   return (
-    <div className={cn("rounded-lg border bg-card px-3 py-2.5 shadow-xs transition-[border-color,box-shadow]", flutuando ? "rotate-[1.5deg] border-primary/50 shadow-lg ring-[3px] ring-primary/15" : "hover:border-ring/40 hover:shadow-sm")}>
+    <div className={cn("rounded-lg border bg-card px-3 py-2.5 elevado transition-[border-color,box-shadow]", flutuando ? "rotate-[1.5deg] border-primary/50 shadow-lg ring-[3px] ring-primary/15" : "hover:border-ring/40 hover:elevado-alto")}>
       {caminho && <div className="mb-0.5 truncate text-xs text-muted-foreground">{caminho}</div>}
       <div className="flex items-start gap-1.5">
         <IconePagina pagina={p} className="mt-0.5 text-muted-foreground" />

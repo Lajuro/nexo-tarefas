@@ -109,7 +109,7 @@ export function JanelaJuntarPassos({ itens, aberto, fechar }: { itens: Repetidos
             {varias && <h3 className="text-[13px] leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]">{x.tarefa.titulo}</h3>}
 
             {x.repetidos.length > 0 && (
-              <div className="rounded-xl border bg-card shadow-xs">
+              <div className="rounded-xl border bg-card elevado">
                 <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3.5 py-1.5">
                   <h4 className="min-w-0 flex-1 text-[13px] font-medium">{plural(x.saem, "passo repetido", "passos repetidos")}</h4>
                   <Button size="sm" data-slot="juntar-repetidos" disabled={somenteLeitura || ocupado} onClick={() => void juntarRepetidos(x)}>

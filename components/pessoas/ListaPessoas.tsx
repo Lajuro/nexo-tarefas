@@ -198,7 +198,7 @@ export function ListaPessoas({ diretorio, totalTimes }: { diretorio: EntradaPess
                 <Button variant="outline" onClick={limpar}>Limpar filtros</Button>
               </Vazio>
             ) : (
-              <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+              <div className="overflow-hidden rounded-xl border bg-card elevado">
                 <div className={`${COLUNAS} h-8 border-b bg-muted/50 text-xs font-medium tracking-wide text-muted-foreground uppercase sem-selecao`}>
                   <span>Pessoa</span>
                   <span>Times e categorias</span>

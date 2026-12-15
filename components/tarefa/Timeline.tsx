@@ -278,7 +278,7 @@ function CardRegistro({
       data-cortado={cortado || undefined}
       data-destacado={destacado || undefined}
       className={cn(
-        "group/reg @container/reg scroll-mt-16 rounded-xl border bg-card shadow-xs transition-[border-color,box-shadow,background-color] duration-200 hover:border-ring/30 hover:shadow-sm",
+        "group/reg @container/reg scroll-mt-16 rounded-xl border bg-card elevado transition-[border-color,box-shadow,background-color] duration-200 hover:border-ring/30 hover:elevado-alto",
         r.tipo === "impedimento" && "border-alerta/35 hover:border-alerta/50",
         linha && "hover:bg-accent/30",
         destacado && "border-primary/60 ring-[3px] ring-primary/20",

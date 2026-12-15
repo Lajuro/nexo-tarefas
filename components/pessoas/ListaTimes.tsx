@@ -143,7 +143,7 @@ function CartaoTime({
         data-nome={time.nome}
         data-arquivado={time.arquivado || undefined}
         variants={itemLista}
-        className="group/time relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-ring/40 hover:border-ring/40 hover:shadow-sm data-[state=open]:border-ring/40"
+        className="group/time relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card elevado transition-[border-color,box-shadow] duration-150 focus-within:border-ring/40 hover:border-ring/40 hover:elevado-alto data-[state=open]:border-ring/40"
       >
         <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ background: time.cor }} />
         <div className="flex items-start gap-3 px-4 pt-4">

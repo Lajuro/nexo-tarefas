@@ -69,10 +69,10 @@ export function CartaoCategoria({ cat, tarefas, aoEditar }: { cat: Categoria; ta
             data-slot="card-categoria"
             data-arquivada={cat.arquivada || undefined}
             className={cn(
-              "relative flex h-full flex-col overflow-hidden rounded-xl border bg-card p-4 shadow-xs outline-none transition-[border-color,box-shadow,opacity] duration-200",
-              "group-hover/cat:border-[color-mix(in_oklch,var(--cor)_45%,var(--border))] group-hover/cat:shadow-md",
+              "relative flex h-full flex-col overflow-hidden rounded-xl border bg-card p-4 elevado outline-none transition-[border-color,box-shadow,opacity] duration-200",
+              "group-hover/cat:border-[color-mix(in_oklch,var(--cor)_45%,var(--border))] group-hover/cat:elevado-alto",
               "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35",
-              "data-[state=open]:border-[color-mix(in_oklch,var(--cor)_45%,var(--border))] data-[state=open]:shadow-md",
+              "data-[state=open]:border-[color-mix(in_oklch,var(--cor)_45%,var(--border))] data-[state=open]:elevado-alto",
               cat.arquivada && "opacity-70 group-hover/cat:opacity-100 focus-visible:opacity-100",
             )}
           >

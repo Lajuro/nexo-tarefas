@@ -186,7 +186,7 @@ export function ListaTarefas({
 
   return (
     <div className="@container">
-      <div data-slot="lista-tarefas" className="relative overflow-clip rounded-xl border bg-card shadow-xs">
+      <div data-slot="lista-tarefas" className="relative overflow-clip rounded-xl border bg-card elevado">
         <div className={cn(GRADE, "sticky top-0 z-10 h-8 border-b bg-muted text-[11px] font-medium tracking-wide text-muted-foreground uppercase sem-selecao")}>
           <span className="flex min-w-0 pl-[26px]">
             <Cabecalho ordem="titulo" atual={ordem} aoOrdenar={aoOrdenar} sentido="asc" dica="título (A-Z)">Tarefa</Cabecalho>

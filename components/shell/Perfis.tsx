@@ -403,7 +403,7 @@ function CartaoDoPerfil({ p, aoPedirNome }: { p: PerfilNaLista; aoPedirNome: (pe
   const Icone = iconeDoPerfil(p);
   return (
     <div data-slot="cartao-perfil" data-perfil={p.id} data-em-uso={emUso || undefined}
-      className={cn("flex items-start gap-3 rounded-lg border bg-card p-2.5 shadow-xs transition-[border-color,box-shadow]", emUso && "border-primary/55 ring-[3px] ring-primary/15")}>
+      className={cn("flex items-start gap-3 rounded-lg border bg-card p-2.5 elevado transition-[border-color,box-shadow]", emUso && "border-primary/55 ring-[3px] ring-primary/15")}>
       <MiniaturaDoArranjo arranjo={arranjo} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">

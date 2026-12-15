@@ -90,7 +90,7 @@ export function GaleriaDeModelos({ aoEscolher, aoCriarComCopilot, comBranco, cla
 
 const cartao = (ativo: boolean) =>
   cn(
-    "flex items-start gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left shadow-xs transition-[border-color,box-shadow] outline-none hover:border-ring/40 hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/35 dark:bg-input/20",
+    "flex items-start gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left elevado transition-[border-color,box-shadow] outline-none hover:border-ring/40 hover:elevado-alto focus-visible:ring-[3px] focus-visible:ring-ring/35 dark:bg-input/20",
     ativo && "border-ring/50",
   );
 
@@ -98,7 +98,7 @@ function PreviaDoModelo({ modelo, aoUsar }: { modelo: ModeloDePrompt; aoUsar: ()
   const { campos } = useMemo(() => camposDoPrompt(modelo.texto, modelo.variaveis ?? []), [modelo]);
   const pedacos = useMemo(() => pedacosDoPrompt(modelo.texto, {}, { hoje: hojeISO() }, modelo.variaveis ?? []), [modelo]);
   return (
-    <div data-slot="previa-do-modelo" data-modelo={modelo.id} className="flex min-h-0 min-w-0 flex-col rounded-xl border bg-card shadow-xs dark:bg-input/20">
+    <div data-slot="previa-do-modelo" data-modelo={modelo.id} className="flex min-h-0 min-w-0 flex-col rounded-xl border bg-card elevado dark:bg-input/20">
       <div className="flex items-start gap-3 border-b px-4 py-3">
         <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><WandSparkles className="size-4" /></span>
         <div className="min-w-0 flex-1">

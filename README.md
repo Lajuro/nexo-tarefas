@@ -82,6 +82,16 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.39: visual com mais profundidade e avisos mais calmos
+
+Nada mudou de lugar; mudou o quanto cada coisa aparece.
+
+- **Os cartões flutuam.** A tela ficou um tom mais funda e os cartões ganharam uma sombra suave. No tema escuro, onde o cartão quase sumia no fundo, agora há três níveis: a tela, o cartão e o que fica dentro dele.
+- **Um bloco de destaque por tela.** A Próxima ação, na tela Hoje, e o Panorama, na tarefa, têm a superfície tingida da sua cor de destaque. É para o olho cair primeiro no que importa.
+- **Precisa de você mais calmo.** Só o motivo mais forte de cada tarefa é um selo colorido. Os outros continuam lá, em texto discreto com um ponto da cor da gravidade.
+
+A sua cor de destaque, os tons neutros e os temas prontos continuam valendo. Não há nada novo para configurar.
+
 ## 3.38: manter o hábito (em dia, dias seguidos e a revisão da semana com o Copilot)
 
 As duas versões anteriores deram o jeito de começar, tocar e fechar o dia pelo Assistente. Esta mostra **se o costume está pegando** e fecha a semana:

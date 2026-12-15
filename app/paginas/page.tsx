@@ -240,7 +240,7 @@ function Conteudo() {
                     <div className="mt-3 grid w-full max-w-[560px] gap-2 sm:grid-cols-2">
                       {MODELOS_DE_PAGINA.slice(0, 6).map((m) => (
                         <button key={m.id} type="button" data-slot="modelo-de-pagina" data-modelo={m.id} onClick={() => nova(m.id)}
-                          className="flex items-start gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left shadow-xs transition-[border-color,box-shadow] outline-none hover:border-ring/40 hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/35">
+                          className="flex items-start gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left elevado transition-[border-color,box-shadow] outline-none hover:border-ring/40 hover:elevado-alto focus-visible:ring-[3px] focus-visible:ring-ring/35">
                           <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><IconePagina pagina={{ icone: m.icone }} /></span>
                           <span className="min-w-0">
                             <span className="block text-[13px] font-medium text-foreground">{m.nome}</span>

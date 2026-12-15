@@ -42,7 +42,7 @@ export function CartaoConquista({ c }: { c: Conquista }) {
     <div data-slot="conquista" data-id={c.id} data-feita={c.feita || undefined}
       className={cn(
         "flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-[border-color,box-shadow,transform] duration-150",
-        c.feita ? "bg-card shadow-xs hover:-translate-y-0.5 hover:shadow-sm" : "border-dashed bg-transparent",
+        c.feita ? "bg-card elevado hover:-translate-y-0.5 hover:elevado-alto" : "border-dashed bg-transparent",
       )}>
       <span className={cn(
         "inline-flex size-10 shrink-0 items-center justify-center rounded-full",
