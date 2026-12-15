@@ -66,6 +66,7 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
     <motion.li key={i.id} {...itemRemovivel} layout={false} data-slot="item-do-checklist" data-feito={i.feito || undefined} className="-mx-1 overflow-hidden px-1">
       <div className="flex min-h-7 items-start gap-2 py-0.5">
         <Checkbox
+          conclui
           checked={i.feito}
           disabled={travado}
           onCheckedChange={(v) => void atualizarTarefa(tarefa.id, (t) => comItemAlternado(t, i.id, v === true))}

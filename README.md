@@ -82,6 +82,17 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.42: concluir um passo agora dá para ver
+
+O gesto mais comum do app ganhou resposta. Antes, ao marcar um passo na tarefa ou no foco de hoje, a linha sumia junto com o clique.
+
+- **O passo concluído fica um instante na tela.** O visto aparece, o texto é riscado, e só então a linha sai da lista.
+- **O visto aparece na hora.** Não espera mais a pasta de dados responder (numa pasta do OneDrive dava para notar a demora). A gravação continua acontecendo no clique.
+- **Os números reagem.** Pendências, feitos hoje, abertas: quando um deles muda por causa do que você fez, dá um pequeno salto.
+- **O que chega à tela, chega.** Anéis, traços e barras enchem ao entrar, e os desenhos das telas vazias aparecem em partes.
+
+Tudo acontece uma vez só e obedece a Configurações > Aparência > Movimento: em "sutil" fica só o esmaecer, e em "nenhum" nada se mexe.
+
 ## 3.41: títulos com mais presença e telas vazias com desenho
 
 Fica mais fácil ver onde cada coisa começa, e a tela sem nada para mostrar deixou de ser um ícone cinza.

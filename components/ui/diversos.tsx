@@ -116,7 +116,7 @@ function Progress({ valor, className, cor }: { valor: number; className?: string
   return (
     <div role="progressbar" aria-valuenow={Math.round(valor)} aria-valuemin={0} aria-valuemax={100}
       className={cn("h-1.5 w-full overflow-hidden rounded-full bg-muted", className)}>
-      <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+      <div data-enche="barra" className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
         style={{ width: `${Math.min(100, Math.max(0, valor))}%`, background: cor }} />
     </div>
   );

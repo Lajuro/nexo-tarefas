@@ -4,14 +4,14 @@
 // Regra: se duas telas precisam do mesmo pedaço visual, ele mora aqui (e não copiado).
 
 import Link from "next/link";
-import { ReactNode, useEffect, useId, useRef } from "react";
+import { ReactNode, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { animate, motion } from "motion/react";
 import {
   Ban, CalendarClock, CalendarX, Check, ChevronDown, ChevronLeft, Circle, CircleCheck, CircleDot, CircleSlash, Flag, Gavel, Hourglass,
   type LucideIcon, NotebookPen, OctagonAlert, Users, Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { suave } from "@/lib/animacoes";
+import { ESPERA_DO_CONCLUIDO, movimentoCompleto, suave } from "@/lib/animacoes";
 import { Categoria, STATUS, Status, TipoRegistro, dataComRelativo, dataCurta, diasAte, nomeStatus, tipoInfo } from "@/lib/tipos";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Label } from "@/components/ui/controles";
@@ -138,16 +138,34 @@ export function Painel({
 }
 
 export function Contador({ n, className }: { n: number; className?: string }) {
+  const ref = useSaltoAoMudar<HTMLSpanElement>(n);
   return (
-    <span className={cn("inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums", className)}>
+    <span ref={ref} className={cn("inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums", className)}>
       {n}
     </span>
   );
 }
 
-/** Número que conta até o valor quando muda. */
+/**
+ * O número dá um pequeno salto quando muda (3.42): é a resposta de que o clique contou (concluiu um passo, o
+ * "12 pendências" virou 11). Na primeira vez que aparece não salta, e só se mexe com o movimento completo.
+ * Devolve a ref para pôr no elemento, que precisa aceitar `transform` (bloco ou `inline-block`).
+ */
+export function useSaltoAoMudar<T extends HTMLElement>(valor: number) {
+  const ref = useRef<T>(null);
+  const visto = useRef<number | null>(null);
+  useEffect(() => {
+    const antes = visto.current;
+    visto.current = valor;
+    if (antes === null || antes === valor || !ref.current || !movimentoCompleto()) return;
+    ref.current.animate?.([{ transform: "scale(1.16)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  }, [valor]);
+  return ref;
+}
+
+/** Número que conta até o valor quando aparece e quando muda; ao mudar, também dá o salto. */
 export function NumeroAnimado({ valor, className }: { valor: number; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
+  const ref = useSaltoAoMudar<HTMLSpanElement>(valor);
   const anterior = useRef(0);
   useEffect(() => {
     const el = ref.current;
@@ -159,8 +177,8 @@ export function NumeroAnimado({ valor, className }: { valor: number; className?:
     });
     anterior.current = valor;
     return () => ctrl.stop();
-  }, [valor]);
-  return <span ref={ref} className={cn("tabular-nums", className)}>{valor}</span>;
+  }, [valor, ref]);
+  return <span ref={ref} className={cn("inline-block tabular-nums", className)}>{valor}</span>;
 }
 
 /**
@@ -261,7 +279,7 @@ export function StatusBadge({ status, className }: { status: Status; className?:
   const v = STATUS_VISUAL[status];
   return (
     <span data-slot="status" data-status={status}
-      className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap sem-selecao", v.fundo, v.texto, className)}>
+      className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 sem-selecao", v.fundo, v.texto, className)}>
       <v.icone className="size-3" />
       {nomeStatus(status)}
     </span>
@@ -543,22 +561,86 @@ export function Etiqueta({ children, className }: { children: ReactNode; classNa
 // Passos (próximos passos / pendências)
 // =====================================================================
 
-/** Linha de um próximo passo: caixa redonda, texto e uma linha de detalhes. Risca ao concluir. */
+/** Quem está em volta do passo e quer saber que ele acabou de ser concluído (a linha que espera para sair). */
+const AoConcluirPasso = createContext<(() => void) | null>(null);
+
+/** Por quanto tempo o clique vale sozinho, antes de a tela voltar a mostrar só o que está gravado. */
+const VALIDADE_DO_CLIQUE = 4000;
+
+/**
+ * Linha de um próximo passo: caixa redonda, texto e uma linha de detalhes. Risca ao concluir.
+ *
+ * O visto aparece no clique, sem esperar a gravação (3.42): o que vale por um instante é o clique, e assim que o
+ * dado muda (ou em 4 s, se a gravação falhar) volta a valer o dado. Quem grava continua sendo quem usa, em
+ * `aoAlternar`, na hora.
+ */
 export function ItemPasso({
   texto, feito, aoAlternar, meta, className, desabilitado,
 }: {
   texto: ReactNode; feito: boolean; aoAlternar: (feito: boolean) => void; meta?: ReactNode; className?: string; desabilitado?: boolean;
 }) {
+  const avisar = useContext(AoConcluirPasso);
+  // `base` é o que o dado dizia na hora do clique: quando o dado muda, o clique já foi atendido e deixa de valer
+  const [clique, setClique] = useState<{ valor: boolean; base: boolean } | null>(null);
+  useEffect(() => {
+    if (!clique) return;
+    const t = setTimeout(() => setClique(null), VALIDADE_DO_CLIQUE);
+    return () => clearTimeout(t);
+  }, [clique]);
+  const marcado = clique && clique.base === feito ? clique.valor : feito;
+  const alternar = (v: boolean) => {
+    setClique({ valor: v, base: feito });
+    if (v) avisar?.();
+    aoAlternar(v);
+  };
   return (
-    <div data-slot="passo" data-feito={feito || undefined} className={cn("group/passo flex items-start gap-2.5 rounded-md py-1", className)}>
-      <Checkbox redondo checked={feito} disabled={desabilitado} onCheckedChange={(v) => aoAlternar(v === true)} className="mt-px" aria-label={feito ? "Reabrir passo" : "Concluir passo"} />
+    <div data-slot="passo" data-feito={marcado || undefined} className={cn("group/passo flex items-start gap-2.5 rounded-md py-1", className)}>
+      <Checkbox redondo checked={marcado} disabled={desabilitado} onCheckedChange={(v) => alternar(v === true)} className="mt-px" aria-label={marcado ? "Reabrir passo" : "Concluir passo"} />
       <div className="min-w-0 flex-1">
-        <div className={cn("text-[13px] leading-snug transition-colors duration-300 texto-pre", feito && "text-muted-foreground line-through decoration-muted-foreground/50")}>
+        <div className={cn("text-[13px] leading-snug transition-colors duration-300 texto-pre", marcado && "text-muted-foreground line-through decoration-muted-foreground/50", marcado && clique && "animate-risco")}>
           {texto}
         </div>
         {meta && <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">{meta}</div>}
       </div>
     </div>
+  );
+}
+
+/**
+ * A linha de um passo numa lista de passos em aberto (3.42), para pôr dentro de um `AnimatePresence`: entra e
+ * sai pela altura, como `itemRemovivel`, mas quando o passo de dentro acaba de ser concluído ela espera um
+ * instante antes de sair, com o visto e o risco à vista. Descartar ou filtrar continua saindo na hora.
+ *
+ * Só a saída espera: a gravação já aconteceu no clique. Com o movimento desligado, a espera também some.
+ */
+export function LinhaDePasso({
+  como = "div", className, children, ...resto
+}: {
+  como?: "div" | "li"; className?: string; children: ReactNode;
+} & { [atributo: `data-${string}`]: string | boolean | undefined }) {
+  const [concluiu, setConcluiu] = useState(false);
+  const avisar = useCallback(() => setConcluiu(true), []);
+  useEffect(() => {
+    if (!concluiu) return;
+    // o passo continuou na lista (a gravação falhou): a espera deixa de valer para a próxima saída
+    const t = setTimeout(() => setConcluiu(false), VALIDADE_DO_CLIQUE);
+    return () => clearTimeout(t);
+  }, [concluiu]);
+  const Linha = como === "li" ? motion.li : motion.div;
+  return (
+    <AoConcluirPasso.Provider value={avisar}>
+      <Linha
+        {...resto}
+        data-concluiu={concluiu || undefined}
+        initial={{ opacity: 0, height: 0 }}
+        animate={{ opacity: 1, height: "auto" }}
+        exit={{ opacity: 0, height: 0, transition: { ...suave, delay: concluiu ? ESPERA_DO_CONCLUIDO : 0 } }}
+        transition={suave}
+        className={cn("overflow-hidden", className)}
+      >
+        {children}
+      </Linha>
+    </AoConcluirPasso.Provider>
   );
 }
 

@@ -8,10 +8,13 @@
 //   Unidades      "5 de 7" como sete traços, cinco cheios; acima de `maximo`, vira barra contínua
 //   BarraEmPartes um total dividido em fatias (as abertas de uma categoria, por status)
 //
+// Ao entrar na tela, o anel, os arcos e os traços enchem uma vez (3.42, `data-enche` e o bloco "Acabamento" do
+// `globals.css`); depois, cada mudança anda pela transição da própria forma.
+//
 // Cor: a forma em andamento usa a cor de destaque do usuário, e a que chegou ao fim usa a de sucesso, a mesma
 // regra do resto do app (seção 13 do AGENTS.md). O trilho é decoração (`foreground/10`).
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Dica } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +51,7 @@ export function Anel({
           <>
             <circle cx={meio} cy={meio} r={r} fill="none" strokeWidth={espessura} className="stroke-foreground/10" />
             <circle cx={meio} cy={meio} r={r} fill="none" strokeWidth={espessura} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p)}
+              data-enche="anel" style={{ "--vazio": c } as CSSProperties}
               className={cn("transition-[stroke-dashoffset] duration-700 ease-out", fim ? "stroke-sucesso" : "stroke-primary")} />
           </>
         )}
@@ -68,6 +72,7 @@ function Arcos({ n, cheios, c, r, meio, espessura, fim }: { n: number; cheios: n
         <circle key={i} cx={meio} cy={meio} r={r} fill="none" strokeWidth={espessura}
           strokeDasharray={`${arco} ${c - arco}`} strokeDashoffset={-(i * (arco + vao) + vao / 2)}
           data-cheio={i < cheios || undefined}
+          data-enche={i < cheios ? "arco" : undefined} style={{ "--i": i } as CSSProperties}
           className={cn("transition-[stroke] duration-500 ease-out", i < cheios ? (fim ? "stroke-sucesso" : "stroke-primary") : "stroke-foreground/10")} />
       ))}
     </>
@@ -124,9 +129,9 @@ export function Unidades({
       className={cn("flex h-1.5 w-full gap-[3px]", !emTracos && "overflow-hidden rounded-full bg-foreground/10", className)}>
       {emTracos
         ? Array.from({ length: t }, (_, i) => (
-            <span key={i} data-cheia={i < f || undefined} className={cn("h-full min-w-0 flex-1 rounded-full transition-colors duration-500 ease-out", i < f ? cheio : "bg-foreground/10")} />
+            <span key={i} data-cheia={i < f || undefined} data-enche={i < f ? "traco" : undefined} style={{ "--i": i } as CSSProperties} className={cn("h-full min-w-0 flex-1 rounded-full transition-colors duration-500 ease-out", i < f ? cheio : "bg-foreground/10")} />
           ))
-        : <span className={cn("h-full rounded-full transition-[width] duration-500 ease-out", cheio)} style={{ width: `${t ? (f / t) * 100 : 0}%` }} />}
+        : <span data-enche="barra" className={cn("h-full rounded-full transition-[width] duration-500 ease-out", cheio)} style={{ width: `${t ? (f / t) * 100 : 0}%` }} />}
     </div>
   );
 }

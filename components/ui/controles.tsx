@@ -13,14 +13,27 @@ function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimiti
 
 // ---------- Checkbox (com o "visto" desenhando ao marcar) ----------
 
+/**
+ * A caixa de concluir (a redonda dos passos, ou qualquer uma com `conclui`, como a das etapas do checklist)
+ * solta uma onda em volta ao ser marcada pelo usuário (3.42). A caixa de escolher não: marcar uma opção não é
+ * terminar nada.
+ */
 function Checkbox({
   className,
   redondo,
+  conclui = redondo,
+  onCheckedChange,
   ...props
-}: React.ComponentProps<typeof CheckboxPrimitive.Root> & { redondo?: boolean }) {
+}: React.ComponentProps<typeof CheckboxPrimitive.Root> & { redondo?: boolean; conclui?: boolean }) {
+  // conta os cliques que marcaram: cada um monta uma onda nova (a chave reinicia a animação)
+  const [ondas, setOndas] = React.useState(0);
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
+      onCheckedChange={(v) => {
+        if (conclui && v === true) setOndas((n) => n + 1);
+        onCheckedChange?.(v);
+      }}
       className={cn(
         "peer relative inline-flex size-[18px] shrink-0 items-center after:absolute after:-inset-1 after:content-[''] justify-center border border-input bg-card shadow-xs transition-[background-color,border-color,box-shadow,transform] duration-150 outline-none hover:border-primary/70 focus-visible:ring-[3px] focus-visible:ring-ring/35 active:scale-90 disabled:pointer-events-none disabled:opacity-50 data-[state=checked]:border-primary-solido data-[state=checked]:bg-primary-solido data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary-solido data-[state=indeterminate]:bg-primary-solido data-[state=indeterminate]:text-primary-foreground dark:data-[state=unchecked]:bg-input/20",
         redondo ? "rounded-full" : "rounded-[5px]",
@@ -43,6 +56,7 @@ function Checkbox({
           />
         </svg>
       </CheckboxPrimitive.Indicator>
+      {ondas > 0 && <span key={ondas} data-slot="onda-do-visto" aria-hidden className="onda-do-visto" />}
     </CheckboxPrimitive.Root>
   );
 }

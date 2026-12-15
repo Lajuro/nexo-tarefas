@@ -44,3 +44,20 @@ export const itemRemovivel = {
   exit: { opacity: 0, height: 0 },
   transition: suave,
 } as const;
+
+/**
+ * Quanto o passo recém concluído fica na tela, já marcado e riscado, antes de sair da lista de passos em
+ * aberto (3.42). Sem isto, a linha some junto com o clique e o visto nem chega a ser visto.
+ */
+export const ESPERA_DO_CONCLUIDO = 0.38;
+
+/**
+ * O usuário deixou a interface se mexer por inteiro? Para animação disparada à mão (Web Animations), que não
+ * passa nem pelo `MotionConfig` nem pelas regras de `html[data-movimento]` do CSS. No "sutil", no "nenhum" e
+ * com o "reduzir movimento" do sistema, a resposta é não.
+ */
+export function movimentoCompleto(): boolean {
+  if (typeof document === "undefined" || typeof window === "undefined") return false;
+  if ((document.documentElement.dataset.movimento ?? "completo") !== "completo") return false;
+  return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}

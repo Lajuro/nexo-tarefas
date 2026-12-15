@@ -13,9 +13,10 @@ import {
   ArrowRight, Check, ChevronRight, CircleCheck, CircleDashed, CircleHelp, CircleSlash, History, Hourglass, Lightbulb, Link2, ListPlus, ListTodo,
   MessageSquareText, Milestone, OctagonAlert, RefreshCw, ShieldAlert, Sparkles, TriangleAlert, Waypoints,
 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useNexo } from "@/components/Provider";
 import { PromptModal } from "@/components/PromptModal";
-import { Modal, Painel, PrazoTag, copiarTexto } from "@/components/comum";
+import { LinhaDePasso, Modal, Painel, PrazoTag, copiarTexto } from "@/components/comum";
 import { useHoje } from "@/components/useHoje";
 import { Button } from "@/components/ui/button";
 import { Badge, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/diversos";
@@ -346,9 +347,13 @@ function OQueFaltaAgora({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div className="mt-1 flex flex-col">
-              {naoCitados.map(({ registro, passo }) => (
-                <PassoDaTarefa key={passo.id} tarefaId={tarefa.id} registro={registro} passo={passo} aoVer={() => aoIrPara(registro.id)} />
-              ))}
+              <AnimatePresence initial={false}>
+                {naoCitados.map(({ registro, passo }) => (
+                  <LinhaDePasso key={passo.id}>
+                    <PassoDaTarefa tarefaId={tarefa.id} registro={registro} passo={passo} aoVer={() => aoIrPara(registro.id)} />
+                  </LinhaDePasso>
+                ))}
+              </AnimatePresence>
             </div>
           </CollapsibleContent>
         </Collapsible>

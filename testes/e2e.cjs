@@ -449,8 +449,16 @@ async function main() {
     await pg.goto(urlTarefa);
     const passo = pg.locator("[data-slot=lateral] [data-slot=passo], [data-slot=tarefa-lateral] [data-slot=passo]", { hasText: "Agendar follow-up" }).first();
     const alvo = (await passo.count()) ? passo : pg.locator("[data-slot=passo]", { hasText: "Agendar follow-up" }).first();
+    // 3.42: nas pendências da tarefa, o visto aparece no clique, com a onda, e a linha espera marcada antes de sair
+    const pendencias = pg.locator("[data-slot=tarefa-lateral] [data-slot=passo]", { hasText: "Agendar follow-up" });
+    const naLista = (await pendencias.count()) === 1;
     await alvo.locator("[data-slot=checkbox]").click();
+    if (naLista) {
+      await pendencias.locator("[data-slot=onda-do-visto]").waitFor({ state: "attached", timeout: 2000 });
+      afirmar((await pendencias.getAttribute("data-feito")) !== null, "o passo não apareceu marcado logo depois do clique");
+    }
     await ateOsDados((d) => d.tarefas.find((x) => x.id === idTarefa).registros.flatMap((r) => r.proximosPassos).some((p) => p.texto.startsWith("Agendar follow-up") && p.feito), "o passo não foi gravado como feito");
+    if (naLista) await pendencias.waitFor({ state: "detached" });
   });
 
   // ---------- status e conclusão ----------

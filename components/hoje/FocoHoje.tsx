@@ -9,7 +9,7 @@ import { usePlanoDaSemana } from "@/components/assistentes/Semana";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { abrirPlanejarDia } from "@/components/Shell";
 import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
-import { CatTag, ItemPasso, PrazoTag, PrioBadge, Secao, SeletorStatus } from "@/components/comum";
+import { CatTag, ItemPasso, LinhaDePasso, PrazoTag, PrioBadge, Secao, SeletorStatus } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { AnelMini } from "@/components/ui/graficos";
 import {
@@ -174,9 +174,10 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
               </p>
             ) : (
               <div className="flex flex-col">
+                <AnimatePresence initial={false}>
                 {mostrados.map(({ registro, passo }) => (
+                  <LinhaDePasso key={passo.id}>
                   <ItemPasso
-                    key={passo.id}
                     texto={passo.texto}
                     feito={passo.feito}
                     aoAlternar={(feito) => atualizarTarefa(t.id, (x) => comPassoAlternado(x, registro.id, passo.id, feito))}
@@ -189,7 +190,9 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
                       ) : undefined
                     }
                   />
+                  </LinhaDePasso>
                 ))}
+                </AnimatePresence>
                 {escondidos > 0 && (
                   <Link href={`/tarefas/${t.id}`} className="mt-1 w-fit rounded-sm pl-7 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
                     Mais {escondidos === 1 ? "1 passo" : `${escondidos} passos`} na tarefa

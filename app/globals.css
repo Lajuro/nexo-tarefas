@@ -213,7 +213,12 @@
   --animate-recolher-abrir: recolher-abrir 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-recolher-fechar: recolher-fechar 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-pulso-suave: pulso-suave 2.4s ease-in-out infinite;
+  --animate-risco: risco 0.36s ease-out;
 
+  /* o risco do passo recém concluído aparece aos poucos, junto com o visto (3.42) */
+  @keyframes risco {
+    from { text-decoration-color: transparent; }
+  }
   @keyframes recolher-abrir {
     from { height: 0; opacity: 0; }
     to { height: var(--radix-collapsible-content-height); opacity: 1; }
@@ -1207,6 +1212,97 @@ body:has([data-slot="lateral"][data-arrastando]) {
 /* Número grande (3.41): o número que é a informação do bloco (Estatistica, ponto, nível, relógio da sessão).
    Algarismos da mesma largura e mais juntos, para o número ler como uma peça só. O tamanho e a altura de linha
    ficam com quem usa (`text-[28px] leading-none`). */
+/* ---------- Acabamento (3.42) ----------
+   O que se mexe aqui é resposta ou chegada, uma vez só, e nada fica girando na tela:
+   - a onda em volta do visto de um passo recém concluído (components/ui/controles.tsx);
+   - o anel, os arcos, os traços e as barras, que enchem ao entrar (data-enche, components/ui/graficos.tsx);
+   - as peças de um desenho de tela vazia, que chegam uma depois da outra.
+   No movimento "nenhum" tudo isto já some pela regra geral de html[data-movimento]. No "sutil" e com o
+   "reduzir movimento" do sistema, a onda e o encher saem (são deslocamento) e o desenho só esmaece
+   (--nexo-desloca vale 0). */
+@keyframes nexo-onda {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 6px color-mix(in oklch, var(--primary) 0%, transparent);
+  }
+}
+.onda-do-visto {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: nexo-onda 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nexo-enche-anel {
+  from {
+    stroke-dashoffset: var(--vazio);
+  }
+}
+@keyframes nexo-enche-arco {
+  from {
+    stroke: color-mix(in oklch, var(--foreground) 10%, transparent);
+  }
+}
+@keyframes nexo-enche-traco {
+  from {
+    background-color: color-mix(in oklch, var(--foreground) 10%, transparent);
+  }
+}
+@keyframes nexo-enche-barra {
+  from {
+    width: 0;
+  }
+}
+[data-enche="anel"] {
+  animation: nexo-enche-anel 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s backwards;
+}
+[data-enche="arco"] {
+  animation: nexo-enche-arco 0.4s ease-out backwards;
+  animation-delay: calc(120ms + var(--i, 0) * 70ms);
+}
+[data-enche="traco"] {
+  animation: nexo-enche-traco 0.35s ease-out backwards;
+  animation-delay: calc(120ms + var(--i, 0) * 35ms);
+}
+[data-enche="barra"] {
+  animation: nexo-enche-barra 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.1s backwards;
+}
+
+@keyframes nexo-desenho {
+  from {
+    opacity: 0;
+    translate: 0 var(--nexo-desloca, 7px);
+  }
+}
+[data-slot="desenho"] > * {
+  animation: nexo-desenho 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: 360ms;
+}
+[data-slot="desenho"] > :nth-child(1) { animation-delay: 40ms; }
+[data-slot="desenho"] > :nth-child(2) { animation-delay: 90ms; }
+[data-slot="desenho"] > :nth-child(3) { animation-delay: 135ms; }
+[data-slot="desenho"] > :nth-child(4) { animation-delay: 180ms; }
+[data-slot="desenho"] > :nth-child(5) { animation-delay: 225ms; }
+[data-slot="desenho"] > :nth-child(6) { animation-delay: 270ms; }
+[data-slot="desenho"] > :nth-child(7) { animation-delay: 315ms; }
+
+html[data-movimento="sutil"] .onda-do-visto,
+html[data-movimento="sutil"] [data-enche] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .onda-do-visto,
+  [data-enche] {
+    animation: none;
+  }
+  [data-slot="desenho"] > * {
+    --nexo-desloca: 0px;
+  }
+}
+
 @utility numero-grande {
   font-variant-numeric: tabular-nums;
   font-weight: 600;

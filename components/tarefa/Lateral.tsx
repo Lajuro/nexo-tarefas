@@ -8,11 +8,11 @@ import Link from "next/link";
 import { ChevronRight, Eraser, ListChecks, Plus, Users } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { pedirAssistente } from "@/components/assistentes/evento";
-import { AvatarPessoa, ChipPessoa, Painel, STATUS_VISUAL } from "@/components/comum";
+import { AvatarPessoa, ChipPessoa, LinhaDePasso, Painel, STATUS_VISUAL } from "@/components/comum";
 import { useHoje } from "@/components/useHoje";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/popover";
-import { itemLista, itemRemovivel, lista } from "@/lib/animacoes";
+import { itemLista, lista } from "@/lib/animacoes";
 import { formatarMinutos, minutosEmFoco } from "@/lib/acoes";
 import { aberta, dataLocal, dataRelativa, ultimaAtividade } from "@/lib/lembretes";
 import { acharPessoa, pessoasDaCategoria } from "@/lib/pessoas";
@@ -68,7 +68,7 @@ function Pendencias({ tarefa, aoIrPara }: { tarefa: Tarefa; aoIrPara: (registroI
       <AvisoDeRepetidos tarefas={soEsta} className="mb-2" />
       <AnimatePresence initial={false}>
         {abertos.map(({ registro, passo }) => (
-          <motion.div key={passo.id} {...itemRemovivel} layout={false} className="-mx-1 overflow-hidden px-1">
+          <LinhaDePasso key={passo.id} className="-mx-1 px-1">
             <PassoDaTarefa
               tarefaId={tarefa.id}
               registro={registro}
@@ -83,7 +83,7 @@ function Pendencias({ tarefa, aoIrPara }: { tarefa: Tarefa; aoIrPara: (registroI
                 </Dica>
               }
             />
-          </motion.div>
+          </LinhaDePasso>
         ))}
       </AnimatePresence>
       {/* anotar um passo direto, sem abrir um registro (3.34) */}

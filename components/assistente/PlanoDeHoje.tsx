@@ -15,7 +15,7 @@ import { ArrowRight, CalendarPlus, Check, CircleCheck, ClipboardCopy, Clock3, Li
 import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { useNexo } from "@/components/Provider";
 import { MotivoDoCopilot } from "@/components/assistentes/Janela";
-import { PontoCor, PrazoTag, Painel, Secao, SeletorStatus } from "@/components/comum";
+import { LinhaDePasso, PontoCor, PrazoTag, Painel, Secao, SeletorStatus } from "@/components/comum";
 import { ProgressoDoDia } from "@/components/hoje/Laterais";
 import { ProximaAcao } from "@/components/hoje/ProximaAcao";
 import { ReunioesDeHoje, useReunioesDeHoje } from "@/components/hoje/ReunioesDeHoje";
@@ -143,7 +143,13 @@ function ItemDoPlano({ n, item, tarefa: t, cor, feita, aoContar }: { n: number; 
               </p>
             ) : (
               <div className="flex flex-col">
-                {mostrados.map(({ registro, passo }) => <PassoDaTarefa key={passo.id} tarefaId={t.id} registro={registro} passo={passo} />)}
+                <AnimatePresence initial={false}>
+                  {mostrados.map(({ registro, passo }) => (
+                    <LinhaDePasso key={passo.id}>
+                      <PassoDaTarefa tarefaId={t.id} registro={registro} passo={passo} />
+                    </LinhaDePasso>
+                  ))}
+                </AnimatePresence>
                 {passos.length > mostrados.length && (
                   <Link href={`/tarefas/${t.id}`} className="mt-1 w-fit rounded-sm text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:underline">
                     Mais {plural(passos.length - mostrados.length, "passo", "passos")} na tarefa
