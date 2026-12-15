@@ -985,9 +985,9 @@ main() {
 }
 
 # >>> MANIFESTO
-MANIFEST_COMMIT="029c203"
+MANIFEST_COMMIT="f0b802f"
 MANIFEST_VERSAO="3.42.0"
-MANIFEST_CONTEUDO="669e1394100ac543cff0ab39dbbb94f9f5083f8b"
+MANIFEST_CONTEUDO="d79745b6c368c6b1bf793e3717c699d6141ffe19"
 manifest() {
   cat <<'MANIFESTO'
 100755 ec44197cc92dfb24c38d88f7a17e02e26d461cf9 .githooks/pre-push
@@ -1351,7 +1351,7 @@ manifest() {
 100644 2336bff3dc81b262d05199dc40967472f349d52d testes/api.sh
 100644 55e15120df4bd7aeeff1cfabf53eac417559a4d0 testes/arquivos.test.mjs
 100644 e7a8e31fd594bf4da3a998179594d13ef2378b92 testes/assistentes.test.mjs
-100644 223b4779c91a14b374242f43a81e5717f1ee08d6 testes/auditoria.cjs
+100644 287c6bb86861c2b5d4cc86b933826447292ad775 testes/auditoria.cjs
 100644 03545ce95c1dd0bb85f6ae91ab56d93f8164d9f0 testes/biblioteca-prompts.test.mjs
 100644 b2ba0a9257de18a7d116f8144ef018a715b12905 testes/carga.mjs
 100644 d58480f07a0db2b74b3a3c9d37134ef8ec757efa testes/checklist.test.mjs
@@ -1381,7 +1381,7 @@ manifest() {
 100644 30dfa52ce4aef7fe06ff2e505fb0ebee51c39940 testes/ligacoes.test.mjs
 100644 8962527be3983f0c4d85e3a0c2707adc3425ddf2 testes/linha-do-tempo.test.mjs
 100644 f28dc3626482f550bf15e550da37c4c231214360 testes/links.test.mjs
-100644 21d3509b33568b0c12229b3208e1f7a8c5bca6c4 testes/listas.cjs
+100644 9e05486ecceeda70254b0293f76a94a1faddb0d8 testes/listas.cjs
 100644 fd61ecb677f68969a4f2da69b09c8f544520861a testes/mermaid.test.mjs
 100644 8c80fac7316decba3ddc73edbff71849b5dfcc40 testes/nomes-de-arquivo.test.mjs
 100644 def817245d35dc6684a637fd2476b7d5fae1f7f0 testes/notas.test.mjs
