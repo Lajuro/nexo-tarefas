@@ -330,7 +330,7 @@ export default function Relatorios() {
         }
       >
         {itens.length === 0 ? (
-          <Vazio titulo="Nada registrado nesse período" icone={<CalendarRange />}>
+          <Vazio desenho="linha" titulo="Nada registrado nesse período" icone={<CalendarRange />}>
             <p>
               Nenhum registro entre {dataCurta(inicio)} e {dataCurta(fim)}
               {cat ? ` na categoria ${catPorId.get(cat)?.nome}` : ""}. Aumente o período ou troque a categoria.

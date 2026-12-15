@@ -145,7 +145,7 @@ export default function Assistente() {
     return (
       <Pagina titulo="Assistente" descricao={dataLonga(hoje)}>
         <div data-slot="assistente" data-modo="vazio">
-          <Vazio titulo="Ainda não há o que planejar" icone={<Sunrise />}>
+          <Vazio desenho="dia" titulo="Ainda não há o que planejar" icone={<Sunrise />}>
             <p>O Assistente monta o seu dia a partir das tarefas abertas. Cadastre a primeira e volte aqui amanhã cedo: ele pergunta o que mudou e devolve o plano.</p>
             <Button onClick={() => abrirNovaTarefa()}><Plus /> Criar uma tarefa</Button>
           </Vazio>

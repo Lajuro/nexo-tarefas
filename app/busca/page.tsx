@@ -315,7 +315,7 @@ function Conteudo() {
       {!n ? (
         <Convite sugestoes={sugestoes} aoEscolher={(s) => { setTexto(s); campo.current?.focus(); }} />
       ) : total === 0 ? (
-        <Vazio titulo={`Nada encontrado para “${termo}”`} icone={<SearchX />}>
+        <Vazio desenho="busca" titulo={`Nada encontrado para “${termo}”`} icone={<SearchX />}>
           <ul className="flex list-disc flex-col gap-1 pl-4 text-left">
             <li>Tente uma palavra só, ou um pedaço dela: a busca procura o trecho do jeito que foi digitado.</li>
             <li>Nome de pessoa, tag e trecho de anotação também valem.</li>

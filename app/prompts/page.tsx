@@ -193,7 +193,7 @@ function Conteudo() {
             ) : abrindo && abrindo === sel ? (
               <p data-slot="abrindo-prompt" className="p-6 text-xs text-muted-foreground">Abrindo o prompt novo...</p>
             ) : (
-              <div className="p-6"><Vazio titulo="Escolha um prompt na lista" icone={<WandSparkles />} /></div>
+              <div className="p-6"><Vazio desenho="prompts" titulo="Escolha um prompt na lista" icone={<WandSparkles />} /></div>
             )}
           </section>
         </div>

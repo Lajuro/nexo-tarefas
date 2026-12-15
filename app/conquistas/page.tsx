@@ -53,7 +53,7 @@ export default function Conquistas() {
               <Anel parte={nivel.parte} tamanho={104} espessura={8} completo={false}>
                 <span className="flex flex-col items-center leading-none">
                   <span className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Nível</span>
-                  <span data-slot="nivel" className="mt-0.5 text-4xl font-semibold tracking-tight tabular-nums">{nivel.n}</span>
+                  <span data-slot="nivel" className="mt-0.5 text-4xl numero-grande">{nivel.n}</span>
                 </span>
               </Anel>
               <div className="min-w-0 flex-1">

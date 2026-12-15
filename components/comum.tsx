@@ -19,6 +19,7 @@ import { CampoChips } from "@/components/ui/chips";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/menu";
 import { Dica } from "@/components/ui/popover";
+import { Desenho, type NomeDoDesenho } from "@/components/ui/desenhos";
 
 // =====================================================================
 // Estrutura de página
@@ -66,7 +67,7 @@ export function Pagina({
             )}
             {antes}
             <div className="min-w-0">
-              <h1 className={cn(quebrarTitulo ? "text-lg tracking-tight" : "text-[22px] tracking-[-0.02em]", "leading-tight font-semibold", quebrarTitulo ? "line-clamp-2 [overflow-wrap:anywhere]" : "truncate")}>{titulo}</h1>
+              <h1 className={cn(quebrarTitulo ? "text-lg font-semibold tracking-tight" : "text-2xl font-[650] tracking-[-0.025em]", "leading-tight", quebrarTitulo ? "line-clamp-2 [overflow-wrap:anywhere]" : "truncate")}>{titulo}</h1>
               {descricao && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{descricao}</p>}
             </div>
           </div>
@@ -102,7 +103,7 @@ export function Secao({
     <section data-slot="secao" className={cn("mt-8 first:mt-0", className)}>
       <div className="mb-3 flex items-center gap-2">
         {icone && <span className="text-muted-foreground [&_svg]:size-4">{icone}</span>}
-        <h2 className="text-[13px] font-semibold tracking-tight">{titulo}</h2>
+        <h2 className="text-[15px] leading-tight font-semibold tracking-[-0.01em]">{titulo}</h2>
         {contagem !== undefined && <Contador n={contagem} />}
         {acoes && <div className="ml-auto flex items-center gap-1.5">{acoes}</div>}
       </div>
@@ -187,7 +188,7 @@ export function Estatistica({
         <span className="truncate text-xs text-muted-foreground">{rotulo}</span>
         {icone && <span className={cn("[&_svg]:size-3.5", valor && tom !== "neutro" ? TONS[tom] : "text-muted-foreground")}>{icone}</span>}
       </div>
-      <NumeroAnimado valor={valor} className={cn("mt-1 block text-2xl leading-none font-semibold tracking-tight", valor ? TONS[tom] : "text-muted-foreground")} />
+      <NumeroAnimado valor={valor} className={cn("mt-1.5 block text-[28px] leading-none numero-grande", valor ? TONS[tom] : "text-muted-foreground")} />
     </>
   );
   const classe = cn(
@@ -200,12 +201,19 @@ export function Estatistica({
   return <div data-slot="estatistica" className={classe}>{conteudo}</div>;
 }
 
-/** Estado vazio: ícone, frase e, se fizer sentido, uma ação. */
+/**
+ * Estado vazio: desenho ou ícone, frase e, se fizer sentido, uma ação.
+ *
+ * `desenho` (3.41) é para o vazio principal de uma tela (a lista inteira sem nada, a busca que não achou): o
+ * desenho toma o lugar do ícone e a moldura tracejada some, porque o bloco já se sustenta sozinho. Vazio pequeno
+ * (`compacto`, dentro de um painel) continua com o ícone.
+ */
 export function Vazio({
-  titulo, children, icone, className, compacto,
+  titulo, children, icone, desenho, className, compacto,
 }: {
-  titulo: string; children?: ReactNode; icone?: ReactNode; className?: string; compacto?: boolean;
+  titulo: string; children?: ReactNode; icone?: ReactNode; desenho?: NomeDoDesenho; className?: string; compacto?: boolean;
 }) {
+  const comDesenho = !!desenho && !compacto;
   return (
     <motion.div
       data-slot="vazio"
@@ -213,17 +221,19 @@ export function Vazio({
       animate={{ opacity: 1, scale: 1 }}
       transition={suave}
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center",
-        compacto ? "px-4 py-6" : "px-6 py-14",
+        "flex flex-col items-center justify-center gap-2 rounded-xl text-center",
+        comDesenho ? "px-6 pt-8 pb-12" : cn("border border-dashed", compacto ? "px-4 py-6" : "px-6 py-14"),
         className,
       )}
     >
-      {icone && (
+      {comDesenho ? (
+        <Desenho nome={desenho} className="mb-2" />
+      ) : icone && (
         <span className="mb-1 inline-flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground [&_svg]:size-5">
           {icone}
         </span>
       )}
-      <strong className="text-sm font-semibold">{titulo}</strong>
+      <strong className={cn("font-semibold", comDesenho ? "text-base tracking-[-0.01em]" : "text-sm")}>{titulo}</strong>
       {children && <div className="flex max-w-md flex-col items-center gap-3 text-[13px] text-muted-foreground">{children}</div>}
     </motion.div>
   );

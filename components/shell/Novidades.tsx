@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.40";
+export const VERSAO_NOVIDADES = "3.41";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,13 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.41", icone: Shapes, titulo: "Títulos com mais presença e telas vazias com desenho", texto: "O título de cada tela e de cada seção ficou maior, os números do topo das telas cresceram, e a tela sem nada para mostrar ganhou um desenho próprio no lugar do ícone cinza.", href: "/tarefas", rotulo: "Ver as tarefas",
+    pontos: [
+      "Três tamanhos de título, bem separados: o da tela, o da seção e o do painel. Fica mais fácil achar onde um bloco começa.",
+      "Os números do topo (abertas, com prazo vencido, em risco) ficaram maiores e com os algarismos mais juntos.",
+      "Doze desenhos para as telas vazias: nenhuma tarefa, nada em aberto, busca sem resultado, nenhuma página, e por aí vai. Eles usam a sua cor de destaque e acompanham o tema.",
+      "Na barra lateral, o nome do app e a tela em que você está ficaram mais marcados. Nada mudou de lugar.",
+    ] },
   { versao: "3.40", icone: ChartPie, titulo: "Números que se veem: a meta em arcos, o em dia em traços e o hábito num mapa", texto: "O que era número solto ganhou desenho. A meta do dia é um anel com um arco por avanço, a semana aparece em sete anéis, o em dia tem um traço por tarefa, o painel Hábito virou um mapa das últimas dez semanas e cada categoria do Radar mostra as tarefas abertas na cor do status.", href: "/", rotulo: "Ver a tela Hoje",
     pontos: [
       "Progresso de hoje: um arco por avanço da meta, e os últimos sete dias em anéis (verde no dia em que a meta foi batida).",
@@ -392,7 +399,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "Os números ganharam desenho: a meta do dia em arcos, a semana em anéis, o em dia em traços e o hábito num mapa das últimas semanas.",
+          description: "Os títulos das telas e os números do topo ficaram mais fortes, e as telas vazias ganharam desenho próprio.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

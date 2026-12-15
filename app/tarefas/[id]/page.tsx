@@ -164,7 +164,7 @@ function Conteudo() {
   if (!tarefa) {
     return (
       <Pagina titulo="Tarefa não encontrada" voltar={{ href: "/tarefas", rotulo: "Tarefas" }} estreita>
-        <Vazio titulo="Não achei esta tarefa" icone={<SearchX />}>
+        <Vazio desenho="busca" titulo="Não achei esta tarefa" icone={<SearchX />}>
           <p>Ela pode ter sido movida para a lixeira (dá para restaurar em Configurações) ou o endereço está errado.</p>
           <Button asChild>
             <Link href="/tarefas"><ArrowLeft /> Voltar para as tarefas</Link>
@@ -431,7 +431,7 @@ function Conteudo() {
               );
             })}
             {tarefa.registros.length === 0 ? (
-              <Vazio titulo="Nada registrado ainda" icone={<Plus />}>
+              <Vazio desenho="linha" titulo="Nada registrado ainda" icone={<Plus />}>
                 <p>Registre a primeira reunião ou atividade desta tarefa para começar a linha do tempo.</p>
                 <Button onClick={() => registrar("reuniao")}><Plus /> Registrar reunião</Button>
               </Vazio>

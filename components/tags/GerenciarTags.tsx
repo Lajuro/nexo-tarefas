@@ -302,7 +302,7 @@ export function GerenciarTags({ aberta }: { aberta: string | null }) {
 
   if (inventario.length === 0)
     return (
-      <Vazio titulo="Nenhuma tag ainda" icone={<Tags />}>
+      <Vazio desenho="tags" titulo="Nenhuma tag ainda" icone={<Tags />}>
         <p>
           Tag é uma etiqueta livre que atravessa as categorias, como “auditoria” ou “urgente”. Ela nasce quando você
           escreve uma no campo Tags de uma tarefa, de um link, de uma página, de uma pessoa ou de um modelo, e passa a aparecer aqui.

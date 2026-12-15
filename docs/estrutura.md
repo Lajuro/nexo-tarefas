@@ -114,7 +114,7 @@ components/
   LinkForm.tsx            link ou arquivo, hrefLink()
   CategoriaForm.tsx       criar e editar categoria
   CardTarefa.tsx          cartão de tarefa (grade, quadro e categorias)
-  ui/                     kit genérico no padrão Shadcn sobre Radix (seção 13); ui/flutuante.tsx é a lista presa a um campo, desenhada por cima de tudo; ui/graficos.tsx (3.40) são os dados desenhados: Anel (com partes), AnelMini, Unidades e BarraEmPartes
+  ui/                     kit genérico no padrão Shadcn sobre Radix (seção 13); ui/flutuante.tsx é a lista presa a um campo, desenhada por cima de tudo; ui/graficos.tsx (3.40) são os dados desenhados: Anel (com partes), AnelMini, Unidades e BarraEmPartes; ui/desenhos.tsx (3.41) são os doze desenhos das telas vazias (Desenho, DESENHOS), com as cores nas classes d-* do globals.css
                           (sugestões de CampoChips e CampoSugestoes, menu "/" do editor), e haListaFlutuanteAberta() para o Esc da janela e do balão
   shell/                  moldura: Novidades (o que há de novo), Lateral (navegação e seções), BarraSuperior, Ferramentas (agenda, foco, anotar rápido, menu Mais),
                           Acompanhar (abas das telas de acompanhar, última aba, revisão atrasada),
@@ -294,6 +294,7 @@ testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): pr
 testes/dia.test.mjs       testes dos momentos do dia do Assistente (3.36, 3.37): o que conferir e o que perguntar, os três prompts, a leitura do JSON colado, o que é gravado em cada tarefa, o plano de hoje, o plano refeito, o fechamento e a manhã seguinte (node testes/dia.test.mjs)
 testes/classes.test.mjs  testes de cn() com as sombras de cartão (3.39): elevado e elevado-alto entram no grupo de sombra do tailwind-merge, então shadow-none depois de elevado tira a sombra (node testes/classes.test.mjs)
 testes/nomes-de-arquivo.test.mjs testes dos nomes de arquivo (3.38.1): nenhum caminho se repete quando maiúsculas não contam, e na mesma pasta dois arquivos de código não têm o mesmo nome sem a extensão, porque no Windows o import acharia o errado (node testes/nomes-de-arquivo.test.mjs)
+testes/desenhos.test.mjs testes dos desenhos das telas vazias (3.41): toda classe d-* usada está no globals.css, nenhuma cor escrita no desenho, todo desenho="..." de uma tela existe e nenhum desenho ficou sem uso (node testes/desenhos.test.mjs)
 testes/habito.test.mjs    testes do hábito (3.38): a marca do dia, o que quebra a sequência, a grade dos dias, o mapa das semanas (3.40), a contagem do período, o "em dia" e as conquistas (node testes/habito.test.mjs)
 testes/revisao-semana.test.mjs testes da revisão da semana com o Copilot (3.38): o prompt, a leitura do JSON colado, as recusas, a sugestão que vira passo, a revisão guardada e a página (node testes/revisao-semana.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)

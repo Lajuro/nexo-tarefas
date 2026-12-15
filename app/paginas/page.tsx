@@ -232,7 +232,7 @@ function Conteudo() {
                 />
               ) : (
                 <div className="h-full overflow-y-auto p-6">
-                  <Vazio titulo={paginas.length ? "Escolha uma página na árvore" : "Sua documentação começa aqui"} icone={<BookText />}>
+                  <Vazio desenho="paginas" titulo={paginas.length ? "Escolha uma página na árvore" : "Sua documentação começa aqui"} icone={<BookText />}>
                     <p className="max-w-[56ch]">
                       Uma página é para o que você explicaria de novo daqui a três meses: como funciona um processo, o passo a passo de um pedido, quem resolve o quê.
                       Páginas ficam dentro de páginas, e em qualquer texto <strong>[[</strong> liga a outra página e <strong>@</strong> cita uma tarefa ou pessoa.

@@ -82,6 +82,17 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.41: títulos com mais presença e telas vazias com desenho
+
+Fica mais fácil ver onde cada coisa começa, e a tela sem nada para mostrar deixou de ser um ícone cinza.
+
+- **Três tamanhos de título.** O da tela, o da seção e o do painel agora são bem diferentes entre si. Antes, seção e painel tinham o mesmo tamanho.
+- **Números maiores no topo das telas.** Abertas, com prazo vencido, em risco: o número cresceu e os algarismos ficaram mais juntos.
+- **Doze desenhos para as telas vazias.** Nenhuma tarefa ainda, nada em aberto, busca sem resultado, nenhuma página, ninguém cadastrado. Os desenhos usam a sua cor de destaque e acompanham o tema claro e o escuro.
+- **Barra lateral.** O nome do app e a tela em que você está ficaram mais marcados.
+
+Nada mudou de lugar e não há nada novo para configurar.
+
 ## 3.40: números que se veem
 
 O que era número solto ganhou desenho. Os números continuam escritos; o desenho é para ver antes de ler.

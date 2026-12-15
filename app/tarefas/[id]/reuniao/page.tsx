@@ -128,7 +128,7 @@ export default function PaginaReuniao() {
   if (!tarefa || !pauta) {
     return (
       <Pagina titulo="Modo reunião" voltar={{ href: "/tarefas", rotulo: "Tarefas" }} estreita>
-        <Vazio titulo="Não achei esta tarefa" icone={<SearchX />}>
+        <Vazio desenho="busca" titulo="Não achei esta tarefa" icone={<SearchX />}>
           <p>Ela pode ter ido para a lixeira (dá para restaurar em Configurações) ou o endereço está errado.</p>
           <Button asChild><Link href="/tarefas"><ArrowLeft /> Voltar para as tarefas</Link></Button>
         </Vazio>

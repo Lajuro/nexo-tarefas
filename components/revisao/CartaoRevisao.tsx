@@ -70,7 +70,7 @@ export function CartaoRevisao({ tarefa: t, antes, categoria }: { tarefa: Tarefa;
         <header className="flex items-start gap-4 border-b px-5 py-3.5">
           <Dica texto={parado === 0 ? "Teve atividade hoje" : `Último sinal de vida há ${parado} ${parado === 1 ? "dia" : "dias"} (registro, passo concluído ou criação)`}>
             <div data-slot="dias-parada" className={cn("flex w-[72px] shrink-0 flex-col items-center rounded-xl px-1 py-2 text-center ring-1 ring-inset sem-selecao", tomParado)}>
-              <span className="text-2xl leading-none font-semibold tracking-tight tabular-nums">{parado}</span>
+              <span className="text-[28px] leading-none numero-grande">{parado}</span>
               <span className="mt-1 text-[11px] leading-tight font-medium">{parado === 1 ? "dia" : "dias"} sem atividade</span>
             </div>
           </Dica>

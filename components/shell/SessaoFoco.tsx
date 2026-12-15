@@ -171,7 +171,7 @@ export function SessaoFoco() {
                 <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground sem-selecao"><Timer className="size-3.5" /> Sessão de foco</p>
                 <Link href={`/tarefas/${tarefa.id}`} onClick={() => setBalao(false)}
                   className="mt-1 block truncate rounded-sm text-[13px] font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">{tarefa.titulo}</Link>
-                <p className="mt-2 text-3xl leading-none font-semibold tracking-tight tabular-nums">{estourou && correndo ? "+" : ""}{relogio(restante)}</p>
+                <p className="mt-2 text-3xl leading-none numero-grande">{estourou && correndo ? "+" : ""}{relogio(restante)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {correndo
                     ? estourou ? `Passou dos ${sessao.alvoMin} min combinados. Já são ${decorridoMin} min.` : `${decorridoMin} min de ${sessao.alvoMin}. Sem pressa: avise quando terminar.`

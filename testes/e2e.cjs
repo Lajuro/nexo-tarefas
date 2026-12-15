@@ -263,6 +263,8 @@ async function main() {
   // ---------- categorias ----------
   await etapa("criar 2 categorias", async () => {
     await pg.goto(B + "/categorias");
+    // 3.41: o vazio principal de uma tela tem desenho próprio, e some quando a lista deixa de estar vazia
+    await pg.locator('[data-slot=vazio] [data-slot=desenho][data-desenho="categorias"]').waitFor();
     for (const [nome, desc] of [
       ["Ferramenta X", "Programa de adoção da Ferramenta X pelos squads"],
       ["Security Champion", "Formação e acompanhamento dos champions"],
@@ -276,6 +278,7 @@ async function main() {
     }
     const d = await dados();
     afirmar(d.categorias.length === 2, "esperava 2 categorias, veio " + d.categorias.length);
+    afirmar((await pg.locator("[data-slot=desenho]").count()) === 0, "o desenho do vazio continuou na tela com categorias cadastradas");
   });
 
   // ---------- nova tarefa pelo atalho N ----------

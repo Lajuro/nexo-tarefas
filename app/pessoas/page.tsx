@@ -51,7 +51,7 @@ function Conteudo() {
     if (entrada) return <DetalhePessoa key={entrada.pessoa?.id ?? entrada.chave} entrada={entrada} />;
     return (
       <Pagina titulo="Pessoa não encontrada" voltar={{ href: "/pessoas", rotulo: "Pessoas" }}>
-        <Vazio titulo={sel.trim() ? `Não achei ninguém chamado “${sel.trim()}”` : "Faltou dizer quem você procura"} icone={<UserRoundX />}>
+        <Vazio desenho="busca" titulo={sel.trim() ? `Não achei ninguém chamado “${sel.trim()}”` : "Faltou dizer quem você procura"} icone={<UserRoundX />}>
           <p>O nome pode ter sido corrigido em algum registro ou o cadastro foi removido. A lista completa mostra todo mundo.</p>
           <Button asChild variant="outline"><Link href="/pessoas"><Users /> Ver todas as pessoas</Link></Button>
         </Vazio>

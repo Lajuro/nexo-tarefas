@@ -1176,6 +1176,43 @@ body:has([data-slot="lateral"][data-arrastando]) {
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
 
+/* ------------------------------------------------------------------
+   Desenhos dos estados vazios (3.41, components/ui/desenhos.tsx). A língua dos desenhos: folhas, linhas que
+   fazem as vezes de texto e um ponto da cor de destaque. Tudo sai dos tokens, então acompanha o tema, os
+   neutros e a cor de quem usa. O verde só entra onde quer dizer "deu certo".
+   ------------------------------------------------------------------ */
+[data-slot="desenho"] {
+  --d-risco: color-mix(in oklch, var(--foreground) 26%, var(--card));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-slot="desenho"] .d-halo { fill: color-mix(in oklch, var(--primary) 9%, transparent); }
+[data-slot="desenho"] .d-papel { fill: var(--card); stroke: var(--d-risco); stroke-width: 1.25; }
+[data-slot="desenho"] .d-fundo { fill: var(--muted); stroke: color-mix(in oklch, var(--foreground) 16%, var(--card)); stroke-width: 1.25; }
+[data-slot="desenho"] .d-dobra { stroke: var(--d-risco); stroke-width: 1.25; }
+[data-slot="desenho"] .d-tracejado { stroke: var(--d-risco); stroke-width: 1.25; stroke-dasharray: 3.5 3.5; }
+[data-slot="desenho"] .d-fino { stroke: color-mix(in oklch, var(--foreground) 16%, var(--card)); stroke-width: 1.25; }
+[data-slot="desenho"] .d-lente { fill: color-mix(in oklch, var(--card) 82%, transparent); stroke: color-mix(in oklch, var(--foreground) 50%, var(--card)); stroke-width: 3; }
+[data-slot="desenho"] .d-linha { stroke: color-mix(in oklch, var(--foreground) 15%, var(--card)); stroke-width: 3.5; }
+[data-slot="desenho"] .d-forte { stroke: color-mix(in oklch, var(--foreground) 42%, var(--card)); stroke-width: 3.5; }
+[data-slot="desenho"] .d-ponto { fill: color-mix(in oklch, var(--foreground) 26%, var(--card)); }
+[data-slot="desenho"] .d-cor { fill: var(--primary); }
+[data-slot="desenho"] .d-suave { fill: color-mix(in oklch, var(--primary) 16%, var(--card)); }
+[data-slot="desenho"] .d-borda-cor { stroke: color-mix(in oklch, var(--primary) 55%, var(--card)); stroke-width: 1.25; }
+[data-slot="desenho"] .d-traco { stroke: var(--primary); }
+[data-slot="desenho"] .d-contorno { stroke: var(--card); stroke-width: 2.5; }
+[data-slot="desenho"] .d-ok { fill: var(--sucesso); }
+[data-slot="desenho"] .d-claro { stroke: var(--card); }
+
+/* Número grande (3.41): o número que é a informação do bloco (Estatistica, ponto, nível, relógio da sessão).
+   Algarismos da mesma largura e mais juntos, para o número ler como uma peça só. O tamanho e a altura de linha
+   ficam com quem usa (`text-[28px] leading-none`). */
+@utility numero-grande {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
 @utility texto-pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

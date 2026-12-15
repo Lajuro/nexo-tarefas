@@ -458,7 +458,7 @@ function Tarefas() {
   );
 
   const semNenhuma = (
-    <Vazio titulo="Nenhuma tarefa ainda" icone={<ClipboardList />}>
+    <Vazio desenho="tarefas" titulo="Nenhuma tarefa ainda" icone={<ClipboardList />}>
       <p>Cadastre a primeira tarefa que te passaram. Depois é só ir registrando as reuniões e o que você fez: a linha do tempo se monta sozinha.</p>
       <Button onClick={() => abrirNovaTarefa()}>
         <Plus /> Nova tarefa
@@ -466,7 +466,7 @@ function Tarefas() {
     </Vazio>
   );
   const nadaComFiltro = (
-    <Vazio titulo="Nada com esses filtros" icone={<SearchX />}>
+    <Vazio desenho="busca" titulo="Nada com esses filtros" icone={<SearchX />}>
       <p>
         {texto.trim()
           ? <>Nenhuma tarefa bate com “{texto.trim()}” e os filtros escolhidos.</>

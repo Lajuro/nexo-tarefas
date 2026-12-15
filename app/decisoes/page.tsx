@@ -146,7 +146,7 @@ function Conteudo() {
       }
     >
       {dados && todas.length === 0 && (
-        <Vazio titulo="Nenhuma decisão registrada ainda" icone={<Gavel />}>
+        <Vazio desenho="linha" titulo="Nenhuma decisão registrada ainda" icone={<Gavel />}>
           <p>
             As decisões aparecem aqui sozinhas: basta preencher o campo Decisões de um registro (uma por linha) ou criar um registro do tipo Decisão numa tarefa.
           </p>
@@ -154,7 +154,7 @@ function Conteudo() {
       )}
 
       {todas.length > 0 && filtradas.length === 0 && (
-        <Vazio titulo="Nada com esse filtro" icone={<FilterX />}>
+        <Vazio desenho="busca" titulo="Nada com esse filtro" icone={<FilterX />}>
           <p>{todas.length === 1 ? "Existe 1 decisão registrada" : `Existem ${todas.length} decisões registradas`}, mas nenhuma combina com o que você pediu.</p>
           <Button variant="outline" size="sm" onClick={limpar}>Limpar filtros</Button>
         </Vazio>

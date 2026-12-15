@@ -96,7 +96,7 @@ export default function Hoje() {
       <Pagina titulo={titulo} descricao={dataLonga(hoje)} acoes={acoes}>
         {primeiros.visivel && <div className="@container mb-4"><PrimeirosPassos /></div>}
         <CapturaRapida />
-        <Vazio titulo="Seu dia começa aqui" icone={<Sunrise />} className="mt-4">
+        <Vazio desenho="dia" titulo="Seu dia começa aqui" icone={<Sunrise />} className="mt-4">
           <p>
             Cadastre a primeira tarefa e o Nexo passa a lembrar você de prazos, pendências e retornos todos os dias.
             Para algo rápido, basta anotar no campo acima e apertar Enter.

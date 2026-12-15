@@ -84,7 +84,7 @@ export function ListaTimes({ diretorio, totalPessoas }: { diretorio: EntradaPess
       }
     >
       {times.length === 0 ? (
-        <Vazio titulo="Nenhum time ainda" icone={<UsersRound />}>
+        <Vazio desenho="pessoas" titulo="Nenhum time ainda" icone={<UsersRound />}>
           <p>
             Monte os times com quem você conversa (um squad, a arquitetura, o pessoal de infraestrutura), diga quem responde por cada um
             e ligue às categorias de que cuidam.

@@ -426,7 +426,7 @@ function Historico({ entrada }: { entrada: EntradaPessoa }) {
   return (
     <Painel titulo="Histórico" icone={<History />} contagem={regs.length} className="min-w-0" corpoClassName="p-0">
       {regs.length === 0 ? (
-        <Vazio titulo="Nenhum registro com ela ainda" icone={<MessagesSquare />} className="border-0">
+        <Vazio desenho="linha" titulo="Nenhum registro com ela ainda" icone={<MessagesSquare />} className="border-0">
           <p>Quando {entrada.nome} aparecer como participante de um registro, a conversa entra aqui.</p>
         </Vazio>
       ) : (

@@ -48,11 +48,11 @@ export function PainelProgresso({ tarefas, emAberto }: { tarefas: Tarefa[]; emAb
       <div data-slot="progresso-passos" data-hoje={feitosHoje} data-semana={feitosSemana}>
         <div className="grid grid-cols-2 divide-x">
           <div className="pr-3">
-            <NumeroAnimado valor={feitosHoje} className={cn("block text-2xl leading-none font-semibold tracking-tight", !feitosHoje && "text-muted-foreground")} />
+            <NumeroAnimado valor={feitosHoje} className={cn("block text-[28px] leading-none numero-grande", !feitosHoje && "text-muted-foreground")} />
             <span className="mt-1.5 block text-xs text-muted-foreground">{feitosHoje === 1 ? "concluído hoje" : "concluídos hoje"}</span>
           </div>
           <div className="pl-3.5">
-            <NumeroAnimado valor={feitosSemana} className={cn("block text-2xl leading-none font-semibold tracking-tight", !feitosSemana && "text-muted-foreground")} />
+            <NumeroAnimado valor={feitosSemana} className={cn("block text-[28px] leading-none numero-grande", !feitosSemana && "text-muted-foreground")} />
             <span className="mt-1.5 block text-xs text-muted-foreground">na semana</span>
           </div>
         </div>

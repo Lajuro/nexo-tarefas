@@ -67,7 +67,7 @@ function Linha({
       className={cn(
         "group/nav relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium transition-colors sem-selecao",
         foco,
-        ativo ? "text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+        ativo ? "font-semibold text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
         recolhida && "justify-center px-0",
       )}
     >
@@ -309,7 +309,7 @@ export function Lateral({
           </span>
           {!recolhida && (
             <span className="flex flex-col leading-none sem-selecao">
-              <strong className="text-sm font-semibold tracking-tight text-foreground">Nexo</strong>
+              <strong className="text-[15px] font-[650] tracking-[-0.02em] text-foreground">Nexo</strong>
               <span className="mt-0.5 text-[11px] text-muted-foreground">cérebro de tarefas</span>
             </span>
           )}

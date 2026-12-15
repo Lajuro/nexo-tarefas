@@ -131,12 +131,12 @@ export default function Links() {
       }
     >
       {todas.length === 0 ? (
-        <Vazio titulo="Nenhum link ou documento ainda" icone={<Library />}>
+        <Vazio desenho="links" titulo="Nenhum link ou documento ainda" icone={<Library />}>
           <p>Guarde aqui o que você sempre precisa achar de novo: runbooks, políticas, painéis, pastas de rede e arquivos de apoio.</p>
           <Button onClick={adicionar}><Plus /> Adicionar</Button>
         </Vazio>
       ) : lista.length === 0 ? (
-        <Vazio titulo="Nada encontrado" icone={<SearchX />}>
+        <Vazio desenho="busca" titulo="Nada encontrado" icone={<SearchX />}>
           <p>Nenhum link ou documento bate com os filtros de agora.</p>
           <Button variant="outline" onClick={limpar}><FilterX /> Limpar filtros</Button>
         </Vazio>

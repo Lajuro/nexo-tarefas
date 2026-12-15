@@ -94,7 +94,7 @@ function Conteudo() {
       }
     >
       {!dados || !carregado ? null : todas.length === 0 ? (
-        <Vazio titulo="Nenhuma categoria ainda" icone={<FolderPlus />}>
+        <Vazio desenho="categorias" titulo="Nenhuma categoria ainda" icone={<FolderPlus />}>
           <p>
             Uma categoria é um assunto ou aplicação de onde saem várias tarefas, como Security Champion,
             gestão de vulnerabilidades ou um sistema específico.

@@ -275,7 +275,7 @@ function Cartao({ rotulo, valor, detalhe, tom, icone, slot }: { rotulo: string; 
         <span className="truncate">{rotulo}</span>
         <span className="opacity-70 [&_svg]:size-3.5">{icone}</span>
       </div>
-      <p data-slot={slot} className={cn("mt-1 text-2xl font-semibold tracking-tight tabular-nums", tom)}>{valor}</p>
+      <p data-slot={slot} className={cn("mt-1 text-2xl numero-grande", tom)}>{valor}</p>
       <p className="mt-0.5 truncate text-xs text-muted-foreground">{detalhe}</p>
     </motion.div>
   );

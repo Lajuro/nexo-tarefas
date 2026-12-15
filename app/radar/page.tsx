@@ -201,7 +201,7 @@ export default function PaginaRadar() {
       }
     >
       {radar.frentes.length === 0 ? (
-        <Vazio titulo="Nenhuma categoria ainda" icone={<IconeRadar />}>
+        <Vazio desenho="radar" titulo="Nenhuma categoria ainda" icone={<IconeRadar />}>
           <p>O radar mostra a saúde de cada categoria. Crie categorias e ponha as tarefas nelas.</p>
           <Button asChild><Link href="/categorias">Ir para Categorias</Link></Button>
         </Vazio>

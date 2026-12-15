@@ -248,7 +248,7 @@ export default function Revisao() {
 
             <motion.div variants={itemLista} className="mt-8">
               {abertas.length === 0 ? (
-                <Vazio titulo="Nenhuma tarefa aberta" icone={<Inbox />}>
+                <Vazio desenho="tarefas" titulo="Nenhuma tarefa aberta" icone={<Inbox />}>
                   <p>Quando houver tarefas a fazer, em andamento, aguardando ou bloqueadas, a revisão passa por todas elas.</p>
                 </Vazio>
               ) : (

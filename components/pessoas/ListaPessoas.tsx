@@ -174,7 +174,7 @@ export function ListaPessoas({ diretorio, totalTimes }: { diretorio: EntradaPess
       }
     >
       {nada ? (
-        <Vazio titulo="Ninguém por aqui ainda" icone={<Users />}>
+        <Vazio desenho="pessoas" titulo="Ninguém por aqui ainda" icone={<Users />}>
           <p>
             Cadastre as pessoas com quem você trabalha para lembrar com o que cada uma pode ajudar e de que time faz parte.
             Os nomes que aparecerem nos registros também surgem aqui sozinhos.

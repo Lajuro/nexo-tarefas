@@ -102,7 +102,7 @@ export default function PaginaCategoria() {
   if (!cat)
     return (
       <Pagina titulo="Categoria não encontrada" voltar={{ href: "/categorias", rotulo: "Categorias" }}>
-        <Vazio titulo="Categoria não encontrada" icone={<FolderX />}>
+        <Vazio desenho="busca" titulo="Categoria não encontrada" icone={<FolderX />}>
           <p>Ela pode ter sido removida, ou o endereço está errado. As tarefas continuam todas na lista de tarefas.</p>
           <Button asChild variant="outline"><Link href="/categorias">Voltar para Categorias</Link></Button>
         </Vazio>

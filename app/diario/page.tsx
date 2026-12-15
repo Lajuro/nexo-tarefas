@@ -267,7 +267,7 @@ export default function Diario() {
             </div>
           )}
           {visiveis.length === 0 ? (
-            <Vazio titulo={filtrando ? "Nada por aqui com esse filtro" : "O diário ainda está em branco"} icone={filtrando ? <NotebookText /> : <BookOpenText />}>
+            <Vazio desenho={filtrando ? "busca" : "linha"} titulo={filtrando ? "Nada por aqui com esse filtro" : "O diário ainda está em branco"} icone={filtrando ? <NotebookText /> : <BookOpenText />}>
               <p className="max-w-[52ch]">
                 {filtrando
                   ? dia ? "Nenhum registro nem passo concluído nesse dia." : "Tente outro tipo, outra categoria ou outra pessoa."

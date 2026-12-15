@@ -177,11 +177,11 @@ export default function Pendencias() {
                 {grupos.length === 0 ? (
                   <motion.div key="vazio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="pb-4">
                     {emAberto.length === 0 ? (
-                      <Vazio titulo="Nenhuma pendência em aberto" icone={<PartyPopper className="text-sucesso" />}>
+                      <Vazio desenho="emDia" titulo="Nenhuma pendência em aberto" icone={<PartyPopper className="text-sucesso" />}>
                         <p>Tudo em dia. Quando um registro tiver próximos passos, eles aparecem aqui para você ir marcando.</p>
                       </Vazio>
                     ) : (
-                      <Vazio titulo="Nada com esse filtro" icone={<FilterX />}>
+                      <Vazio desenho="busca" titulo="Nada com esse filtro" icone={<FilterX />}>
                         <p>
                           {emAberto.length === 1 ? "Existe 1 passo em aberto" : `Existem ${emAberto.length} passos em aberto`}, mas nenhum combina com o que você pediu.
                         </p>
