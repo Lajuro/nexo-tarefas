@@ -230,6 +230,7 @@ export default function PaginaReuniao() {
         semRolagem
         className="@container"
         voltar={voltar}
+        quebrarTitulo
         titulo={<>Reunião <span className="font-normal text-muted-foreground">· {tarefa.titulo}</span></>}
         acoes={
           <>

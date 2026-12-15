@@ -621,8 +621,9 @@ async function main() {
   await etapa("focar tarefa aparece em Foco de hoje", async () => {
     await pg.locator("[data-slot=anotada]", { hasText: CAPTURA }).getByRole("button", { name: "Focar hoje" }).click();
     await pg.locator("#foco-hoje", { hasText: CAPTURA }).waitFor();
-    // 3.12: título de página em 22px e cada motivo de "Precisa de você" é um selo
-    afirmar((await pg.locator("[data-slot=pagina] h1").evaluate((h) => getComputedStyle(h).fontSize)) === "22px", "o título da tela não está em 22px");
+    // 3.41: título de página em 24px (era 22px desde a 3.12) e o da seção em 15px, um degrau acima do painel (13px)
+    afirmar((await pg.locator("[data-slot=pagina] h1").evaluate((h) => getComputedStyle(h).fontSize)) === "24px", "o título da tela não está em 24px");
+    afirmar((await pg.locator("[data-slot=secao] h2").first().evaluate((h) => getComputedStyle(h).fontSize)) === "15px", "o título da seção não está em 15px");
     const semSelo = await pg.locator("[data-slot=lembrete] [data-slot=motivo]").evaluateAll((els) => els.filter((e) => !e.querySelector("[data-slot=badge]")).length);
     afirmar(semSelo === 0, "há motivo de lembrete sem selo na tela Hoje");
   });
