@@ -289,6 +289,8 @@ async function medirAgora(pg) {
       localStorage.setItem("nexo:novidadesVistas", JSON.stringify(v));
       localStorage.setItem("nexo:boasVindas", JSON.stringify("feito"));
       localStorage.setItem("nexo:tarefaMaisOpcoes", JSON.stringify(true));
+      // Sem os avisos da rotina: o aviso de um bloco acabando aparece conforme a hora em que o teste roda e cobre o canto da tela.
+      localStorage.setItem("nexo:jornadaAvisos", JSON.stringify(false));
     } catch {}
   }, [hoje, VERSAO]);
   const pg = await ctx.newPage();
