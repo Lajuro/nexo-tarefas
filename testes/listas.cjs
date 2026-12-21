@@ -342,7 +342,14 @@ async function medirAgora(pg) {
           medidas++;
           // lista comprida: a roda do mouse tem que rolar (dentro de uma janela, o Radix bloqueia a roda fora dela)
           if (l.rolagem && !l.problemas.length) {
-            const antes = await pg.evaluate((id) => document.querySelector(`[data-rolagem="${id}"]`)?.scrollTop ?? -1, l.rolagem.id);
+            // lista que já abre no fim (o seletor de hora vazio abre na hora de agora: depois das 20h, a coluna das
+            // horas nasce rolada até o fim) volta ao começo antes, senão a roda não teria para onde rolar
+            const antes = await pg.evaluate((id) => {
+              const e = document.querySelector(`[data-rolagem="${id}"]`);
+              if (!e) return -1;
+              if (e.scrollTop > 0 && e.scrollTop >= e.scrollHeight - e.clientHeight - 2) e.scrollTop = 0;
+              return e.scrollTop;
+            }, l.rolagem.id);
             await pg.mouse.move(l.rolagem.x, l.rolagem.y);
             await pg.mouse.wheel(0, 240);
             await pg.waitForTimeout(250);
