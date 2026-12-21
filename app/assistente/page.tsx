@@ -55,8 +55,8 @@ function CopiarDaily({ fechamento }: { fechamento: FechamentoDoDia }) {
 export default function Assistente() {
   const { dados, toast } = useNexo();
   const hoje = useHoje();
-  const { plano } = usePlanoDoDia();
-  const { fechamento } = useFechamentoDoDia();
+  const { plano, por: planoPor } = usePlanoDoDia();
+  const { fechamento, por: fechadoPor } = useFechamentoDoDia();
   const [aberto, setAberto] = useState<Aberto | null>(aberturaInicial);
   // com o dia fechado, a tela abre no fechamento; "Reabrir o dia" volta a mostrar o plano
   const [reaberto, setReaberto] = useState(false);
@@ -94,8 +94,8 @@ export default function Assistente() {
   };
 
   const situacao =
-    modo === "fechado" ? `Dia fechado às ${hora(fechado!.feitoEm)}`
-    : modo === "plano" ? `Dia começado às ${hora(plano!.feitoEm)}${plano!.refeitoEm ? `, refeito às ${hora(plano!.refeitoEm)}` : ""}`
+    modo === "fechado" ? `Dia fechado às ${hora(fechado!.feitoEm)}${fechadoPor ? `, por ${fechadoPor}` : ""}`
+    : modo === "plano" ? `Dia começado às ${hora(plano!.feitoEm)}${plano!.refeitoEm ? `, refeito às ${hora(plano!.refeitoEm)}` : ""}${planoPor ? `, por ${planoPor}` : ""}`
     : modo === "fim" ? "Fechando o dia"
     : modo === "durante" ? "Atualizando o plano de hoje"
     : "Começar o dia";

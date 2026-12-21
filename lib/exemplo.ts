@@ -318,6 +318,21 @@ export function gerarExemplo(hoje: string) {
     ],
   });
 
+  // o que o Assistente guarda (3.44): a revisão da semana passada, para a tela Revisão ter o que mostrar
+  const assistente = [
+    {
+      id: "revisao", tipo: "revisao", atualizadoEm: carimbo(-5, 20),
+      valor: {
+        v: 1, de: dia(-11), ate: dia(-5), feitaEm: carimbo(-5, 20),
+        resumo: "Semana boa para o onboarding do squad de Pagamentos; a trilha de formação ficou parada à espera da sala.",
+        andou: [{ tarefaId: "tex1", oQue: "A análise entrou na pipeline do piloto." }],
+        emperrou: [{ tarefaId: "tex2", porQue: "A reserva da sala não foi confirmada.", sugestao: "Cobrar a confirmação da sala" }],
+        mudar: [{ oQue: "Fechar o dia todos os dias", porQue: "Na quarta o dia ficou sem fechar e a quinta começou sem plano." }],
+        sobreOCombinado: "",
+      },
+    },
+  ];
+
   const colecao = <T,>(items: T[]) => ({ rev: 0, items });
   return {
     exportadoEm: carimbo(0, 9),
@@ -334,5 +349,6 @@ export function gerarExemplo(hoje: string) {
     assuntos: colecao(assuntos),
     prompts: colecao(prompts),
     conversas: colecao(conversas),
+    assistente: colecao(assistente),
   };
 }

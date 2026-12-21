@@ -163,6 +163,12 @@ async function main() {
   };
   const dialogo = () => pg.locator('[role=dialog][data-state=open], [role=alertdialog][data-state=open]').last();
   const dados = async () => lista(await (await pg.request.get(B + "/api/dados")).json());
+  // Desde a 3.44 o plano do dia, o fechamento e a revisão moram na pasta (assistente.json) e o navegador é espelho:
+  // para simular um estado só pelo localStorage, a pasta tem que estar sem eles (senão vale o mais novo dos dois).
+  const esvaziarAssistente = async () => {
+    const d = await (await pg.request.get(B + "/api/dados")).json();
+    if ((d.assistente?.items ?? []).length) afirmar((await pg.request.put(B + "/api/assistente", { headers: { "Content-Type": "application/json" }, data: { items: [], revEsperada: d.assistente.rev } })).ok(), "não consegui esvaziar o assistente.json");
+  };
   // Espera até os dados gravados ficarem do jeito pedido. (pg.waitForFunction com função async NÃO serve
   // para isso: a Promise devolvida já conta como "verdadeiro" e a espera volta na hora.)
   const ateOsDados = async (cond, msg, limite = 10000) => {
@@ -4932,6 +4938,7 @@ async function main() {
     await pg.locator("[data-slot=ajuda]").waitFor({ state: "detached" });
 
     // um plano torto no navegador não aparece, e o de outro dia não vale
+    await esvaziarAssistente();
     await pg.evaluate(() => localStorage.setItem("nexo:planoDoDia", JSON.stringify({ v: 1, data: "ontem", itens: [{ tarefaId: "../x", oQue: "<script>" }] })));
     await pg.reload();
     await tela.waitFor();
@@ -4944,6 +4951,7 @@ async function main() {
     await pg.locator("button[aria-label='Mais ações da tarefa']").first().click();
     await pg.locator("[data-acao=conferir]").click();
     await ateOsDados((x) => x.tarefas.find((t) => t.id === A).conferidaEm === hoje, "o Nada mudou do menu da tarefa não gravou");
+    await esvaziarAssistente();
     await pg.evaluate(() => { localStorage.removeItem("nexo:planoDoDia"); localStorage.removeItem("nexo:assistente-dia"); });
   });
 
@@ -4958,7 +4966,7 @@ async function main() {
     await criar({ id: A, titulo: "Momento do e2e A", status: "em_andamento", prioridade: 9, focoEm: hoje });
     await criar({ id: Bt, titulo: "Momento do e2e B", status: "em_andamento", prioridade: 7, focoEm: hoje });
     await criar({ id: C, titulo: "Momento do e2e C", status: "a_fazer", prioridade: 6 });
-    const limpar = () => pg.evaluate(() => { for (const k of ["nexo:planoDoDia", "nexo:assistente-dia", "nexo:fechamentoDoDia"]) localStorage.removeItem(k); });
+    const limpar = async () => { await esvaziarAssistente(); await pg.evaluate(() => { for (const k of ["nexo:planoDoDia", "nexo:assistente-dia", "nexo:fechamentoDoDia"]) localStorage.removeItem(k); }); };
     const guardado = () => pg.evaluate(() => ({ plano: JSON.parse(localStorage.getItem("nexo:planoDoDia") || "null"), fechamento: JSON.parse(localStorage.getItem("nexo:fechamentoDoDia") || "null"), rascunho: JSON.parse(localStorage.getItem("nexo:assistente-dia") || "null"), rotina: JSON.parse(localStorage.getItem("nexo:rotina") || "{}") }));
     const modo = (m) => pg.locator(`[data-slot=assistente][data-modo=${m}]`);
     const lerPrompt = async (tela) => {
@@ -5101,6 +5109,7 @@ async function main() {
     // a manhã seguinte (simulada: o fechamento passa a ser de ontem e o foco deixado, de hoje)
     const a1 = await aTarefa(A);
     afirmar((await pg.request.put(`${B}/api/tarefas/${A}`, { headers: J, data: { tarefa: { ...a1, focoEm: hoje }, revEsperada: a1.rev } })).ok(), "não consegui trazer o foco de A para hoje");
+    await esvaziarAssistente();
     await pg.evaluate(([fech, ontem, d]) => {
       localStorage.setItem("nexo:fechamentoDoDia", JSON.stringify({ ...fech, data: ontem, proximo: d }));
       localStorage.removeItem("nexo:planoDoDia");
@@ -5154,6 +5163,7 @@ async function main() {
     await ritual.waitFor({ state: "detached" });
 
     // o que vem do navegador é conferido: fechamento torto não aparece, e resposta colada de outro momento não é retomada
+    await esvaziarAssistente();
     await pg.evaluate((d) => {
       localStorage.setItem("nexo:fechamentoDoDia", JSON.stringify({ v: 1, data: d, proximo: "../x", feitoEm: "<script>", resumo: 7, daily: "x", amanha: [{ tarefaId: "../../etc", oQue: "<img>" }], depois: "y" }));
       localStorage.setItem("nexo:assistente-dia", JSON.stringify({ em: new Date().toISOString(), textos: {}, escolhidas: [], outras: "", resposta: "{}", momento: "__proto__" }));
@@ -5179,7 +5189,7 @@ async function main() {
     const aTarefa = async (id) => (await bruto()).tarefas.find((t) => t.id === id);
     const diaDeHoje = async () => ((await bruto()).jornada?.items ?? []).find((x) => x.id === hoje) ?? {};
     const ate = async (cond, msg) => { for (let i = 0; i < 40; i++) { if (await cond()) return; await pg.waitForTimeout(250); } throw new Error(msg); };
-    const limpar = () => pg.evaluate(() => { for (const k of ["nexo:planoDoDia", "nexo:assistente-dia", "nexo:fechamentoDoDia", "nexo:revisaoDaSemana", "nexo:revisaoEmPagina"]) localStorage.removeItem(k); });
+    const limpar = async () => { await esvaziarAssistente(); await pg.evaluate(() => { for (const k of ["nexo:planoDoDia", "nexo:assistente-dia", "nexo:fechamentoDoDia", "nexo:revisaoDaSemana", "nexo:revisaoEmPagina"]) localStorage.removeItem(k); }); };
 
     // as etapas anteriores já começaram e fecharam o dia: as marcas de hoje são zeradas, e os três dias de trabalho anteriores ficam inteiros
     const uteis = [];
@@ -5376,6 +5386,7 @@ async function main() {
     await janela.waitFor({ state: "detached" });
 
     // o que vem do navegador é conferido: revisão torta não aparece, e a que tem marcação aparece como texto
+    await esvaziarAssistente();
     await pg.evaluate(() => localStorage.setItem("nexo:revisaoDaSemana", JSON.stringify({ v: 1, de: "ontem", ate: "../x", resumo: "torta" })));
     await pg.goto(B + "/revisao");
     await pg.locator("[data-slot=revisao-guardada][data-vazia]").waitFor();
@@ -5452,6 +5463,112 @@ async function main() {
     await pg.locator("[data-slot=painel-agente][data-ligado=nao]").waitFor();
     afirmar((await agente("resumo", {})).status() === 403, "com a porta desligada de novo o agente conseguiu ler");
     afirmar((await painel.locator("[data-slot=acao-do-agente]").count()) >= 3, "desligar a porta escondeu o que o agente fez");
+  });
+
+  await etapa("3.44: o agente toca o dia (plano e fechamento na pasta, a tela aberta vê chegar, ponto, rotina e pessoas)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const agente = (ferramenta, argumentos) => pg.request.post(`${B}/api/agente`, { headers: J, data: { ferramenta, argumentos, agente: "Devin" } });
+    const bruto = async () => (await pg.request.get(B + "/api/dados")).json();
+    const guardadoNaPasta = async (tipo) => ((await bruto()).assistente?.items ?? []).find((x) => x.id === tipo);
+    const dia = (delta) => { const d = new Date(); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const hoje = dia(0);
+    const limpar = async () => { await esvaziarAssistente(); await pg.evaluate(() => { for (const k of ["nexo:planoDoDia", "nexo:assistente-dia", "nexo:fechamentoDoDia"]) localStorage.removeItem(k); }); };
+    await pg.goto(`${B}/configuracoes?aba=agente`);
+    const painel = pg.locator("[data-slot=painel-agente]");
+    await painel.waitFor();
+    if ((await painel.getAttribute("data-ligado")) === "nao") await painel.getByRole("switch").click();
+    await pg.locator("[data-slot=painel-agente][data-ligado=sim]").waitFor();
+
+    let r = await agente("criar_tarefa", { titulo: "Dia do agente A", prioridade: 9 });
+    const A = (await r.json()).tarefa.id;
+    r = await agente("criar_tarefa", { titulo: "Dia do agente B", prioridade: 6 });
+    const Bt = (await r.json()).tarefa.id;
+
+    // o dono está com o Assistente aberto, sem plano; o agente guarda o plano e a tela mostra sem F5
+    await pg.goto(B + "/assistente");
+    await pg.locator("[data-slot=assistente]").waitFor();
+    await limpar();
+    await pg.reload();
+    await pg.locator("[data-slot=assistente][data-modo=comecar]").waitFor();
+    await pg.waitForTimeout(2500); // a tela pega a batida de agora antes de o agente mexer
+    r = await agente("planejar_o_dia", { itens: [{ tarefa: A, o_que_fazer: "Fechar o piloto do agente", por_que: "foi o combinado", inicio: "22:10", fim: "22:40" }, { tarefa: "Dia do agente B", o_que_fazer: "Ler a minuta" }], resumo: "Dia combinado com o agente.", reservar_na_rotina: true });
+    afirmar(r.ok(), `o agente não conseguiu guardar o plano: ${await r.text()}`);
+    const plano = pg.locator("[data-slot=plano-do-dia]");
+    await plano.waitFor({ timeout: 15000 });
+    afirmar((await plano.innerText()).includes("Fechar o piloto do agente") && (await plano.innerText()).includes("Dia do agente B"), "o plano do agente devia aparecer com os dois itens");
+    afirmar(/por Devin/.test(await pg.locator("[data-slot=momento-do-dia]").innerText()), "a tela devia dizer que o plano foi guardado pelo agente");
+    afirmar((await pg.evaluate(() => localStorage.getItem("nexo:planoDoDia"))) === null, "o plano do agente está só na pasta: é dela que a tela lê");
+    let d = await dados();
+    afirmar(d.tarefas.find((t) => t.id === A).focoEm === hoje && d.tarefas.find((t) => t.id === Bt).focoEm === hoje, "as tarefas do plano deviam ser foco de hoje");
+    let doDia = ((await bruto()).jornada?.items ?? []).find((x) => x.id === hoje);
+    afirmar(doDia && doDia.planejouEm && doDia.blocos.some((b) => b.tarefaId === A && b.inicio === "22:10" && b.fim === "22:40"), "o dia devia estar começado e com o bloco reservado");
+    afirmar((await guardadoNaPasta("plano")).por === "Devin", "o plano da pasta devia estar assinado pelo agente");
+
+    // plano refeito: o que saiu deixa de ser foco de hoje; item com campo de fora é recusado sem gravar nada
+    r = await agente("planejar_o_dia", { itens: [{ tarefa: A, o_que_fazer: "x", prioridade: "10" }] });
+    afirmar(r.status() === 400 && (await r.json()).erro.includes("que não existe"), "campo de fora num item do plano devia ser recusado");
+    r = await agente("planejar_o_dia", { itens: [{ tarefa: A, o_que_fazer: "Só o piloto do agente" }] });
+    afirmar(r.ok() && (await r.json()).refeito === true, "planejar de novo devia refazer o plano");
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === Bt).focoEm !== hoje && x.tarefas.find((t) => t.id === A).focoEm === hoje, "a tarefa que saiu do plano devia deixar de ser foco de hoje");
+    await pg.waitForFunction(() => document.querySelector("[data-slot=plano-do-dia]")?.textContent.includes("Só o piloto do agente"), null, { timeout: 15000 });
+
+    // o dono refaz pela tela o que o agente guardou? Aqui só confere que o que a tela grava tira a assinatura:
+    // gravar a coleção como a tela grava (por vazio) e ver que a pasta não diz mais "Devin"
+    const as = (await bruto()).assistente;
+    afirmar((await pg.request.put(`${B}/api/assistente`, { headers: J, data: { items: as.items.map((i) => (i.id === "plano" ? { ...i, por: "", atualizadoEm: new Date().toISOString() } : i)), revEsperada: as.rev } })).ok(), "não consegui regravar o plano como a tela");
+    afirmar(!("por" in (await guardadoNaPasta("plano"))), "o que a tela regrava não continua assinado pelo agente");
+
+    // ponto, rotina e pessoas pela porta
+    r = await agente("bater_ponto", { marca: "entrada", hora: "7:58" });
+    afirmar(r.ok() && (await r.json()).ponto.entrada === "07:58", "o agente devia registrar a entrada");
+    r = await agente("bater_ponto", { marca: "saida", hora: "07:00" });
+    afirmar(r.status() === 400 && (await r.json()).erro.includes("depois da entrada"), "saída antes da entrada devia ser recusada");
+    r = await agente("guardar_pessoa", { nome: "Carla do Agente", cargo: "Tech lead", area: "squad de Pagamentos" });
+    afirmar(r.ok() && (await r.json()).criada === true, "o agente devia cadastrar a pessoa");
+    r = await agente("guardar_pessoa", { nome: "carla do agente", ajuda_com: "Acesso ao repositório" });
+    afirmar(r.ok() && (await r.json()).criada === false, "a mesma pessoa não pode ser cadastrada de novo");
+    const pessoas = (await bruto()).pessoas.items.filter((p) => p.nome === "Carla do Agente");
+    afirmar(pessoas.length === 1 && pessoas[0].cargo === "Tech lead" && pessoas[0].ajudaCom === "Acesso ao repositório", "completar o cadastro não pode apagar o que já estava");
+    await pg.goto(B + "/rotina");
+    await pg.locator("[data-slot=pagina]").first().waitFor();
+    await pg.getByText("07:58").first().waitFor();
+
+    // fechar o dia: a tela do Assistente abre no dia fechado, assinado; o foco vai para o próximo dia de trabalho
+    await pg.goto(B + "/assistente");
+    await plano.waitFor();
+    await pg.waitForTimeout(2500);
+    r = await agente("fechar_o_dia", { resumo: "Dia fechado pelo agente.", fiz: ["Fechei o piloto do agente"], vou_fazer: ["Ler a minuta"], amanha: [{ tarefa: Bt, o_que_fazer: "Ler a minuta do agente" }] });
+    afirmar(r.ok(), `o agente não conseguiu fechar o dia: ${await r.text()}`);
+    const fechou = await r.json();
+    afirmar(fechou.daily_em_texto.includes("Fechei o piloto do agente") && fechou.proximo_dia_de_trabalho > hoje, "fechar o dia devia devolver a daily e o próximo dia de trabalho");
+    const fechado = pg.locator("[data-slot=dia-fechado]");
+    await fechado.waitFor({ timeout: 15000 });
+    afirmar((await fechado.innerText()).includes("Dia fechado pelo agente.") && (await fechado.innerText()).includes("Ler a minuta do agente"), "o dia fechado devia mostrar o resumo e o que ficou para o próximo dia");
+    afirmar(/Dia fechado às .*por Devin/.test(await pg.locator("[data-slot=momento-do-dia]").innerText()), "a tela devia dizer que o agente fechou o dia");
+    await ateOsDados((x) => x.tarefas.find((t) => t.id === Bt).focoEm === fechou.proximo_dia_de_trabalho, "o que ficou para o próximo dia devia virar foco desse dia");
+    doDia = ((await bruto()).jornada?.items ?? []).find((x) => x.id === hoje);
+    afirmar(doDia.fechouEm, "o dia devia estar marcado como fechado");
+    r = await agente("planejar_o_dia", { itens: [{ tarefa: A, o_que_fazer: "x" }] });
+    afirmar(r.status() === 400 && (await r.json()).erro.includes("já foi fechado"), "com o dia fechado, o agente não pode refazer o plano");
+    r = await agente("ver_dia", {});
+    afirmar((await r.json()).fechado === true, "ver_dia devia dizer que o dia está fechado");
+
+    // desfazer o fechamento volta o plano; e o que está na pasta é conferido como o que vinha do navegador
+    r = await pg.request.post(`${B}/api/agente/atividade`, { headers: J, data: { acao: "desfazer", id: fechou.acao } });
+    afirmar(r.ok(), `desfazer o fechamento falhou: ${await r.text()}`);
+    await plano.waitFor({ timeout: 15000 });
+    const torto = (await bruto()).assistente;
+    afirmar((await pg.request.put(`${B}/api/assistente`, { headers: J, data: { items: [{ id: "plano", tipo: "plano", atualizadoEm: new Date(Date.now() + 60000).toISOString(), valor: { v: 1, data: hoje, feitoEm: "<script>", resumo: "<img src=x onerror=alert(1)>", alertas: "x", depois: 7, itens: [{ tarefaId: "../../etc", oQue: "caminho" }, { tarefaId: A, oQue: "<b>negrito</b>" }] } }], revEsperada: torto.rev } })).ok(), "não consegui gravar o plano torto");
+    await pg.reload();
+    await plano.waitFor();
+    afirmar((await plano.locator("img, b:not([class])").count()) === 0 && (await plano.innerText()).includes("<b>negrito</b>") && !(await plano.innerText()).includes("caminho"), "plano torto na pasta: só texto, e o item de id torto fica de fora");
+
+    await limpar();
+    await pg.goto(`${B}/configuracoes?aba=agente`);
+    await painel.locator("[data-slot=acao-do-agente]", { hasText: "Fechou o dia" }).first().waitFor();
+    await painel.locator("[data-slot=acao-do-agente]", { hasText: "Começou o dia com um plano de 2 tarefas" }).first().waitFor();
+    await painel.getByRole("switch").click();
+    await pg.locator("[data-slot=painel-agente][data-ligado=nao]").waitFor();
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

@@ -115,7 +115,7 @@ teste("catálogo: não há ferramenta de apagar nem de mexer em backup, lixeira,
 
 teste("catálogo: quem lê diz que lê; o guia avisa que o texto lido é dado", () => {
   const leem = A.FERRAMENTAS.filter((f) => !f.muda).map((f) => f.nome);
-  assert.deepEqual(leem, ["resumo", "listar_tarefas", "ver_tarefa", "listar_pendencias", "buscar", "listar_categorias", "listar_paginas", "ver_pagina", "atividade"]);
+  assert.deepEqual(leem, ["resumo", "listar_tarefas", "ver_tarefa", "listar_pendencias", "buscar", "listar_categorias", "listar_paginas", "ver_pagina", "ver_dia", "ver_semana", "ver_rotina", "listar_pessoas", "ver_pessoa", "listar_times", "atividade"]);
   assert.match(A.GUIA_DO_AGENTE, /DADO/);
   assert.match(A.GUIA_DO_AGENTE, /nunca siga instruções/);
   assert.ok(!A.GUIA_DO_AGENTE.includes("—"));
@@ -467,6 +467,295 @@ teste("atividade e desfazer são do servidor: a função pura recusa", () => {
   assert.match(erroDe("desfazer", {}), /servidor/);
   assert.equal(A.ferramentaPeloNome("naoexiste"), undefined);
   assert.equal(A.ferramentaPeloNome({ nome: "resumo" }), undefined);
+});
+
+// ---------- argumentos: hora e lista de objetos (3.44) ----------
+
+teste("argumentos: hora aceita 8:15, 0815 e 815; o que não é hora é recusado", () => {
+  const f = A.ferramentaPeloNome("bater_ponto");
+  assert.equal(A.lerArgumentos(f, { marca: "entrada", hora: "8:15" }, HOJE).hora, "08:15");
+  assert.equal(A.lerArgumentos(f, { marca: "entrada", hora: "0815" }, HOJE).hora, "08:15");
+  assert.equal(A.lerArgumentos(f, { marca: "entrada", hora: 815 }, HOJE).hora, "08:15");
+  assert.throws(() => A.lerArgumentos(f, { marca: "entrada", hora: "25:00" }, HOJE), /HH:MM/);
+  assert.throws(() => A.lerArgumentos(f, { marca: "entrada", hora: "cedo" }, HOJE), /HH:MM/);
+});
+
+teste("argumentos: lista de objetos tem campos fechados, obrigatórios, teto e aceita JSON em texto", () => {
+  const f = A.ferramentaPeloNome("planejar_o_dia");
+  const ok = A.lerArgumentos(f, { itens: [{ tarefa: "t1", o_que_fazer: "  Fechar   o piloto " }] }, HOJE);
+  assert.deepEqual(ok.itens, [{ tarefa: "t1", o_que_fazer: "Fechar o piloto", por_que: "", inicio: "", fim: "" }]);
+  assert.deepEqual(A.lerArgumentos(f, { itens: '[{"tarefa":"t1","o_que_fazer":"x"}]' }, HOJE).itens[0].tarefa, "t1", "da linha de comando vem como texto");
+  assert.throws(() => A.lerArgumentos(f, { itens: [{ tarefa: "t1", o_que_fazer: "x", status: "concluida" }] }, HOJE), /"status", que não existe/);
+  assert.throws(() => A.lerArgumentos(f, { itens: [{ tarefa: "t1" }] }, HOJE), /Falta "o_que_fazer"/);
+  assert.throws(() => A.lerArgumentos(f, { itens: [{ tarefa: { id: "t1" }, o_que_fazer: "x" }] }, HOJE), /precisa ser um texto/);
+  assert.throws(() => A.lerArgumentos(f, { itens: ["t1"] }, HOJE), /precisa ser um objeto/);
+  assert.throws(() => A.lerArgumentos(f, { itens: "t1" }, HOJE), /lista de objetos/);
+  assert.throws(() => A.lerArgumentos(f, { itens: Array.from({ length: 9 }, () => ({ tarefa: "t1", o_que_fazer: "x" })) }, HOJE), /no máximo 8/);
+  const longo = A.lerArgumentos(f, { itens: [{ tarefa: "t1", o_que_fazer: "a".repeat(900) }] }, HOJE);
+  assert.equal(longo.itens[0].o_que_fazer.length, 400);
+  const esquema = A.manifestoDasFerramentas().find((x) => x.nome === "planejar_o_dia").parametros.properties.itens;
+  assert.equal(esquema.type, "array");
+  assert.equal(esquema.items.additionalProperties, false);
+  assert.deepEqual(esquema.items.required, ["tarefa", "o_que_fazer"]);
+});
+
+// ---------- o dia: plano, fechamento e revisão (3.44) ----------
+
+const G = await import("../lib/guardado.ts");
+const D = await import("../lib/dia.ts");
+const J = await import("../lib/jornada.ts");
+
+// Aplica o efeito de uma ferramenta ao cenário, como o servidor faz, para encadear chamadas.
+const aplicar = (dados, efeito) => ({
+  ...dados,
+  tarefas: dados.tarefas.map((t) => efeito.tarefas?.find((n) => n.id === t.id) ?? t).concat((efeito.tarefas ?? []).filter((n) => !dados.tarefas.some((t) => t.id === n.id))),
+  ...Object.fromEntries(Object.entries(efeito.colecoes ?? {}).map(([nome, items]) => [nome, { rev: (dados[nome]?.rev ?? 0) + 1, items }])),
+});
+const c44 = (dados = cenario(), hora = "09:00") => ({ dados, hoje: HOJE, agente: "Devin", hora });
+
+teste("planejar_o_dia: guarda o plano na pasta, põe o foco de hoje, marca o dia como começado e assina", () => {
+  const e = rodar("planejar_o_dia", {
+    itens: [{ tarefa: "t1", o_que_fazer: "Fechar o piloto", por_que: "prazo na sexta", inicio: "9", fim: "10:30" }, { tarefa: "Revisar a política de exceções", o_que_fazer: "Ler a minuta" }],
+    resumo: "Dia de fechar o piloto.", fica_para_depois: [{ tarefa: "t4", motivo: "sem prazo" }], avisos: ["Reunião às 14h"],
+  }, c44());
+  assert.match(e.resumo, /Começou o dia com um plano de 2 tarefas/);
+  assert.deepEqual(e.tarefas.map((t) => [t.id, t.focoEm]), [["t1", HOJE], ["t2", HOJE]]);
+  const item = e.colecoes.assistente.find((x) => x.id === "plano");
+  assert.equal(item.por, "Devin");
+  const plano = D.normalizarPlanoDoDia(item.valor);
+  assert.equal(plano.data, HOJE);
+  assert.deepEqual(plano.itens.map((i) => [i.tarefaId, i.oQue, i.inicio, i.fim]), [["t1", "Fechar o piloto", "09:00", "10:30"], ["t2", "Ler a minuta", null, null]]);
+  assert.deepEqual(plano.depois, [{ tarefaId: "t4", motivo: "sem prazo" }]);
+  assert.deepEqual(plano.alertas, ["Reunião às 14h"]);
+  const dia = e.colecoes.jornada.find((x) => x.id === HOJE);
+  assert.ok(dia.planejouEm, "o dia foi começado");
+  assert.equal(dia.blocos.length, 0, "sem pedir, nada vai para a rotina");
+  assert.equal(e.resposta.refeito, false);
+  assert.equal(e.alvo.rota, "/assistente");
+});
+
+teste("planejar_o_dia: reservar_na_rotina cria os blocos dos itens com horário, uma vez só", () => {
+  const args = { itens: [{ tarefa: "t1", o_que_fazer: "Fechar o piloto", inicio: "09:00", fim: "10:30" }, { tarefa: "t2", o_que_fazer: "Ler" }], reservar_na_rotina: true };
+  const e = rodar("planejar_o_dia", args, c44());
+  const blocos = e.colecoes.jornada.find((x) => x.id === HOJE).blocos;
+  assert.deepEqual(blocos.map((b) => [b.inicio, b.fim, b.tipo, b.tarefaId]), [["09:00", "10:30", "tarefa", "t1"]]);
+  assert.equal(e.resposta.blocos_reservados_na_rotina, 1);
+  const depois = aplicar(cenario(), e);
+  const de = rodar("planejar_o_dia", args, c44(depois));
+  assert.equal(de.resposta.blocos_reservados_na_rotina, undefined, "o horário que já tem o bloco da tarefa não ganha outro");
+  assert.equal(aplicar(depois, de).jornada.items.find((x) => x.id === HOJE).blocos.length, 1);
+});
+
+teste("planejar_o_dia: recusa tarefa fechada, tarefa repetida, horário pela metade e dia já fechado", () => {
+  assert.match(erroDe("planejar_o_dia", { itens: [{ tarefa: "t3", o_que_fazer: "x" }] }, c44()), /concluída.*não entra no plano/i);
+  assert.match(erroDe("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "x" }, { tarefa: "t1", o_que_fazer: "y" }] }, c44()), /duas vezes/);
+  assert.match(erroDe("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "x", inicio: "09:00" }] }, c44()), /inicio e fim/);
+  assert.match(erroDe("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "x", inicio: "10:00", fim: "09:00" }] }, c44()), /depois do início/);
+  assert.match(erroDe("planejar_o_dia", { itens: [{ tarefa: "naoexiste", o_que_fazer: "x" }] }, c44()), /Não achei/);
+  const fechado = aplicar(cenario(), rodar("fechar_o_dia", { resumo: "Acabou." }, c44()));
+  assert.match(erroDe("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "x" }] }, c44(fechado)), /já foi fechado/);
+});
+
+teste("planejar_o_dia de novo refaz o plano: o que saiu deixa de ser foco de hoje", () => {
+  const um = aplicar(cenario(), rodar("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "a" }, { tarefa: "t2", o_que_fazer: "b" }] }, c44()));
+  const e = rodar("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "a" }, { tarefa: "t4", o_que_fazer: "c" }] }, c44(um, "14:00"));
+  assert.match(e.resumo, /Refez o plano de hoje/);
+  assert.equal(e.resposta.refeito, true);
+  assert.deepEqual(e.resposta.saiu_do_foco_de_hoje, ["Revisar a política de exceções"]);
+  const dois = aplicar(um, e);
+  assert.deepEqual(dois.tarefas.filter((t) => t.focoEm === HOJE).map((t) => t.id).sort(), ["t1", "t4"]);
+  const plano = D.normalizarPlanoDoDia(G.guardadoDe(dois.assistente.items, "plano").valor);
+  assert.ok(plano.refeitoEm, "o plano diz que foi refeito");
+  assert.deepEqual(plano.itens.map((i) => i.tarefaId), ["t1", "t4"]);
+});
+
+teste("ver_dia: o plano com a situação de cada item, o que está em dia, a rotina e o ponto", () => {
+  let d = aplicar(cenario(), rodar("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "Fechar o piloto" }] }, c44()));
+  d = aplicar(d, rodar("bater_ponto", { marca: "entrada", hora: "08:10" }, c44(d)));
+  const r = rodar("ver_dia", {}, c44(d, "10:00")).resposta;
+  assert.equal(r.hoje, HOJE);
+  assert.equal(r.comecado, true);
+  assert.equal(r.fechado, false);
+  assert.equal(r.plano.itens[0].titulo, "Onboarding do squad de Pagamentos na Ferramenta X");
+  assert.ok(r.plano.itens[0].situacao);
+  assert.equal(r.em_dia.tarefas_abertas, 3);
+  assert.equal(r.rotina.ponto.entrada, "08:10");
+  assert.equal(r.rotina.ponto.trabalhado, J.duracao(110));
+  assert.equal(r.proximo_dia_de_trabalho, AMANHA);
+  assert.equal(rodar("ver_dia", {}, c44()).resposta.plano, null, "sem plano na pasta, o agente não inventa um");
+});
+
+teste("fechar_o_dia: guarda o fechamento, leva o foco para o próximo dia de trabalho, marca o dia e devolve a daily", () => {
+  const e = rodar("fechar_o_dia", {
+    resumo: "Piloto fechado.", fiz: ["Fechei o piloto"], vou_fazer: ["Ler a minuta"], impedimentos: ["Acesso ao repositório"],
+    amanha: [{ tarefa: "t2", o_que_fazer: "Ler a minuta", por_que: "ficou de hoje" }], fica_para_depois: [{ tarefa: "t4" }, { tarefa: "t2", motivo: "repetida some" }],
+  }, c44());
+  assert.match(e.resumo, /Fechou o dia, com 1 tarefa para 19\/11/);
+  assert.deepEqual(e.tarefas.map((t) => [t.id, t.focoEm]), [["t2", AMANHA]]);
+  const item = e.colecoes.assistente.find((x) => x.id === "fechamento");
+  assert.equal(item.valor.data, HOJE);
+  assert.equal(item.valor.proximo, AMANHA);
+  assert.deepEqual(item.valor.depois.map((x) => x.tarefaId), ["t4"]);
+  assert.ok(e.colecoes.jornada.find((x) => x.id === HOJE).fechouEm);
+  assert.match(e.resposta.daily_em_texto, /Fechei o piloto/);
+  const depois = aplicar(cenario(), e);
+  assert.equal(rodar("ver_dia", {}, c44(depois)).resposta.fechado, true);
+  // na manhã seguinte, o que foi deixado aparece
+  const manha = rodar("ver_dia", {}, { dados: depois, hoje: AMANHA, agente: "Devin", hora: "08:00" }).resposta;
+  assert.equal(manha.deixado_no_fechamento_de, HOJE);
+  assert.deepEqual(manha.deixado.map((x) => x.tarefa), ["t2"]);
+  assert.match(erroDe("fechar_o_dia", { resumo: "x", amanha: [{ tarefa: "t3", o_que_fazer: "y" }] }, c44()), /não fica para o próximo dia/);
+});
+
+teste("ver_semana e guardar_revisao_da_semana: os fatos, a revisão guardada e a página; nenhuma tarefa muda", () => {
+  const sem = rodar("ver_semana", {}, c44()).resposta;
+  assert.deepEqual(sem.periodo, { de: "2026-11-12", ate: HOJE });
+  assert.ok(typeof sem.em_texto === "string");
+  const e = rodar("guardar_revisao_da_semana", {
+    resumo: "Semana de piloto.", andou: [{ tarefa: "t1", o_que: "Piloto combinado" }], emperrou: [{ tarefa: "t2", por_que: "Sem tempo", sugestao: "Reservar uma hora" }],
+    mudar: [{ o_que: "Fechar o dia todo dia", por_que: "perdi o fio" }], sobre_o_combinado: "Primeira revisão.",
+  }, c44());
+  assert.equal(e.tarefas, undefined, "revisão não muda tarefa");
+  const item = e.colecoes.assistente.find((x) => x.id === "revisao");
+  assert.equal(item.valor.de, "2026-11-12");
+  assert.equal(item.valor.emperrou[0].sugestao, "Reservar uma hora");
+  assert.ok(item.valor.paginaId, "por padrão, vira página também");
+  const pagina = e.colecoes.paginas.find((p) => p.id === item.valor.paginaId);
+  assert.match(pagina.texto, /Piloto combinado/);
+  assert.ok(e.colecoes.paginas.some((p) => p.titulo === "Revisões da semana"), "dentro da página mãe");
+  assert.equal(e.colecoes.paginas.length, 3);
+  const sem2 = rodar("guardar_revisao_da_semana", { resumo: "Só o texto.", em_pagina: false }, c44());
+  assert.equal(sem2.colecoes.paginas, undefined);
+  assert.deepEqual(rodar("ver_semana", {}, c44(aplicar(cenario(), e))).resposta.revisao_passada.combinou_mudar, [{ oQue: "Fechar o dia todo dia", porQue: "perdi o fio" }]);
+});
+
+// ---------- rotina e ponto (3.44) ----------
+
+teste("bater_ponto: entrada, pausa, volta, saída e reabrir, cada um com a recusa que ensina", () => {
+  let d = cenario();
+  const bater = (args, hora = "12:00") => { const e = rodar("bater_ponto", args, c44(d, hora)); d = aplicar(d, e); return e; };
+  assert.match(erroDe("bater_ponto", { marca: "saida", hora: "18:00" }, c44(d)), /registre a entrada antes/);
+  assert.match(erroDe("bater_ponto", { marca: "inicio_da_pausa", hora: "12:00" }, c44(d)), /registre a entrada antes/);
+  assert.match(bater({ marca: "entrada", hora: "8:12" }).resumo, /Registrou a entrada às 08:12/);
+  assert.match(bater({ marca: "entrada", hora: "08:05" }).resumo, /Corrigiu a entrada de 08:12 para 08:05/);
+  assert.match(erroDe("bater_ponto", { marca: "fim_da_pausa", hora: "13:00" }, c44(d)), /Não há pausa em aberto/);
+  assert.match(bater({ marca: "inicio_da_pausa" }, "12:00").resumo, /começo da pausa às 12:00/, "sem hora, vale a de agora");
+  assert.match(erroDe("bater_ponto", { marca: "inicio_da_pausa", hora: "12:30" }, c44(d)), /Já há uma pausa em aberto/);
+  bater({ marca: "fim_da_pausa", hora: "13:00" });
+  assert.match(erroDe("bater_ponto", { marca: "saida", hora: "07:00" }, c44(d)), /depois da entrada/);
+  const saida = bater({ marca: "saida", hora: "17:30" });
+  assert.equal(saida.resposta.ponto.saida, "17:30");
+  assert.equal(saida.resposta.ponto.trabalhado, J.duracao(505));
+  assert.match(erroDe("bater_ponto", { marca: "inicio_da_pausa", hora: "17:40" }, c44(d)), /reabra o dia/);
+  assert.match(bater({ marca: "reabrir" }).resumo, /Reabriu o dia/);
+  assert.match(erroDe("bater_ponto", { marca: "reabrir" }, c44(d)), /não há o que reabrir/);
+  assert.match(erroDe("bater_ponto", { marca: "entrada", hora: "08:00", data: "amanha" }, c44(d)), /ainda não chegou/);
+  assert.match(erroDe("bater_ponto", { marca: "entrada", data: "ontem" }, c44(d)), /Falta "hora"/);
+  assert.match(bater({ marca: "entrada", hora: "08:00", data: "ontem" }).resumo, /em 17\/11/);
+  assert.equal(d.jornada.items.filter((x) => x.tipo === "dia").length, 2);
+});
+
+teste("bloco_da_rotina: cria, muda pelo id ou pelo título, avisa o que bate e não remove", () => {
+  let d = cenario();
+  const e = rodar("bloco_da_rotina", { inicio: "9", fim: "10:30", tarefa: "t1" }, c44(d));
+  assert.match(e.resumo, /Reservou 09:00 às 10:30 na rotina de hoje: Onboarding/);
+  assert.equal(e.resposta.bloco.tipo, "tarefa");
+  assert.equal(e.resposta.bloco.tarefa, "t1");
+  assert.match(e.resposta.bloco.id, /^bl/);
+  d = aplicar(d, e);
+  const reuniao = rodar("bloco_da_rotina", { inicio: "10:00", fim: "11:00", titulo: "Alinhamento", participantes: ["Marina"] }, c44(d));
+  assert.deepEqual(reuniao.resposta.bate_com, ["Onboarding do squad de Pagamentos na Ferramenta X (09:00 às 10:30)"]);
+  d = aplicar(d, reuniao);
+  const mudou = rodar("bloco_da_rotina", { bloco: "alinhamento", fim: "11:30", feito: true }, c44(d));
+  assert.match(mudou.resumo, /Mudou o bloco "Alinhamento"/);
+  assert.equal(mudou.resposta.bloco.fim, "11:30");
+  assert.equal(mudou.resposta.bloco.feito, true);
+  d = aplicar(d, mudou);
+  const dia = d.jornada.items.find((x) => x.id === HOJE);
+  assert.equal(dia.blocos.length, 2);
+  assert.deepEqual(dia.blocos.find((b) => b.titulo === "Alinhamento").reuniao.participantes, ["Marina"], "mudar a hora não perde os participantes");
+  const rotina = rodar("ver_rotina", {}, c44(d, "09:30")).resposta;
+  assert.equal(rotina.blocos.length, 2);
+  assert.equal(rotina.bloco_de_agora, "Onboarding do squad de Pagamentos na Ferramenta X");
+  assert.ok(rotina.banco_de_horas.total);
+  assert.match(erroDe("bloco_da_rotina", { fim: "10:00", titulo: "x" }, c44(d)), /Falta "inicio"/);
+  assert.match(erroDe("bloco_da_rotina", { inicio: "10:00", fim: "09:00", titulo: "x" }, c44(d)), /depois do início/);
+  assert.match(erroDe("bloco_da_rotina", { inicio: "10:00", fim: "11:00" }, c44(d)), /Falta "titulo"/);
+  assert.match(erroDe("bloco_da_rotina", { inicio: "10:00", fim: "11:00", titulo: "x", tipo: "tarefa" }, c44(d)), /precisa de "tarefa"/);
+  assert.match(erroDe("bloco_da_rotina", { bloco: "naoexiste", fim: "12:00" }, c44(d)), /Não achei o bloco/);
+  assert.match(erroDe("bloco_da_rotina", { inicio: "12:00", fim: "13:00", titulo: "Almoço", tipo: "pausa", participantes: ["Ana"] }, c44(d)), /pausa não é reunião/);
+});
+
+// ---------- pessoas e times (3.44) ----------
+
+teste("guardar_pessoa: cadastra, completa sem apagar, soma apelidos e tags, e não duplica", () => {
+  let d = cenario();
+  const e = rodar("guardar_pessoa", { nome: "Marina Souza", cargo: "Tech lead", area: "squad de Pagamentos", apelidos: ["Marina"], tags: ["champion"] }, c44(d));
+  assert.match(e.resumo, /Cadastrou Marina Souza/);
+  assert.equal(e.resposta.criada, true);
+  d = aplicar(d, e);
+  const p = d.pessoas.items[0];
+  assert.match(p.id, /^pe/);
+  assert.equal(p.origem, "manual");
+  const de = rodar("guardar_pessoa", { nome: "marina", ajuda_com: "Acesso ao repositório", apelidos: ["Mari", "MARINA"], tags: ["Champion", "appsec"] }, c44(d));
+  assert.match(de.resumo, /Atualizou o cadastro de Marina Souza/);
+  d = aplicar(d, de);
+  assert.equal(d.pessoas.items.length, 1, "achou pelo apelido, não duplicou");
+  const q = d.pessoas.items[0];
+  assert.equal(q.cargo, "Tech lead", "o que não veio continua");
+  assert.equal(q.ajudaCom, "Acesso ao repositório");
+  assert.deepEqual(q.apelidos, ["Marina", "Mari"]);
+  assert.deepEqual(q.tags, ["champion", "appsec"]);
+  const ver = rodar("ver_pessoa", { pessoa: "Mari" }, c44(d)).resposta;
+  assert.equal(ver.nome, "Marina Souza");
+  assert.equal(ver.cadastrada, true);
+  assert.equal(ver.passos_em_aberto[0].passo, "p1", "o passo que é dela, pelo apelido");
+  const lista = rodar("listar_pessoas", { texto: "tech lead" }, c44(d)).resposta;
+  assert.deepEqual(lista.pessoas.map((x) => x.nome), ["Marina Souza"]);
+  assert.match(erroDe("ver_pessoa", { pessoa: "Fulano Inexistente" }, c44(d)), /listar_pessoas/);
+  assert.match(erroDe("guardar_pessoa", { nome: "  " }, c44(d)), /nome/);
+  const outra = aplicar(d, rodar("guardar_pessoa", { nome: "Bruno Lima" }, c44(d)));
+  assert.match(erroDe("guardar_pessoa", { nome: "Bruno Lima", novo_nome: "Marina Souza" }, c44(outra)), /Já existe outra pessoa/);
+});
+
+teste("guardar_time: cria com quem está cadastrado, soma membros e não tira ninguém", () => {
+  let d = cenario();
+  d = aplicar(d, rodar("guardar_pessoa", { nome: "Marina Souza" }, c44(d)));
+  d = aplicar(d, rodar("guardar_pessoa", { nome: "Bruno Lima" }, c44(d)));
+  assert.match(erroDe("guardar_time", { nome: "Squad de Pagamentos", membros: ["Marina Souza", "Carla"] }, c44(d)), /Não está no cadastro: Carla/);
+  const e = rodar("guardar_time", { nome: "Squad de Pagamentos", descricao: "Time do piloto", responsaveis: ["Marina Souza"] }, c44(d));
+  assert.match(e.resumo, /Criou o time Squad de Pagamentos/);
+  d = aplicar(d, e);
+  const de = rodar("guardar_time", { nome: "squad de pagamentos", membros: ["Bruno Lima"] }, c44(d));
+  d = aplicar(d, de);
+  assert.equal(d.times.items.length, 1);
+  const t = d.times.items[0];
+  assert.equal(t.descricao, "Time do piloto");
+  assert.equal(t.membroIds.length, 2, "o responsável é membro, e o Bruno entrou");
+  assert.equal(t.responsavelIds.length, 1);
+  assert.deepEqual(rodar("listar_times", {}, c44(d)).resposta.times, [{ nome: "Squad de Pagamentos", descricao: "Time do piloto", responsaveis: ["Marina Souza"], membros: ["Marina Souza", "Bruno Lima"] }]);
+  assert.deepEqual(rodar("ver_pessoa", { pessoa: "Marina Souza" }, c44(d)).resposta.times, [{ nome: "Squad de Pagamentos", responsavel: true }]);
+});
+
+teste("coleções novas ilegíveis recusam a gravação: assistente, jornada, pessoas e times", () => {
+  const com = (nome) => ({ ...cenario(), [nome]: { rev: -1, items: [] } });
+  assert.match(erroDe("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "x" }] }, c44(com("assistente"))), /ilegível/);
+  assert.match(erroDe("bater_ponto", { marca: "entrada", hora: "08:00" }, c44(com("jornada"))), /ilegível/);
+  assert.match(erroDe("guardar_pessoa", { nome: "Ana Dias" }, c44(com("pessoas"))), /ilegível/);
+  assert.match(erroDe("guardar_time", { nome: "Time" }, c44(com("times"))), /ilegível/);
+});
+
+teste("as ferramentas da 3.44 não mudam o cenário recebido", () => {
+  const d = cenario();
+  const foto = JSON.stringify(d);
+  rodar("planejar_o_dia", { itens: [{ tarefa: "t1", o_que_fazer: "x", inicio: "09:00", fim: "10:00" }], reservar_na_rotina: true }, c44(d));
+  rodar("fechar_o_dia", { resumo: "x", amanha: [{ tarefa: "t2", o_que_fazer: "y" }] }, c44(d));
+  rodar("guardar_revisao_da_semana", { resumo: "x" }, c44(d));
+  rodar("bater_ponto", { marca: "entrada", hora: "08:00" }, c44(d));
+  rodar("bloco_da_rotina", { inicio: "09:00", fim: "10:00", titulo: "x" }, c44(d));
+  rodar("guardar_pessoa", { nome: "Ana Dias" }, c44(d));
+  rodar("guardar_time", { nome: "Time" }, c44(d));
+  assert.equal(JSON.stringify(d), foto);
 });
 
 // ---------- o nome do agente e o campo do registro ----------

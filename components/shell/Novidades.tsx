@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.43";
+export const VERSAO_NOVIDADES = "3.44";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.44", icone: Bot, titulo: "O agente toca o dia com você", texto: "O agente de IA agora começa e fecha o dia: guarda o plano de hoje que vocês combinaram, o fechamento com a daily e a revisão da semana. Também registra o ponto, reserva horário na rotina e cadastra pessoas e times. Para isso, o plano do dia, o fechamento e a revisão passaram a morar na pasta de dados, e valem em qualquer PC.", href: "/assistente", rotulo: "Abrir o Assistente",
+    pontos: [
+      "Peça ao agente: \"vamos planejar o dia\", \"fecha o dia\", \"entrei às 8h10\", \"reserva das 14h às 15h para a tarefa tal\", \"a Marina é tech lead do squad de Pagamentos\".",
+      "O plano de hoje, o dia fechado e a revisão da semana agora ficam na pasta de dados (assistente.json): aparecem no outro PC e entram no backup e no export. O que estava guardado neste navegador continua valendo.",
+      "Quando foi o agente que guardou, a tela Assistente diz: \"Dia começado às 9:02, por Devin\".",
+      "O plano e o fechamento do agente não mudam status, prazo nem prioridade de tarefa, e ele não fecha o dia sozinho: é quando você disser.",
+      "Como tudo o que o agente faz, cada um desses passos fica em O que o agente fez, com Desfazer.",
+    ] },
   { versao: "3.43", icone: Bot, titulo: "Um agente de IA pode usar o Nexo por você", texto: "O Nexo ganhou a porta do agente: com ela ligada, um agente de IA que roda nesta máquina (Devin, Claude Code, Codex) lê as suas tarefas e mexe nelas enquanto você conversa com ele. Registra o que aconteceu, cria tarefa, anota e conclui passos, escreve páginas e o panorama. Tudo o que ele muda fica anotado e dá para desfazer.", href: "/configuracoes?aba=agente", rotulo: "Abrir Configurações > Agente",
     pontos: [
       "A porta nasce desligada e só você liga, em Configurações > Agente. Lá está o texto pronto para colar na conversa com o agente.",
@@ -414,7 +422,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "Concluir um passo agora dá para ver: o visto, o risco e a linha que espera um instante antes de sair.",
+          description: "O agente de IA agora começa e fecha o dia com você, e o plano do dia vale em qualquer PC.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

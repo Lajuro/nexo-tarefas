@@ -941,6 +941,8 @@ export interface Dados {
   prompts?: Colecao<PromptGuardado>;
   /** Conversas com o Copilot (3.33). Ausente em dados lidos por código antigo: trate como vazio. */
   conversas?: Colecao<Conversa>;
+  /** O que o Assistente guarda (3.44): o plano de hoje, o fechamento e a revisão da semana. Ausente em dados antigos: trate como vazio. */
+  assistente?: Colecao<ItemDoAssistente>;
   avisos: string[];
   /** Marca da pasta tirada antes desta leitura (3.27): ao voltar o foco, a interface relê só se ela mudou. */
   marca?: string;
@@ -1566,6 +1568,50 @@ export function normalizarPromptGuardado(p: Partial<PromptGuardado>): PromptGuar
     criadoEm: str(p.criadoEm) || agoraISO(),
     atualizadoEm: str(p.atualizadoEm) || agoraISO(),
   };
+}
+
+// ---------- o que o Assistente guarda (3.44, assistente.json) ----------
+
+/**
+ * Um item de assistente.json. Até a 3.43 o plano de hoje, o fechamento do dia e a revisão da semana eram
+ * preferência do navegador; viraram dado para valer em qualquer PC e para um agente de IA poder gravá-los.
+ * Há um item por tipo, com o id igual ao tipo: a lista guarda só o que vale agora, não o histórico.
+ * `valor` é o objeto como o app o entende (PlanoDoDia, FechamentoDoDia, RevisaoDaSemana) e NÃO é conferido aqui:
+ * quem lê passa pelo normalizador do tipo (lib/dia.ts, lib/fechar-dia.ts, lib/revisao-semana.ts), que já trata o
+ * que lê como entrada não confiável. Assim um valor de formato mais novo fica guardado como veio.
+ * `valor: null` é "não há" (o dia foi reaberto, o plano foi tirado): o item fica, para a data de quando saiu valer.
+ */
+export interface ItemDoAssistente {
+  id: string;
+  tipo: string;
+  valor: Record<string, unknown> | null;
+  /** Quem gravou: "" (a tela) ou o nome do agente de IA. */
+  por?: string;
+  atualizadoEm: string;
+}
+
+/** Os tipos que esta versão conhece. Item de outro tipo (versão mais nova) é preservado como veio. */
+export const TIPOS_DO_ASSISTENTE = ["plano", "fechamento", "revisao"] as const;
+export type TipoDoAssistente = (typeof TIPOS_DO_ASSISTENTE)[number];
+
+/** Teto do valor guardado (o maior de verdade, uma revisão cheia, tem perto de 10 mil caracteres). */
+const MAX_VALOR_DO_ASSISTENTE = 200_000;
+
+export function normalizarItemDoAssistente(x: Partial<ItemDoAssistente>): ItemDoAssistente {
+  const id = str(x?.id);
+  const bruto = x?.valor;
+  const objeto = !!bruto && typeof bruto === "object" && !Array.isArray(bruto);
+  let cabe = objeto;
+  if (objeto) {
+    try {
+      cabe = JSON.stringify(bruto).length <= MAX_VALOR_DO_ASSISTENTE;
+    } catch {
+      cabe = false;
+    }
+  }
+  const por = nomeDoAgente(x?.por);
+  const { por: _por, ...resto } = (x ?? {}) as Partial<ItemDoAssistente>;
+  return { ...resto, id, tipo: str(x?.tipo) || id, valor: cabe ? (bruto as Record<string, unknown>) : null, ...(por ? { por } : {}), atualizadoEm: str(x?.atualizadoEm) || agoraISO() };
 }
 
 // ---------- conversas (3.33): o que vem do disco, de um export ou da resposta do Copilot passa por aqui ----------

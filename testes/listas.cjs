@@ -152,8 +152,10 @@ function contextos(d) {
   const pagina = (d.paginas?.items ?? [])[0];
   const evento = (nome, detalhe) => async (pg) => { await pg.evaluate(([n, x]) => window.dispatchEvent(new CustomEvent(n, { detail: x })), [nome, detalhe]); await pg.locator("[role=dialog]").first().waitFor(); };
   const tela = (rota, escopo = "main") => ({ rota, escopo });
-  // o plano de hoje do Assistente é preferência do navegador: põe (ou tira) e recarrega a tela
+  // o plano de hoje do Assistente tem um espelho no navegador: põe (ou tira) e recarrega a tela
+  const esvaziarAssistente = async (pg) => { const d = await (await pg.request.get(B + "/api/dados")).json(); if ((d.assistente?.items ?? []).length) await pg.request.put(B + "/api/assistente", { headers: { "Content-Type": "application/json" }, data: { items: [], revEsperada: d.assistente.rev } }); };
   const planoDoDia = (plano) => async (pg) => {
+    await esvaziarAssistente(pg); // desde a 3.44 o plano mora na pasta e o navegador é espelho
     await pg.evaluate((p) => { localStorage.removeItem("nexo:fechamentoDoDia"); localStorage.removeItem("nexo:assistente-dia"); if (p) localStorage.setItem("nexo:planoDoDia", JSON.stringify(p)); else localStorage.removeItem("nexo:planoDoDia"); }, plano);
     await pg.reload();
     await pg.locator(`[data-slot=assistente][data-modo=${plano ? "plano" : "comecar"}]`).waitFor();

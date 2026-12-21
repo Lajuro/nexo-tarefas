@@ -32,6 +32,36 @@ Uma seção por funcionalidade, com o que ela faz, onde está o código, as regr
 | `/busca?q=` | Busca sem acento/maiúscula em tarefas (título, descrição, tags, panorama e, desde a 3.17, o checklist), registros (todos os campos), links, pessoas, times e, desde a 3.29, os prompts da biblioteca (só na aba Tudo). Com várias palavras, o resultado precisa ter **todas**, em qualquer ordem e em qualquer campo do mesmo item; o trecho mostra e destaca cada uma. O resultado de um registro abre a tarefa já rolada até ele (`/tarefas/<id>?r=<registroId>`). Cada seção desenha 40 resultados e "Mostrar mais" traz o resto (um termo comum casa com milhares de registros); "Perguntar ao Copilot" leva o termo para `/perguntar`. |
 | `/configuracoes` | Desde a 3.28, em abas (`?aba=`): **Dados** (padrão: pasta, proteção com backups, export, importar e cópia extra, saúde dos dados, lixeira), **Trabalho** (`?aba=trabalho`: modelos de tarefa, rotina e lembretes, avisos do Windows, como você aparece nos passos e o limite do Copilot), **Aparência** (`?aba=aparencia`: aparência, conquistas e atalhos) e, desde a 3.43, **Agente** (`?aba=agente`: a porta do agente e "O que o agente fez", ver "Porta do agente (3.43)"). "Sobre" aparece embaixo de todas. Pasta de dados (trocar/copiar caminho), estatísticas, versão do formato, backup manual, exportar tudo em JSON, **modelos de tarefa** (usar, editar, excluir), lixeira com restaurar, aparência (tema), rotina e lembretes, conquistas e meta do dia (ligar/desligar, meta, comemorar), "como você aparece nos passos" (seus nomes), atalhos. Desde a 3.0: **restaurar um backup** (cada backup da lista tem "Restaurar...", com prévia), **saúde dos dados** ("Verificar agora") e **o que há de novo**. Desde a 3.17: **importar um export** ("Importar um export...", com prévia e escolha do que fazer com os conflitos; ver "Novidades da 3.17"). |
 
+## O agente toca o dia (3.44)
+
+Pedido do dono, depois de usar a porta do agente com o Devin ("ficou muito mais fácil e gerenciável"): à lista do que mais dava para fazer, "Faça tudo isso". Esta é a primeira parte: o agente passa a alcançar o dia (plano, fechamento, revisão da semana), a rotina e o ponto, e as pessoas e os times.
+
+**O que o Assistente guarda virou dado** (`assistente.json`, `lib/guardado.ts`)
+- Até a 3.43 o plano de hoje, o fechamento do dia e a revisão da semana eram preferência do navegador (`planoDoDia`, `fechamentoDoDia`, `revisaoDaSemana`). A porta do agente não alcança o navegador, e o plano feito num PC não aparecia no outro. Agora são três itens de uma coleção nova e opcional: `{ id: "plano" | "fechamento" | "revisao", tipo, valor, por?, atualizadoEm }`. `valor` é o mesmo objeto de antes (`PlanoDoDia`, `FechamentoDoDia`, `RevisaoDaSemana`) e **só vale depois de passar pelo normalizador do tipo** (`normalizarPlanoDoDia()` e os outros), como quando vinha do navegador.
+- **A preferência continua sendo gravada, como espelho deste navegador.** A tela guarda os dois (`useGuardado()` em `components/assistente/plano.ts`): a preferência na hora e a pasta pela gravação normal das coleções (`salvarAssistente` no Provider, com rev). Na leitura vale o mais novo (`maisNovo()`): sem item na pasta, o do navegador (quem atualiza da 3.43 não perde o plano de hoje); com os dois, o do navegador só ganha se foi feito **depois** da última gravação na pasta; empate fica com a pasta. Tirar (esquecer a revisão) grava `valor: null` com a data, para o que foi tirado num PC não voltar do espelho do outro.
+- **Quem guardou**: `por` é o nome do agente (por `nomeDoAgente()`), e a tela Assistente diz "Dia começado às 9:02, por Devin" e "Dia fechado às 18:10, por Devin". Quando a tela regrava, `por` vai vazio (o servidor mescla com o disco; sem o campo, a assinatura ficaria) e some na gravação.
+- A coleção entra em `COLECOES_IMPORTAVEIS`, na verificação de integridade, no backup, no export e no exemplo (a revisão da semana passada).
+
+**Ferramentas novas da porta do agente** (`lib/agente.ts`; receitas em `docs/agente.md`)
+- **O dia**: `ver_dia` (lê: começado, fechado, o plano com a situação de cada item, o que ficou do fechamento anterior, o que parece desatualizado, o em dia, o hábito, a rotina e o ponto), `planejar_o_dia` (guarda o plano; as tarefas viram foco de hoje por `comFocoDoPlano()`; marca o dia como começado por `comDiaMarcado()`; com `reservar_na_rotina`, os itens com horário viram blocos, uma vez só; se já havia plano, refaz por `replanejamento()` e `planoRefeito()`, e o que saiu deixa de ser foco por `semFocoDeHoje()`), `fechar_o_dia` (guarda o fechamento com a daily, leva o foco para `proximoDiaDeTrabalho()`, marca o dia como fechado e devolve `daily_em_texto`), `ver_semana` (lê: `resumoDoPeriodo()` dos últimos 7 dias, o ritmo e o que a revisão passada combinou) e `guardar_revisao_da_semana` (guarda a revisão e, por padrão, a página dentro de "Revisões da semana" por `paginasComARevisao()`).
+- **Rotina e ponto**: `ver_rotina` (lê: blocos, ponto, saída prevista, banco de horas), `bater_ponto` (`entrada`, `inicio_da_pausa`, `fim_da_pausa`, `saida`, `reabrir`; sem hora, a de agora) e `bloco_da_rotina` (cria, ou muda um que existe pelo id ou pelo título; avisa em `bate_com` o que se sobrepõe).
+- **Pessoas e times**: `listar_pessoas`, `ver_pessoa` (cadastro, times, passos em aberto dela, últimas reuniões, o que há para falar), `guardar_pessoa` (cadastra ou completa: acha pelo nome ou apelido, muda só o que veio, soma apelidos e tags), `listar_times` e `guardar_time` (cria ou completa; membros e responsáveis são somados, e cada nome precisa estar cadastrado).
+- **Dois tipos novos de parâmetro**: `hora` (por `lerHora()`: "8:15", "0815", "815") e `objetos` (lista de objetos com os campos declarados em `campos`, todos texto, com teto; campo fora da lista é recusado, como parâmetro fora da lista).
+
+**Regras**
+- **O plano e o fechamento do agente não mudam status, prazo nem prioridade.** Só o foco (que é o que o plano é), as marcas do dia e os blocos pedidos. O que aconteceu continua entrando por `registrar`.
+- **Dia fechado não é refeito pelo agente**: `planejar_o_dia` recusa e manda o dono reabrir na tela. Tarefa concluída ou cancelada não entra no plano nem no "para amanhã".
+- **O agente só soma no cadastro**: `guardar_pessoa` e `guardar_time` não tiram apelido, tag nem membro, e não arquivam. Corrigir o nome (`novo_nome`) recusa se já existe outra pessoa com ele.
+- **Ponto só com sentido**: saída depois da entrada, pausa com entrada e sem saída, uma pausa em aberto de cada vez, nada em dia que ainda não chegou. Cada recusa diz o que mandar.
+- **Tudo passa pelas funções que a tela usa** (`lib/dia.ts`, `lib/fechar-dia.ts`, `lib/habito.ts`, `lib/jornada.ts`, `lib/revisao-semana.ts`, `lib/pessoas.ts`), pela fila e pela rev; cada chamada vira uma linha de "O que o agente fez" e desfaz inteira (tarefas, plano e dia da rotina juntos).
+- **O que só está no navegador o agente não vê**: um plano feito pela tela numa versão antiga (só na preferência) aparece para o dono, e `ver_dia` devolve `plano: null`. Na primeira vez que a tela guardar de novo, vai para a pasta.
+
+**De fora, de propósito**
+- **Remover bloco da rotina, mudar a jornada esperada e o dia padrão**: configuração do dono, pela tela.
+- **Tirar alguém de um time, arquivar pessoa, juntar cadastros**: o agente não apaga.
+- **Modelos, prompts e conversas** continuam fora da porta.
+- **A caixa de entrada do agente e o modo "só propor"**: são a 3.45.
+
 ## Porta do agente (3.43)
 
 Pedido do dono: "Vou passar a usar o app através de agentes de IA [...] eu converso com o Devin e ele consegue ir me ajudando nas minhas tarefas e tudo mais e vai ajustando no Nexo". Até a 3.42 o app só sabia ser usado por uma pessoa clicando, e a IA entrava por copiar e colar no Copilot. A porta do agente é o segundo jeito de usar o Nexo: **um agente de IA que roda na mesma máquina chama ferramentas** e o Nexo grava, pelo mesmo caminho que a tela usa.
@@ -59,7 +89,7 @@ Pedido do dono: "Vou passar a usar o app através de agentes de IA [...] eu conv
 **De fora, de propósito**
 - **O servidor continua só em `127.0.0.1`.** Um agente que roda em outra máquina (na nuvem) não alcança o Nexo deste PC; abrir a porta para a rede foi recusado (seção 2). Ele precisa rodar na máquina do Nexo.
 - **Sem senha na porta**: qualquer programa desta máquina já alcança a pasta de dados e as rotas de leitura. O interruptor não é barreira contra programa malicioso local; é para o agente só mexer quando o dono deixou, e para tudo o que ele faz ficar anotado.
-- **Rotina, ponto, pessoas, times, modelos, prompts e conversas**: o agente lê pessoas pela busca e não escreve em nenhum deles. O plano do dia e o fechamento do Assistente são preferência do navegador (texto), então o agente não os grava; o foco, que é dado, ele põe com `focar`.
+- **Modelos, prompts e conversas**: o agente não escreve em nenhum deles. (Rotina, ponto, pessoas, times, o plano do dia, o fechamento e a revisão entraram na 3.44: ver "O agente toca o dia (3.44)".)
 - **Anexar arquivo** e **excluir** qualquer coisa.
 
 ## Moldura (components/Shell.tsx)

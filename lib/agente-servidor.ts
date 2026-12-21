@@ -9,11 +9,13 @@ import {
 } from "./armazenamento";
 import { COLECOES_DO_AGENTE, type ColecaoDoAgente, ErroDoAgente, FERRAMENTAS, type Ferramenta, executarFerramenta, ferramentaPeloNome, lerArgumentos } from "./agente";
 import {
-  type Dados, type Pagina, type Tarefa, agoraISO, hojeISO, nomeDoAgente, normalizarAssunto, normalizarCategoria, normalizarLink, normalizarNota, normalizarPagina, novoId,
+  type Dados, type Pagina, type Tarefa, agoraISO, hojeISO, nomeDoAgente, normalizarAssunto, normalizarCategoria, normalizarItemDaJornada, normalizarItemDoAssistente, normalizarLink,
+  normalizarNota, normalizarPagina, normalizarPessoa, normalizarTime, novoId,
 } from "./tipos";
 
 const NORMALIZAR = {
   categorias: normalizarCategoria, notas: normalizarNota, paginas: normalizarPagina, links: normalizarLink, assuntos: normalizarAssunto,
+  pessoas: normalizarPessoa, times: normalizarTime, jornada: normalizarItemDaJornada, assistente: normalizarItemDoAssistente,
 } as unknown as Record<ColecaoDoAgente, (x: Partial<{ id: string }>) => { id: string }>;
 
 // ---------- pulso: a interface aberta fica sabendo ----------
@@ -81,6 +83,8 @@ export async function chamarFerramenta(nome: unknown, argumentos: unknown, agent
   if (!ligado) throw new ErroDoAgente("A porta do agente está desligada neste Nexo. Peça ao dono para ligar em Configurações > Agente.");
   const agente = nomeDoAgente(agenteBruto) || "Agente";
   const hoje = hojeISO();
+  const agoraLocal = new Date();
+  const hora = `${String(agoraLocal.getHours()).padStart(2, "0")}:${String(agoraLocal.getMinutes()).padStart(2, "0")}`;
 
   if (f.nome === "atividade") {
     const a = lerArgumentos(f, argumentos, hoje);
@@ -90,12 +94,12 @@ export async function chamarFerramenta(nome: unknown, argumentos: unknown, agent
     const a = lerArgumentos(f, argumentos, hoje);
     return desfazerAcao(typeof a.acao === "string" && a.acao ? a.acao : null, agente);
   }
-  if (!f.muda) return executarFerramenta(f, argumentos, { dados: await lerTudo(), hoje, agente }).resposta;
+  if (!f.muda) return executarFerramenta(f, argumentos, { dados: await lerTudo(), hoje, agente, hora }).resposta;
 
   // Ler, decidir e gravar numa vez só da fila: ninguém grava no meio, então a rev lida é a rev gravada.
   return emFila(async () => {
     const dados = await lerTudo();
-    const efeito = executarFerramenta(f, argumentos, { dados, hoje, agente });
+    const efeito = executarFerramenta(f, argumentos, { dados, hoje, agente, hora });
     const tarefas = efeito.tarefas ?? [];
     const colecoes = Object.entries(efeito.colecoes ?? {}) as [ColecaoDoAgente, { id: string }[]][];
     if (!tarefas.length && !colecoes.length) return efeito.resposta;

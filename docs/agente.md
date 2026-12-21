@@ -43,6 +43,9 @@ Se o pedido for **mudar o código do Nexo**, este não é o arquivo: leia o `AGE
 | **Folha** | Texto solto do bloco de notas, para organizar depois. | `anotar` |
 | **Link** | Um endereço guardado, ligado ou não a tarefas. | `guardar_link` |
 | **Assunto para falar** | O que levar para a próxima conversa com uma pessoa. | `assunto_para_falar` |
+| **O dia** | O plano de hoje (as tarefas em que ele vai trabalhar, na ordem), o dia fechado (o que fica para o próximo dia de trabalho e a daily) e a revisão da semana. É a tela **Assistente**. | `ver_dia`, `planejar_o_dia`, `fechar_o_dia`, `ver_semana`, `guardar_revisao_da_semana` |
+| **Rotina e ponto** | O dia em blocos de horário, a entrada, as pausas e a saída, com a hora prevista de sair e o banco de horas. | `ver_rotina`, `bater_ponto`, `bloco_da_rotina` |
+| **Pessoas e times** | Quem é quem: cargo, área, com o que a pessoa ajuda, os passos que são dela. | `listar_pessoas`, `ver_pessoa`, `guardar_pessoa`, `listar_times`, `guardar_time` |
 
 As regras que mais importam:
 
@@ -54,6 +57,8 @@ As regras que mais importam:
 - **Tarefa e passo aceitam o id ou o texto exato.** Prefira o id (vem de `listar_tarefas`, `ver_tarefa`, `listar_pendencias`). Com título repetido ou parecido, o erro lista as candidatas.
 - **Não invente.** Grave o que o dono disse. Em `registrar`, `anotacoes` leva as palavras dele e `resumo` leva o seu resumo. Na dúvida sobre qual tarefa, pergunte. Sem tarefa certa, use `anotar`.
 - **Só conclua, cancele ou descarte quando ele disser.** Passo feito é `concluir_passo`; passo que não vai ser feito é `descartar_passo` (não conta como concluído e fica guardado).
+- **O plano do dia e o fechamento não mudam status, prazo nem prioridade.** Eles dizem em que o dono vai trabalhar (o foco). O que aconteceu continua sendo `registrar`, e status é `mudar_status`.
+- **Ponto e rotina só com a hora que ele disser.** "Entrei às 8h10" é `bater_ponto`; não registre ponto por conta própria.
 - **Você não apaga nada.** Não há ferramenta para excluir tarefa, mexer em backup, lixeira, importação, pasta de dados ou configuração. Se o dono pedir isso, diga que é pela tela.
 - **Depois de mudar algo, conte a ele o que mudou**, em uma linha. Ele também vê na tela, em Configurações > Agente > O que o agente fez.
 
@@ -120,6 +125,76 @@ nexo nada_mudou --tarefa <id>
 **"Me ajuda a escolher o que fazer hoje"**
 Leia o `resumo`, proponha até 3 tarefas e, quando ele concordar: `nexo focar --tarefa <id>` em cada uma. Para tirar: `--dia nenhum`.
 
+**"Vamos planejar o dia"**
+```bash
+nexo ver_dia        # já tem plano? o que ficou do fechamento de ontem? o que parece desatualizado? a rotina de hoje
+```
+Converse: o que mudou desde ontem vira `registrar` (ou `nada_mudou`) em cada tarefa. Proponha de 1 a 4 tarefas, na ordem, e quando ele concordar:
+```bash
+nexo planejar_o_dia --json '{
+  "resumo": "O dia em uma frase.",
+  "itens": [
+    { "tarefa": "<id>", "o_que_fazer": "Fechar o piloto", "por_que": "prazo na sexta", "inicio": "09:00", "fim": "10:30" },
+    { "tarefa": "<id>", "o_que_fazer": "Ler a minuta" }
+  ],
+  "fica_para_depois": [{ "tarefa": "<id>", "motivo": "espera o laudo" }],
+  "reservar_na_rotina": true
+}'
+```
+As tarefas do plano viram o foco de hoje e o dia fica começado. `inicio` e `fim` só quando ele combinou um horário; com `reservar_na_rotina`, viram blocos na rotina.
+
+**"Aconteceu uma coisa" / "muda o plano"**
+Registre a novidade (`registrar`) e chame `planejar_o_dia` de novo com o plano inteiro como fica. O que já foi feito continua; o que estava por fazer e não veio de novo sai do foco de hoje (a resposta diz o quê).
+
+**"Fecha o dia"**
+```bash
+nexo ver_dia
+nexo fechar_o_dia --json '{
+  "resumo": "O dia em duas frases.",
+  "fiz": ["Fechei o piloto"], "vou_fazer": ["Ler a minuta"], "impedimentos": ["Acesso ao repositório"],
+  "amanha": [{ "tarefa": "<id>", "o_que_fazer": "Ler a minuta", "por_que": "ficou de hoje" }]
+}'
+```
+Antes, registre o que aconteceu e conclua os passos feitos. A resposta traz `daily_em_texto`, pronta para ele colar na daily, e o próximo dia de trabalho (o Nexo sabe pular o fim de semana). Só feche quando ele disser que o dia acabou. Com o dia fechado, o plano não é mais refeito por você: ele reabre o dia na tela.
+
+**"Vamos revisar a semana"**
+```bash
+nexo ver_semana     # os fatos dos últimos 7 dias, o ritmo e o que a revisão passada combinou mudar
+nexo guardar_revisao_da_semana --json '{
+  "resumo": "A semana em duas frases.",
+  "andou": [{ "tarefa": "<id>", "o_que": "Piloto combinado" }],
+  "emperrou": [{ "tarefa": "<id>", "por_que": "Sem resposta do time", "sugestao": "Cobrar na quinta" }],
+  "mudar": [{ "o_que": "Fechar o dia todos os dias", "por_que": "perdi o fio na quarta" }]
+}'
+```
+A revisão fica na tela Revisão e vira uma página dentro de "Revisões da semana" (`"em_pagina": false` para não criar). Ela não muda nenhuma tarefa: uma sugestão que ele aceitar vira passo com `adicionar_passo`.
+
+**"Entrei às 8h10" / "saí para almoçar" / "voltei" / "tô saindo"**
+```bash
+nexo bater_ponto --marca entrada --hora 08:10
+nexo bater_ponto --marca inicio_da_pausa --hora 12:05
+nexo bater_ponto --marca fim_da_pausa --hora 13:00
+nexo bater_ponto --marca saida                  # sem --hora, vale a hora de agora
+```
+A resposta traz o trabalhado, a saída prevista e o saldo do dia. Entrada de novo corrige a hora; `--marca reabrir` tira a saída. `--data ontem` (com `--hora`) acerta um dia que passou.
+
+**"Reserva das 14h às 15h para X" / "tenho reunião com a Marina às 16h"**
+```bash
+nexo ver_rotina
+nexo bloco_da_rotina --inicio 14:00 --fim 15:00 --tarefa <id>
+nexo bloco_da_rotina --json '{ "inicio": "16:00", "fim": "16:30", "titulo": "Alinhamento", "participantes": ["Marina"] }'
+nexo bloco_da_rotina --bloco <id do bloco> --feito      # mudar um que existe
+```
+A resposta avisa em `bate_com` se o horário já tem outro bloco. Você não remove bloco: se errou, `desfazer`.
+
+**"A Marina é tech lead do squad de Pagamentos, ela libera acesso ao repositório"**
+```bash
+nexo guardar_pessoa --json '{ "nome": "Marina Souza", "apelidos": ["Marina"], "cargo": "Tech lead",
+  "area": "squad de Pagamentos", "ajuda_com": "Acesso ao repositório" }'
+nexo ver_pessoa --pessoa Marina        # o cadastro, os passos que são dela, as últimas reuniões, o que há para falar
+```
+Quem já está cadastrado é achado pelo nome ou por um apelido, e só muda o que você mandar (apelidos e tags são somados). Guarde só o que o dono contou. Time: `nexo guardar_time --nome "Squad de Pagamentos" --responsaveis "Marina Souza" --membros "Bruno Lima"` (cada nome precisa estar cadastrado).
+
 **"Como está a tarefa X?" / "atualiza o panorama"**
 ```bash
 nexo ver_tarefa --tarefa <id> --registros 30 --completo
@@ -154,7 +229,7 @@ echo '{ "parametro": "valor" }' | node scripts/nexo.mjs <ferramenta> --json -
 ```
 
 - `--parametro` sem valor vale `true`; o mesmo parâmetro repetido vira lista; `--so-atrasados` e `--so_atrasados` são a mesma coisa.
-- **Texto longo, com aspas ou quebras de linha, e listas de passos: use `--json`.** No PowerShell, o jeito sem dor de cabeça com aspas é gravar um arquivo e mandar `--json @arquivo.json`, ou usar a entrada: `Get-Content argumentos.json -Raw | node scripts/nexo.mjs registrar --json -`.
+- **Texto longo, com aspas ou quebras de linha, listas de passos e listas de objetos (os `itens` do plano): use `--json`.** No PowerShell, o jeito sem dor de cabeça com aspas é gravar um arquivo e mandar `--json @arquivo.json`, ou usar a entrada: `Get-Content argumentos.json -Raw | node scripts/nexo.mjs registrar --json -`.
 - Variáveis: `NEXO_URL` (padrão `http://127.0.0.1:3210`) e `NEXO_AGENTE` (o seu nome).
 
 ### MCP
@@ -186,6 +261,7 @@ POST http://127.0.0.1:3210/api/agente      { "ferramenta": "<nome>", "argumentos
 | "A porta do agente está desligada" | Peça ao dono: Nexo > Configurações > Agente > "Deixar um agente de IA usar o Nexo". |
 | "Não achei a tarefa ..." | Use `buscar` ou `listar_tarefas` e mande o id. |
 | "... não tem o parâmetro ..." | Veja os parâmetros: `nexo ferramentas <nome>`. |
+| "O dia de hoje já foi fechado" | O dono fechou o dia (ou você). Para mexer no plano, ele reabre na tela Assistente; ou desfaça o fechamento (`desfazer`) se foi engano seu. |
 | "A lista de ... está ilegível" | Um arquivo de dados está corrompido. Não tente consertar: avise o dono (Configurações > Dados). |
 | "os dados são de uma versão mais nova" (423) | O Nexo desta máquina está desatualizado. Avise o dono. |
 

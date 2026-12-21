@@ -732,6 +732,64 @@ JUNTAS=""
 for i in 1 2 3 4 5 6; do ag "{\"ferramenta\":\"adicionar_passo\",\"agente\":\"Devin\",\"argumentos\":{\"tarefa\":\"$TA\",\"texto\":\"Passo simultâneo $i\"}}" >/dev/null & JUNTAS="$JUNTAS $!"; done
 wait $JUNTAS   # só as seis chamadas: um wait sem nada esperaria também o servidor
 checa "agente: seis chamadas juntas, seis passos gravados" '6' "$(grep -o 'Passo simultâneo [0-9]' "$TMP/dados/tarefas/$TA.json" | sort -u | wc -l | tr -d ' ')"
+# 3.44: o agente toca o dia. O plano, o fechamento e a revisão ficam em assistente.json; a rotina, o ponto, as
+# pessoas e os times passam pela mesma gravação das coleções (rev, lixeira, backup).
+HOJE_SRV=$(date +%F)
+R=$(ag "{\"ferramenta\":\"planejar_o_dia\",\"agente\":\"Devin\",\"argumentos\":{\"itens\":[{\"tarefa\":\"$TA\",\"o_que_fazer\":\"Fechar o piloto\",\"inicio\":\"09:00\",\"fim\":\"10:30\"}],\"resumo\":\"Dia do piloto.\",\"reservar_na_rotina\":true}}")
+A6=$(echo "$R" | campo acao)
+checa "agente: planejar_o_dia responde com o plano" '"refeito":false' "$R"
+checa "agente: o plano fica em assistente.json, assinado" '"por":"Devin"' "$(tr -d ' \n' <"$TMP/dados/assistente.json")"
+checa "agente: o plano guardado é o de hoje" "\"data\":\"$HOJE_SRV\"" "$(tr -d ' \n' <"$TMP/dados/assistente.json")"
+checa "agente: a tarefa do plano vira foco de hoje" "\"focoEm\":\"$HOJE_SRV\"" "$(tr -d ' \n' <"$TMP/dados/tarefas/$TA.json")"
+checa "agente: o dia fica começado na rotina, com o bloco reservado" '"planejouEm"' "$(tr -d ' \n' <"$TMP/dados/jornada.json")"
+checa "agente: o bloco reservado é o da tarefa" "\"tarefaId\":\"$TA\"" "$(tr -d ' \n' <"$TMP/dados/jornada.json")"
+checa "agente: /api/dados entrega o plano à tela" '"assistente":{"rev":' "$(curl -s $B/api/dados | tr -d ' \n')"
+checa "agente: item do plano com campo de fora é recusado" 'que não existe' "$(ag "{\"ferramenta\":\"planejar_o_dia\",\"argumentos\":{\"itens\":[{\"tarefa\":\"$TA\",\"o_que_fazer\":\"x\",\"status\":\"concluida\"}]}}")"
+checa "agente: tarefa que não existe no plano não grava nada" 'Não achei' "$(ag '{"ferramenta":"planejar_o_dia","argumentos":{"itens":[{"tarefa":"../../nexo","o_que_fazer":"x"}]}}')"
+checa "agente: ver_dia mostra o plano e que o dia começou" '"comecado":true' "$(ag '{"ferramenta":"ver_dia"}')"
+checa "agente: desfazer o plano tira o foco" '"desfeita":true' "$(ag "{\"ferramenta\":\"desfazer\",\"argumentos\":{\"acao\":\"$A6\"}}")"
+checa "agente: desfeito, a tarefa não é mais foco de hoje" 'ok' "$(tr -d ' \n' <"$TMP/dados/tarefas/$TA.json" | grep -q "\"focoEm\":\"$HOJE_SRV\"" && echo ficou || echo ok)"
+checa "agente: desfeito, o plano sai da pasta e vai para a lixeira" 'assistente-removidos-' "$(ls "$TMP/dados/_lixeira")"
+R=$(ag '{"ferramenta":"bater_ponto","agente":"Devin","argumentos":{"marca":"entrada","hora":"8:12"}}')
+checa "agente: bater_ponto grava a entrada" '"entrada":"08:12"' "$R"
+checa "agente: saída antes da entrada é recusada" 'depois da entrada' "$(ag '{"ferramenta":"bater_ponto","argumentos":{"marca":"saida","hora":"07:00"}}')"
+checa "agente: hora que não é hora é recusada" 'HH:MM' "$(ag '{"ferramenta":"bater_ponto","argumentos":{"marca":"saida","hora":"de tarde"}}')"
+checa "agente: ponto de dia que não chegou é recusado" 'ainda não chegou' "$(ag '{"ferramenta":"bater_ponto","argumentos":{"marca":"entrada","hora":"08:00","data":"amanha"}}')"
+checa "agente: o ponto está na jornada" '"entrada":"08:12"' "$(tr -d ' \n' <"$TMP/dados/jornada.json")"
+R=$(ag '{"ferramenta":"bloco_da_rotina","agente":"Devin","argumentos":{"inicio":"14:00","fim":"15:00","titulo":"Alinhamento","participantes":["Marina Souza"]}}')
+checa "agente: bloco_da_rotina cria o bloco com id do app" '"bloco":{"id":"bl' "$R"
+R=$(ag '{"ferramenta":"guardar_pessoa","agente":"Devin","argumentos":{"nome":"Marina Souza","cargo":"Tech lead","area":"squad de Pagamentos","apelidos":["Marina"]}}')
+checa "agente: guardar_pessoa cadastra" '"criada":true' "$R"
+checa "agente: de novo pelo apelido, completa em vez de duplicar" '"criada":false' "$(ag '{"ferramenta":"guardar_pessoa","agente":"Devin","argumentos":{"nome":"marina","ajuda_com":"Acesso ao repositório"}}')"
+checa "agente: uma Marina só no cadastro" '1' "$(grep -o '"nome": *"Marina Souza"' "$TMP/dados/pessoas.json" | wc -l | tr -d ' ')"
+checa "agente: o cargo de antes continua" 'Tech lead' "$(cat "$TMP/dados/pessoas.json")"
+checa "agente: time com quem não está cadastrado é recusado" 'Não está no cadastro' "$(ag '{"ferramenta":"guardar_time","argumentos":{"nome":"Squad de Pagamentos","membros":["Fulano de Tal"]}}')"
+checa "agente: guardar_time cria" '"criado":true' "$(ag '{"ferramenta":"guardar_time","agente":"Devin","argumentos":{"nome":"Squad de Pagamentos","responsaveis":["Marina"]}}')"
+checa "agente: ver_pessoa junta o cadastro e o time" '"responsavel":true' "$(ag '{"ferramenta":"ver_pessoa","argumentos":{"pessoa":"Marina"}}')"
+R=$(ag "{\"ferramenta\":\"fechar_o_dia\",\"agente\":\"Devin\",\"argumentos\":{\"resumo\":\"Dia fechado.\",\"fiz\":[\"Fechei o piloto\"],\"amanha\":[{\"tarefa\":\"$TA\",\"o_que_fazer\":\"Continuar\"}]}}")
+checa "agente: fechar_o_dia devolve a daily" 'Fechei o piloto' "$(echo "$R" | campo daily_em_texto)"
+checa "agente: o fechamento fica na pasta" '"id":"fechamento"' "$(tr -d ' \n' <"$TMP/dados/assistente.json")"
+checa "agente: o dia fica fechado na rotina" '"fechouEm"' "$(tr -d ' \n' <"$TMP/dados/jornada.json")"
+checa "agente: com o dia fechado, planejar é recusado" 'já foi fechado' "$(ag "{\"ferramenta\":\"planejar_o_dia\",\"argumentos\":{\"itens\":[{\"tarefa\":\"$TA\",\"o_que_fazer\":\"x\"}]}}")"
+R=$(ag "{\"ferramenta\":\"guardar_revisao_da_semana\",\"agente\":\"Devin\",\"argumentos\":{\"resumo\":\"Semana do piloto.\",\"andou\":[{\"tarefa\":\"$TA\",\"o_que\":\"Piloto combinado\"}],\"mudar\":[{\"o_que\":\"Fechar o dia todo dia\"}]}}")
+PGR=$(echo "$R" | campo pagina)
+checa "agente: a revisão vira página também" 'Piloto combinado' "$(cat "$TMP/dados/paginas.json")"
+checa "agente: a página da revisão tem id do app" 'pg' "$PGR"
+checa "agente: ver_semana traz o que a revisão combinou" 'Fechar o dia todo dia' "$(ag '{"ferramenta":"ver_semana"}')"
+# a tela grava por cima do que o agente guardou: a assinatura sai (o servidor mescla, por isso "por" vai vazio)
+REVAS=$(tr -d ' \n' <"$TMP/dados/assistente.json" | sed 's/.*"rev":\([0-9]*\).*/\1/')
+R=$(curl -s -X PUT $B/api/assistente -H "$J" -d "{\"items\":[{\"id\":\"fechamento\",\"tipo\":\"fechamento\",\"valor\":null,\"por\":\"\",\"atualizadoEm\":\"2026-11-18T12:00:00.000Z\"},{\"id\":\"revisao\"},{\"id\":\"plano\",\"tipo\":\"plano\",\"valor\":\"texto\",\"por\":\"<b>x</b>\",\"doFuturo\":7}],\"revEsperada\":$REVAS}")
+checa "assistente: a tela grava a coleção" "\"rev\":$((REVAS + 1))" "$R"
+AS=$(tr -d ' \n' <"$TMP/dados/assistente.json")
+checa "assistente: reabrir o dia deixa o item sem valor e sem assinatura" '{"id":"fechamento","tipo":"fechamento","valor":null,"atualizadoEm":"2026-11-18T12:00:00.000Z"}' "$(echo "$AS" | grep -o '{"id":"fechamento"[^}]*}')"
+checa "assistente: gravar só o id não apaga a revisão (mescla com o disco)" 'Semana do piloto' "$(cat "$TMP/dados/assistente.json")"
+checa "assistente: valor que não é objeto vira null e o nome é saneado" 'ok' "$(echo "$AS" | grep -q '<b>' && echo cru || echo ok)"
+checa "assistente: campo desconhecido é preservado" '"doFuturo":7' "$AS"
+checa "assistente: recusa rev velha (409)" '409' "$(codigo -X PUT $B/api/assistente -H "$J" -d '{"items":[],"revEsperada":0}')"
+checa "assistente: recusa id inválido" 'inválid' "$(curl -s -X PUT $B/api/assistente -H "$J" -d "{\"items\":[{\"id\":\"../x\"}],\"revEsperada\":$((REVAS + 1))}")"
+checa "assistente: recusa Origin de outro site" '403' "$(codigo -X PUT $B/api/assistente -H "$J" -H 'Origin: https://evil.example' -d '{"items":[],"revEsperada":0}')"
+checa "assistente: recusa pedido de outra página aberta no navegador" '403' "$(codigo -X PUT $B/api/assistente -H "$J" -H 'Sec-Fetch-Site: cross-site' -d '{"items":[],"revEsperada":0}')"
+checa "exportar inclui o que o Assistente guarda" '"assistente": {' "$(curl -s $B/api/exportar)"
 # a linha de comando e o MCP (scripts/nexo.mjs), sem dependência nenhuma
 NX() { NEXO_URL=$B NEXO_AGENTE=Devin node scripts/nexo.mjs "$@"; }
 checa "nexo: estado diz que a porta está ligada" '"ligado": true' "$(NX estado)"

@@ -6,7 +6,7 @@ import { useHoje } from "./useHoje";
 import { oferecerDesfazer } from "./desfazer";
 import { definirMeusNomes } from "@/lib/lembretes";
 import { porPrefsDeLado, trazerPrefsDeVolta, usePref } from "@/lib/preferencias";
-import { AssuntoParaFalar, Categoria, Dados, EstadoApp, ItemDaJornada, LinkDoc, Conversa, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, normalizarTarefa } from "@/lib/tipos";
+import { AssuntoParaFalar, Categoria, Dados, EstadoApp, ItemDaJornada, ItemDoAssistente, LinkDoc, Conversa, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, normalizarTarefa } from "@/lib/tipos";
 
 type Toast = { texto: string; tipo: "ok" | "erro" | "info" };
 
@@ -51,6 +51,8 @@ interface Ctx {
   salvarPrompts: (fn: (items: PromptGuardado[]) => PromptGuardado[]) => Promise<boolean>;
   /** Conversas com o Copilot (conversas.json, 3.33). */
   salvarConversas: (fn: (items: Conversa[]) => Conversa[]) => Promise<boolean>;
+  /** O plano de hoje, o fechamento e a revisão da semana (assistente.json, 3.44). Use os hooks de components/assistente (usePlanoDoDia e afins). */
+  salvarAssistente: (fn: (items: ItemDoAssistente[]) => ItemDoAssistente[]) => Promise<boolean>;
   enviarArquivo: (f: File) => Promise<{ arquivo: string; nomeArquivo: string; tamanho: number } | null>;
   /** Vídeo ou áudio: vai em pedaços para a pasta de dados, avisando o progresso (0 a 1). */
   enviarMidia: (f: File, aoProgresso?: (parte: number) => void) => Promise<{ arquivo: string; nomeArquivo: string; tamanho: number } | null>;
@@ -431,7 +433,7 @@ export function Provider({ children }: { children: ReactNode }) {
   );
 
   const salvarColecao = useCallback(
-    <T,>(nome: "categorias" | "links" | "pessoas" | "times" | "notas" | "modelos" | "paginas" | "jornada" | "assuntos" | "prompts" | "conversas", fn: (items: T[]) => T[]) =>
+    <T,>(nome: "categorias" | "links" | "pessoas" | "times" | "notas" | "modelos" | "paginas" | "jornada" | "assuntos" | "prompts" | "conversas" | "assistente", fn: (items: T[]) => T[]) =>
       enfileirar(nome, async () => {
         // Duas voltas no máximo: se a lista mudou em outro lugar (409), relê a pasta e aplica `fn` de novo sobre a
         // versão nova. As funções de mudança das coleções partem sempre da lista que recebem, então isso é seguro.
@@ -518,6 +520,10 @@ export function Provider({ children }: { children: ReactNode }) {
     (fn: (items: Conversa[]) => Conversa[]) => salvarColecao<Conversa>("conversas", fn),
     [salvarColecao],
   );
+  const salvarAssistente = useCallback(
+    (fn: (items: ItemDoAssistente[]) => ItemDoAssistente[]) => salvarColecao<ItemDoAssistente>("assistente", fn),
+    [salvarColecao],
+  );
 
   const enviarArquivo = useCallback(
     async (f: File) => {
@@ -601,7 +607,7 @@ export function Provider({ children }: { children: ReactNode }) {
     <Contexto.Provider
       value={{
         estado, dados, erro, recarregar, criarTarefa, atualizarTarefa, atualizarComVolta, dadosAtuais, excluirTarefa, restaurarTarefa,
-        salvarCategorias, salvarLinks, salvarPessoas, salvarTimes, salvarNotas, salvarModelos, salvarPaginas, salvarJornada, salvarAssuntos, salvarPrompts, salvarConversas, enviarArquivo, enviarMidia, toast, configurarPasta, entrarNoExemplo, sairDoExemplo, gravando, ultimaGravacao,
+        salvarCategorias, salvarLinks, salvarPessoas, salvarTimes, salvarNotas, salvarModelos, salvarPaginas, salvarJornada, salvarAssuntos, salvarPrompts, salvarConversas, salvarAssistente, enviarArquivo, enviarMidia, toast, configurarPasta, entrarNoExemplo, sairDoExemplo, gravando, ultimaGravacao,
       }}
     >
       {children}

@@ -2,17 +2,17 @@
 
 // Manter o hábito (3.38), a ponte entre a conta (lib/habito.ts, lib/dia.ts, lib/revisao-semana.ts) e os dados:
 // marcar o dia como começado ou fechado (dado, no dia da jornada), o indicador "em dia", as sequências e a
-// última revisão da semana feita com o Copilot (preferência `revisaoDaSemana` deste navegador).
+// última revisão da semana (desde a 3.44 é dado, em assistente.json, com espelho na preferência `revisaoDaSemana`).
 
 import { useCallback, useMemo } from "react";
 import { useJornada } from "@/components/jornada/pecas";
+import { useGuardado } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
 import { useHoje } from "@/components/useHoje";
 import { useLembretes } from "@/components/useLembretes";
 import { emDia } from "@/lib/dia";
 import { type MarcaDoDia, comDiaMarcado, habitoDosDias } from "@/lib/habito";
 import { lerJornada } from "@/lib/jornada";
-import { usePref } from "@/lib/preferencias";
 import { type RevisaoDaSemana, diasDesdeARevisao, normalizarRevisaoDaSemana, revisaoVale } from "@/lib/revisao-semana";
 import { hojeISO } from "@/lib/tipos";
 
@@ -51,12 +51,12 @@ export function useHabito() {
   return useMemo(() => habitoDosDias(jornada, hoje), [jornada, hoje]);
 }
 
-/** A última revisão da semana com o Copilot guardada neste navegador (só enquanto vale) e há quantos dias foi. */
+const carimboDaRevisao = (r: RevisaoDaSemana) => r.feitaEm;
+
+/** A última revisão da semana guardada, da pasta de dados ou deste navegador (só enquanto vale), e há quantos dias foi. */
 export function useRevisaoDaSemana() {
-  const [bruto, definir] = usePref<unknown>("revisaoDaSemana", null);
+  const [lida, guardar, por] = useGuardado<RevisaoDaSemana>("revisao", "revisaoDaSemana", normalizarRevisaoDaSemana, carimboDaRevisao);
   const hoje = useHoje();
-  const lida = useMemo(() => normalizarRevisaoDaSemana(bruto), [bruto]);
-  const guardar = useCallback((r: RevisaoDaSemana | null) => definir(r), [definir]);
   const revisao = revisaoVale(lida, hoje) ? lida : null;
-  return { revisao, haDias: diasDesdeARevisao(revisao, hoje), guardar };
+  return { revisao, haDias: diasDesdeARevisao(revisao, hoje), guardar, por };
 }

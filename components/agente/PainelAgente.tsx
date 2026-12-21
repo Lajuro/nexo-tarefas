@@ -105,7 +105,7 @@ export function PainelAgente() {
       <Painel titulo="Porta do agente" icone={<PlugZap />}>
         <p className="text-[13px] leading-snug text-muted-foreground">
           Com a porta ligada, um agente de IA que roda nesta máquina (Devin, Claude Code, Codex) consegue ler as suas tarefas e mexer nelas por você:
-          registrar o que aconteceu, criar tarefa, anotar e concluir passos, escrever páginas. Você conversa com ele, e ele ajusta o Nexo.
+          registrar o que aconteceu, criar tarefa, anotar e concluir passos, escrever páginas, começar e fechar o dia, bater o ponto. Você conversa com ele, e ele ajusta o Nexo.
         </p>
         <CampoSwitch className="mt-3" marcado={estado.ligado} aoMudar={(v) => !mudando && !estado.porVariavel && void ligar(v)}>
           <span className="text-[13px] font-medium">Deixar um agente de IA usar o Nexo</span>

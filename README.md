@@ -82,6 +82,33 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.44: o agente toca o dia com você
+
+Na 3.43 o agente de IA aprendeu a mexer nas tarefas. Agora ele alcança o **dia**: começa e fecha o dia com você, cuida do ponto e da rotina e sabe quem é quem.
+
+**O que dá para pedir**
+
+- **"Vamos planejar o dia."** Ele olha o que está desatualizado, o que ficou de ontem e a sua rotina, conversa com você e guarda o **plano de hoje**: as tarefas viram o foco de hoje e a tela Assistente mostra o plano, com "Dia começado às 9:02, por Devin". Se você combinou horário, ele reserva os blocos na rotina.
+- **"Aconteceu tal coisa, muda o plano."** Ele registra a novidade na tarefa e refaz o plano. O que já foi feito continua; o que não cabe mais sai do foco de hoje.
+- **"Fecha o dia."** Ele guarda o resumo, a **daily** pronta para colar e o que fica para o próximo dia de trabalho (sexta fecha para segunda).
+- **"Vamos revisar a semana."** Ele lê os fatos dos últimos sete dias e guarda a revisão: o que andou, o que emperrou e o que mudar. Ela aparece na tela Revisão e vira uma página.
+- **"Entrei às 8h10", "saí para almoçar", "tô saindo."** Ele bate o ponto e diz a hora prevista de sair e o saldo.
+- **"Reserva das 14h às 15h para a tarefa tal."** Vira um bloco na rotina, e ele avisa se o horário já está ocupado.
+- **"A Marina é tech lead do squad de Pagamentos e libera acesso ao repositório."** Ele cadastra a pessoa (ou completa o cadastro, sem apagar o que já estava) e monta times.
+
+**O que mudou para você, mesmo sem agente**
+
+- **O plano de hoje, o dia fechado e a revisão da semana agora ficam na pasta de dados** (arquivo `assistente.json`). Antes ficavam só no navegador: o plano feito num computador não aparecia no outro, e não entrava no backup. Agora vale em qualquer PC e entra no backup e no export. Nada do que você tinha se perde: o que estava no navegador continua valendo até você guardar de novo.
+
+**O que o agente continua sem fazer**
+
+- Não fecha o dia sozinho, e não refaz um dia que já foi fechado: você reabre na tela.
+- O plano e o fechamento dele **não mudam status, prazo nem prioridade** de tarefa.
+- No cadastro e na rotina ele só soma: não tira ninguém de um time, não arquiva pessoa, não remove bloco.
+- Como sempre, cada mudança fica em **Configurações > Agente > O que o agente fez**, com Desfazer.
+
+**Saiba**: agora o agente também lê o cadastro de pessoas e o seu ponto. Como tudo o que ele lê, isso vai para o serviço de IA dele.
+
 ## 3.43: um agente de IA pode usar o Nexo por você
 
 Até aqui a IA entrava no Nexo por copiar e colar no Copilot. Agora existe um segundo jeito: a **porta do agente**. Com ela ligada, um agente de IA que roda **nesta máquina** (Devin, Claude Code, Codex ou outro que rode comandos) lê as suas tarefas e mexe nelas enquanto você conversa com ele: "anota que a reunião de hoje decidiu tal coisa", "o que eu tenho para hoje?", "marca aquele passo como feito".

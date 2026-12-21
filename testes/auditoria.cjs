@@ -44,6 +44,10 @@ async function irAoCopilotDoDia(pg) {
   return tela;
 }
 
+// Desde a 3.44 o plano e o fechamento moram na pasta (assistente.json) e o navegador é espelho: para um estado posto
+// só no localStorage valer, a pasta tem que estar sem eles.
+const esvaziarAssistente = async (pg) => { const d = await (await pg.request.get(B + "/api/dados")).json(); if ((d.assistente?.items ?? []).length) await pg.request.put(B + "/api/assistente", { headers: { "Content-Type": "application/json" }, data: { items: [], revEsperada: d.assistente.rev } }); };
+
 // Do plano de hoje guardado, abre "Atualizar e replanejar" ou "Fechar o dia" (3.37) e leva até a etapa do Copilot.
 // Devolve a tela e o prompt, de onde saem a conferência e os códigos das tarefas.
 async function irAoCopilotComPlano(pg, plano, acao, momento) {
@@ -311,6 +315,7 @@ const AUDITORIA = () => {
         await pg.screenshot({ path: path.join(SAIDA, `aberto-${nome}-${tema === "dark" ? "escuro" : "claro"}.png`) });
       } catch (e) { achados = [`não abriu: ${String(e.message).split("\n")[0]}`]; }
       relatorio.push({ tela: "aberto: " + nome, tema: tema === "dark" ? "escuro" : "claro", achados: [...errosDaPagina, ...achados] });
+      await esvaziarAssistente(pg).catch(() => {});
       await pg.evaluate(() => { for (const k of ["nexo:assistente-dia", "nexo:planoDoDia", "nexo:fechamentoDoDia"]) localStorage.removeItem(k); }).catch(() => {});
     }
     await ctx.close();

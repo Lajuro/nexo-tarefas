@@ -683,7 +683,7 @@ export interface PlanoDoDia {
 }
 
 /** O plano como fica guardado: os itens que o usuário deixou marcados, na ordem do Copilot. */
-export function planoAplicado(l: LeituraDoDia, base: BaseDoDia, aplicados: readonly ItemDoPlanoLido[], agora = agoraISO()): PlanoDoDia {
+export function planoAplicado(l: Pick<LeituraDoDia, "resumo" | "alertas" | "depois">, base: Pick<BaseDoDia, "hoje">, aplicados: readonly ItemDoPlanoDoDia[], agora = agoraISO()): PlanoDoDia {
   return {
     v: 1, data: base.hoje, feitoEm: agora, resumo: l.resumo, alertas: l.alertas,
     itens: aplicados.map((i) => ({ tarefaId: i.tarefaId, oQue: i.oQue, porQue: i.porQue, inicio: i.inicio, fim: i.fim })),
@@ -703,7 +703,7 @@ export interface Replanejamento {
 }
 
 /** O que acontece com o plano que existia quando chega um plano novo para o resto do dia. */
-export function replanejamento(antes: PlanoDoDia | null, l: Pick<LeituraDoDia, "plano" | "depois">, tarefas: Tarefa[], hoje: string): Replanejamento {
+export function replanejamento(antes: PlanoDoDia | null, l: { plano: readonly Pick<ItemDoPlanoDoDia, "tarefaId">[]; depois: LeituraDoDia["depois"] }, tarefas: Tarefa[], hoje: string): Replanejamento {
   const feitas: ItemDoPlanoDoDia[] = [];
   const saem: SaidaDoPlano[] = [];
   // sem plano novo na resposta, ninguém sai: a resposta só trouxe atualizações
@@ -722,7 +722,8 @@ export function replanejamento(antes: PlanoDoDia | null, l: Pick<LeituraDoDia, "
  * para "fica para depois", com o motivo. A hora em que o dia começou continua a do plano de antes.
  */
 export function planoRefeito(
-  antes: PlanoDoDia | null, l: LeituraDoDia, base: BaseDoDia, novos: readonly ItemDoPlanoLido[], saem: readonly SaidaDoPlano[], tarefas: Tarefa[], agora = agoraISO(),
+  antes: PlanoDoDia | null, l: Pick<LeituraDoDia, "resumo" | "alertas" | "depois">, base: Pick<BaseDoDia, "hoje">, novos: readonly ItemDoPlanoDoDia[], saem: readonly Pick<SaidaDoPlano, "tarefaId" | "motivo">[],
+  tarefas: Tarefa[], agora = agoraISO(),
 ): PlanoDoDia {
   const novo = planoAplicado(l, base, novos, agora);
   if (!antes || antes.data !== base.hoje) return novo;
