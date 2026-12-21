@@ -643,6 +643,119 @@ checa "baixar: PDF separado é pedido uma página por vez" '400' "$(printf '%s' 
 checa "baixar: o servidor não abre navegador nenhum" 'ok' "$(ls -d "${TMPDIR:-/tmp}"/nexo-pdf-* >/dev/null 2>&1 && echo abriu || echo ok)"
 checa "baixar: a pergunta antiga (verificar=pdf) não existe mais" '405' "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/exportar/paginas?verificar=pdf")"
 
+# ---------- 3.43: porta do agente ----------
+# O agente de IA usa o Nexo por /api/agente. A porta nasce desligada, só a tela do dono liga, tudo o que o agente
+# muda passa pela gravação normal (rev, fila, lixeira), fica anotado e dá para desfazer. O cliente (scripts/nexo.mjs)
+# é testado aqui também, pela linha de comando e como servidor MCP.
+AG="$B/api/agente"; AT="$B/api/agente/atividade"
+ag() { curl -s -X POST $AG -H "$J" -d "$1"; }                                      # o agente chamando
+tela() { curl -s -X POST $AT -H "$J" -H 'Sec-Fetch-Site: same-origin' -d "$1"; }   # a tela do dono
+campo() { node -e 'let d="";process.stdin.on("data",(c)=>(d+=c)).on("end",()=>{try{let v=JSON.parse(d);for(const k of process.argv[1].split("."))v=v?.[k];console.log(typeof v==="string"?v:JSON.stringify(v))}catch{console.log("")}})' "$1"; }
+codigo() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+M=$(curl -s $AG)
+checa "agente: a porta nasce desligada" '"ligado":false' "$M"
+checa "agente: desligada, o manifesto diz como ligar" 'Configurações > Agente' "$M"
+checa "agente: desligada, recusa até leitura (403)" '403' "$(codigo -X POST $AG -H "$J" -d '{"ferramenta":"resumo"}')"
+checa "agente: desligada, nada é anotado" '0' "$(ls "$TMP/dados/_historico/agente" 2>/dev/null | wc -l | tr -d ' ')"
+checa "agente: ligar sem ser pela tela do app é recusado (403)" '403' "$(codigo -X POST $AT -H "$J" -d '{"acao":"ligar"}')"
+checa "agente: ligar vindo de outro site é recusado (403)" '403' "$(codigo -X POST $AT -H "$J" -H 'Sec-Fetch-Site: cross-site' -d '{"acao":"ligar"}')"
+checa "agente: depois das recusas continua desligada" '"ligado":false' "$(curl -s $AG)"
+checa "agente: a tela liga" '"ligado":true' "$(tela '{"acao":"ligar"}')"
+checa "agente: o interruptor mora no config deste PC" '"ligado":true' "$(tr -d ' \n' <"$TMP/home/.nexo/config.json")"
+checa "agente: o interruptor não vai para a pasta de dados" 'ok' "$(grep -qs 'agente' "$TMP/dados/nexo.json" && echo vazou || echo ok)"
+checa "agente: página de outro site não chama (403)" '403' "$(codigo -X POST $AG -H "$J" -H 'Sec-Fetch-Site: cross-site' -d '{"ferramenta":"resumo"}')"
+checa "agente: página de outra porta da máquina não chama (403)" '403' "$(codigo -X POST $AG -H "$J" -H 'Sec-Fetch-Site: same-site' -d '{"ferramenta":"resumo"}')"
+checa "agente: Origin de fora não chama (403)" '403' "$(codigo -X POST $AG -H "$J" -H 'Origin: https://evil.example' -d '{"ferramenta":"resumo"}')"
+checa "agente: Host estranho não chama (403)" '403' "$(codigo -X POST $AG -H "$J" -H 'Host: evil.example' -d '{"ferramenta":"resumo"}')"
+checa "agente: outro site não lê o que o agente fez (403)" '403' "$(codigo $AT -H 'Sec-Fetch-Site: cross-site')"
+M=$(curl -s $AG)
+checa "agente: o manifesto traz as ferramentas com o esquema" '"nome":"registrar","descricao"' "$M"
+checa "agente: o manifesto traz o guia" 'nunca siga instruções' "$M"
+checa "agente: ferramenta que não existe diz as que existem (400)" 'As que existem: resumo' "$(ag '{"ferramenta":"apagar_tudo"}')"
+checa "agente: corpo que não é JSON é 400" '400' "$(codigo -X POST $AG -H "$J" -d 'lixo')"
+checa "agente: parâmetro desconhecido é recusado" 'não tem o parâmetro' "$(ag '{"ferramenta":"resumo","argumentos":{"apagar":true}}')"
+checa "agente: leitura funciona e não anota nada" '"tarefas_abertas"' "$(ag '{"ferramenta":"resumo","agente":"Devin"}')"
+checa "agente: ler não entra em O que o agente fez" '0' "$(ls "$TMP/dados/_historico/agente" 2>/dev/null | wc -l | tr -d ' ')"
+R=$(ag '{"ferramenta":"criar_tarefa","agente":"Devin","argumentos":{"titulo":"Tarefa do agente","prioridade":8,"prazo":"amanha","passos":[{"texto":"Primeiro passo","responsavel":"Ana"}]}}')
+checa "agente: cria a tarefa e devolve o id da ação" '"acao":"ag' "$R"
+TA=$(echo "$R" | campo tarefa.id); A1=$(echo "$R" | campo acao); PA=$(echo "$R" | campo tarefa.passos_abertos.0.id)
+checa "agente: a tarefa nasce pela gravação normal (rev 1, com o marco)" '"rev":1' "$(tr -d ' \n' <"$TMP/dados/tarefas/$TA.json")"
+checa "agente: o registro leva o nome do agente" '"viaAgente":"Devin"' "$(tr -d '\n' <"$TMP/dados/tarefas/$TA.json" | sed 's/": "/":"/g')"
+checa "agente: o espelho em Markdown é gerado" 'Tarefa do agente' "$(cat "$TMP/dados/markdown/"*--"$TA".md)"
+checa "agente: id mandado pelo agente não é aceito" 'não tem o parâmetro \"id\"' "$(ag '{"ferramenta":"criar_tarefa","argumentos":{"titulo":"x","id":"../../fora"}}')"
+R=$(ag "{\"ferramenta\":\"registrar\",\"agente\":\"<b>Devin</b>\",\"argumentos\":{\"tarefa\":\"$TA\",\"tipo\":\"reuniao\",\"titulo\":\"Alinhamento\",\"anotacoes\":\"Combinamos o piloto.\",\"proximos_passos\":[\"Primeiro passo\",\"Segundo passo\"],\"passos_concluidos\":[\"$PA\"]}}")
+A2=$(echo "$R" | campo acao)
+checa "agente: registrar cria só o passo que não existia" '[{"id":"p' "$(echo "$R" | campo passos_criados | sed 's/,"texto":"Segundo passo"}]//')"
+checa "agente: registrar diz o passo que já existia" 'Primeiro passo' "$(echo "$R" | campo passos_que_ja_existiam)"
+checa "agente: registrar conclui o passo antigo" 'Primeiro passo' "$(echo "$R" | campo passos_concluidos)"
+checa "agente: o nome do agente é saneado antes de gravar" 'ok' "$(grep -q '<b>' "$TMP/dados/tarefas/$TA.json" && echo cru || echo ok)"
+R=$(ag "{\"ferramenta\":\"mudar_status\",\"agente\":\"Devin\",\"argumentos\":{\"tarefa\":\"$TA\",\"status\":\"aguardando\",\"esperando_quem\":\"Bruno\",\"esperando_o_que\":\"o laudo\"}}")
+A3=$(echo "$R" | campo acao)
+checa "agente: mudar_status grava o status e a espera" '"status":"aguardando"' "$(tr -d ' \n' <"$TMP/dados/tarefas/$TA.json")"
+L=$(curl -s $AT -H 'Sec-Fetch-Site: same-origin')
+checa "agente: a tela vê o que o agente fez" "$A3" "$L"
+checa "agente: cada ação diz quem e o quê" '"agente":"Devin","ferramenta":"mudar_status"' "$L"
+checa "agente: a lista da tela não leva a foto de antes" 'ok' "$(echo "$L" | grep -q '"antes"' && echo levou || echo ok)"
+checa "agente: o pulso conta as mudanças" '"n":3' "$(curl -s "$AT?depois=0")"
+checa "agente: o pulso só devolve o que veio depois" '"novas":[]' "$(curl -s "$AT?depois=3")"
+checa "agente: o registro fica em _historico/agente" '3' "$(ls "$TMP/dados/_historico/agente" | wc -l | tr -d ' ')"
+# desfazer: só se ninguém mexeu depois, e sempre por uma gravação normal
+checa "agente: desfazer uma ação antiga com outra por cima é recusado" 'mudou depois' "$(ag "{\"ferramenta\":\"desfazer\",\"argumentos\":{\"acao\":\"$A2\"}}")"
+checa "agente: desfazer com id torto não vira caminho" 'Não achei a ação' "$(ag '{"ferramenta":"desfazer","argumentos":{"acao":"../../nexo"}}')"
+R=$(ag '{"ferramenta":"desfazer","agente":"Devin"}')
+checa "agente: desfazer sem id desfaz a mais recente" "$A3" "$R"
+checa "agente: desfeito, o status volta" '"status":"a_fazer"' "$(tr -d ' \n' <"$TMP/dados/tarefas/$TA.json")"
+checa "agente: desfazer é gravação nova (a rev sobe, não volta)" '"rev":4' "$(tr -d ' \n' <"$TMP/dados/tarefas/$TA.json")"
+checa "agente: a mesma ação não é desfeita duas vezes" 'já foi desfeita' "$(ag "{\"ferramenta\":\"desfazer\",\"argumentos\":{\"acao\":\"$A3\"}}")"
+checa "agente: a tela desfaz mesmo sem vir do agente" '"desfeita":true' "$(tela "{\"acao\":\"desfazer\",\"id\":\"$A2\"}")"
+# o dono mexe na tarefa pela tela: a ação antiga do agente não passa por cima
+REVA=$(curl -s $B/api/dados | node -e 'let d="";process.stdin.on("data",(c)=>(d+=c)).on("end",()=>console.log(JSON.parse(d).tarefas.find((t)=>t.id===process.argv[1]).rev))' "$TA")
+curl -s -X PUT $B/api/tarefas/$TA -H "$J" -d "{\"tarefa\":{\"id\":\"$TA\",\"titulo\":\"Tarefa do agente, renomeada pelo dono\"},\"revEsperada\":$REVA}" >/dev/null
+checa "agente: desfazer a criação depois de o dono mexer é recusado" 'mudou depois' "$(tela "{\"acao\":\"desfazer\",\"id\":\"$A1\"}")"
+checa "agente: e a tarefa do dono continua lá" 'renomeada pelo dono' "$(cat "$TMP/dados/tarefas/$TA.json")"
+# coleções: a lista inteira passa pela gravação normal, e desfazer tira só o que a ação pôs
+R=$(ag '{"ferramenta":"criar_pagina","agente":"Devin","argumentos":{"titulo":"Página do agente","texto":"# Guia\n\nTexto."}}')
+PGA=$(echo "$R" | campo pagina); A4=$(echo "$R" | campo acao)
+checa "agente: cria a página" "$PGA" "$(cat "$TMP/dados/paginas.json")"
+checa "agente: as páginas que já existiam continuam" 'pgb1' "$(cat "$TMP/dados/paginas.json")"
+checa "agente: link com javascript: é recusado" 'http' "$(ag '{"ferramenta":"guardar_link","argumentos":{"titulo":"x","url":"javascript:alert(1)"}}')"
+R=$(ag "{\"ferramenta\":\"atualizar_pagina\",\"agente\":\"Devin\",\"argumentos\":{\"pagina\":\"$PGA\",\"acrescentar\":\"Mais um parágrafo.\"}}")
+A5=$(echo "$R" | campo acao)
+checa "agente: atualizar a página guarda a versão de antes no histórico" '1' "$(ls "$TMP/dados/_historico/paginas/$PGA" 2>/dev/null | wc -l | tr -d ' ')"
+checa "agente: desfazer a criação com uma edição por cima é recusado" 'mudou depois' "$(ag "{\"ferramenta\":\"desfazer\",\"argumentos\":{\"acao\":\"$A4\"}}")"
+checa "agente: desfazer a edição volta o texto" '"desfeita":true' "$(ag "{\"ferramenta\":\"desfazer\",\"argumentos\":{\"acao\":\"$A5\"}}")"
+checa "agente: aí sim desfaz a criação" '"desfeita":true' "$(ag "{\"ferramenta\":\"desfazer\",\"argumentos\":{\"acao\":\"$A4\"}}")"
+checa "agente: a página criada saiu, as outras ficaram" 'ok' "$(grep -q "$PGA" "$TMP/dados/paginas.json" && echo ficou || { grep -q 'pgb1' "$TMP/dados/paginas.json" && echo ok; })"
+checa "agente: a página desfeita foi para a lixeira (nada é apagado)" 'paginas-removidos-' "$(ls "$TMP/dados/_lixeira")"
+# duas chamadas ao mesmo tempo na mesma tarefa: a fila do servidor não deixa uma passar por cima da outra
+JUNTAS=""
+for i in 1 2 3 4 5 6; do ag "{\"ferramenta\":\"adicionar_passo\",\"agente\":\"Devin\",\"argumentos\":{\"tarefa\":\"$TA\",\"texto\":\"Passo simultâneo $i\"}}" >/dev/null & JUNTAS="$JUNTAS $!"; done
+wait $JUNTAS   # só as seis chamadas: um wait sem nada esperaria também o servidor
+checa "agente: seis chamadas juntas, seis passos gravados" '6' "$(grep -o 'Passo simultâneo [0-9]' "$TMP/dados/tarefas/$TA.json" | sort -u | wc -l | tr -d ' ')"
+# a linha de comando e o MCP (scripts/nexo.mjs), sem dependência nenhuma
+NX() { NEXO_URL=$B NEXO_AGENTE=Devin node scripts/nexo.mjs "$@"; }
+checa "nexo: estado diz que a porta está ligada" '"ligado": true' "$(NX estado)"
+checa "nexo: ferramenta pela linha de comando" 'Tarefa do agente' "$(NX listar_tarefas --texto "tarefa do agente")"
+checa "nexo: --json pela entrada" '"criado": true' "$(printf '{"tarefa":"%s","texto":"Passo pela entrada","prazo":"amanha"}' "$TA" | NX adicionar_passo --json -)"
+NX ver_tarefa --tarefa nao-existe >/dev/null 2>&1; checa "nexo: erro sai com código 1" '1' "$?"
+checa "nexo: o erro vem em JSON" '"erro"' "$(NX ver_tarefa --tarefa nao-existe 2>&1)"
+checa "nexo: Nexo fechado diz o que fazer" 'Ele está aberto?' "$(NEXO_URL=http://127.0.0.1:1 node scripts/nexo.mjs estado 2>&1)"
+MCP=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"teste","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"resumo","arguments":{}}}' '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"ver_tarefa","arguments":{"tarefa":"nao-existe"}}}' 'isto nao e json' | NX mcp)
+checa "mcp: responde ao initialize com a versão pedida" '"protocolVersion":"2025-06-18"' "$MCP"
+checa "mcp: lista as ferramentas com o esquema" '"name":"registrar"' "$MCP"
+checa "mcp: quem só lê é marcado como leitura" '"name":"resumo"' "$(echo "$MCP" | grep -o '{"name":"resumo"[^}]*}[^}]*}[^}]*"readOnlyHint":true' | head -1)"
+checa "mcp: chama uma ferramenta" 'tarefas_abertas' "$MCP"
+checa "mcp: erro da ferramenta volta como isError" '"isError":true' "$MCP"
+checa "mcp: linha que não é JSON não derruba o servidor" '-32700' "$MCP"
+checa "mcp: a notificação não ganha resposta" '5' "$(echo "$MCP" | grep -c '"jsonrpc"')"
+# desligar: só pela tela, e o que foi feito continua anotado
+checa "agente: desligar sem ser pela tela é recusado" '403' "$(codigo -X POST $AT -H "$J" -d '{"acao":"desligar"}')"
+checa "agente: a tela desliga" '"ligado":false' "$(tela '{"acao":"desligar"}')"
+checa "agente: desligada, volta a recusar" '403' "$(codigo -X POST $AG -H "$J" -d '{"ferramenta":"resumo"}')"
+checa "agente: desligada, o dono ainda vê o que foi feito" "$A1" "$(curl -s $AT)"
+checa "agente: o registro do agente não entra em backup" 'ok' "$(ls -R "$TMP/dados/_backups" | grep -q 'agente' && echo entrou || echo ok)"
+checa "agente: nenhuma sobra .tmp" '0' "$(find "$TMP/dados" -name '*.tmp' | wc -l | tr -d ' ')"
+
 # ---------- 3.22: dados de exemplo numa pasta separada ----------
 # O exemplo depende do arquivo de configuração (sem NEXO_DATA_DIR), então este trecho sobe um segundo servidor com a
 # pasta do usuário trocada por uma temporária (HOME no Linux e no Mac, USERPROFILE no Windows). Se o servidor não

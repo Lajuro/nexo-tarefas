@@ -42,7 +42,8 @@
 // no lugar, passo solto, descartar e restaurar, e o panorama que liga cada item ao passo pelo código), as da 3.36 (Assistente: o que mudou,
 // nada mudou, o prompt do dia, a prévia com atualizações e plano, o plano de hoje e o horário que vira bloco da rotina), as da 3.37 (os outros
 // dois momentos do dia: "Aconteceu uma coisa" com o resto do dia refeito, fechar o dia com a daily e a manhã seguinte), as da 3.38 (o hábito: dia começado
-// e fechado com e sem o Copilot, o "em dia", a sequência e a conquista; e revisar a semana com o Copilot, com a sugestão que vira passo e a página) e tema escuro (pelo menu "Mais").
+// e fechado com e sem o Copilot, o "em dia", a sequência e a conquista; e revisar a semana com o Copilot, com a sugestão que vira passo e a página), as da 3.43
+// (porta do agente: ligar na tela, o agente cria e registra pela API, a tela aberta vê chegar, o registro assinado, desfazer pelo aviso e desligar) e tema escuro (pelo menu "Mais").
 
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -2742,6 +2743,8 @@ async function main() {
     await pg.locator("[data-slot=criar-categoria]").click();
     await ateOsDados((d) => cat(d, "Lote novo") && ids.every((id) => tarefa(d, id).categoriaId === cat(d, "Lote novo").id), "a categoria criada na barra de lote não foi para as duas tarefas");
     await aviso("2 tarefas em Lote novo").waitFor();
+    // o balão da categoria ainda está saindo de cena: um Esc cedo demais fecha o balão, não a seleção (falhou assim na 3.40 e na 3.43)
+    await semBalao();
     await pg.keyboard.press("Escape");
     await pg.locator("[data-slot=barra-lote]").waitFor({ state: "detached" });
     // e a categoria também muda pelo botão direito da tarefa
@@ -5385,6 +5388,70 @@ async function main() {
     await pg.locator("[data-acao=esquecer-revisao]").click();
     await pg.locator("[data-slot=revisao-guardada][data-vazia]").waitFor();
     await limpar();
+  });
+
+  // ---------- 3.43: porta do agente ----------
+  await etapa("3.43: porta do agente (ligar na tela, o agente muda, a tela aberta vê chegar, registro assinado, desfazer, desligar)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const agente = (ferramenta, argumentos) => pg.request.post(`${B}/api/agente`, { headers: J, data: { ferramenta, argumentos, agente: "Devin" } });
+    await pg.goto(`${B}/configuracoes?aba=agente`);
+    const painel = pg.locator("[data-slot=painel-agente]");
+    await painel.waitFor();
+    afirmar((await painel.getAttribute("data-ligado")) === "nao", "a porta do agente devia começar desligada");
+    afirmar((await painel.locator("[data-slot=como-ligar-o-agente]").count()) === 0, "o texto para o agente aparece com a porta desligada");
+    afirmar((await agente("resumo", {})).status() === 403, "com a porta desligada o agente conseguiu ler");
+
+    // ligar: só aqui, na tela
+    await painel.getByRole("switch").click();
+    await pg.locator("[data-slot=painel-agente][data-ligado=sim]").waitFor();
+    const instrucoes = await painel.locator("[data-slot=como-ligar-o-agente]").innerText();
+    afirmar(instrucoes.includes("docs/agente.md") && instrucoes.includes("scripts/nexo.mjs"), "o texto para colar no agente não diz onde está o guia nem como chamar");
+
+    // o agente cria uma tarefa: a tela aberta fica sabendo sem F5, com o aviso e a linha em "O que o agente fez"
+    let r = await agente("criar_tarefa", { titulo: "Tarefa criada pelo agente", prioridade: 7, passos: [{ texto: "Passo do agente", responsavel: "Ana" }] });
+    afirmar(r.ok(), "o agente não conseguiu criar a tarefa");
+    const ID = (await r.json()).tarefa.id;
+    await pg.locator("[data-sonner-toast]", { hasText: 'Devin: Criou a tarefa "Tarefa criada pelo agente"' }).waitFor({ timeout: 15000 });
+    await painel.locator("[data-slot=acao-do-agente]", { hasText: 'Criou a tarefa "Tarefa criada pelo agente"' }).waitFor();
+    afirmar((await dados()).tarefas.some((t) => t.id === ID && t.rev === 1 && t.registros[0].tipo === "marco"), "a tarefa do agente não nasceu pela gravação normal");
+
+    // na tarefa aberta, o registro do agente chega sozinho, assinado, e o aviso desfaz
+    await pg.goto(`${B}/tarefas/${ID}`);
+    await pg.getByRole("heading", { name: "Tarefa criada pelo agente" }).waitFor();
+    await pg.waitForTimeout(2500); // a tela pega a batida de agora antes de o agente mexer de novo
+    r = await agente("registrar", { tarefa: ID, tipo: "reuniao", titulo: "Reunião contada ao agente", anotacoes: "<img src=x onerror=alert(1)> combinamos o piloto", proximos_passos: ["Passo do agente", "Marcar o treinamento"] });
+    afirmar(r.ok(), "o agente não conseguiu registrar");
+    const resposta = await r.json();
+    afirmar(resposta.passos_criados.length === 1 && resposta.passos_que_ja_existiam[0] === "Passo do agente", "o passo que já estava em aberto foi criado de novo");
+    const registro = pg.locator("[data-slot=registro]", { hasText: "Reunião contada ao agente" });
+    await registro.waitFor({ timeout: 15000 });
+    await registro.locator("[data-slot=registro-agente]", { hasText: "Escrito por Devin" }).waitFor();
+    afirmar((await registro.locator("img").count()) === 0, "HTML mandado pelo agente virou imagem na linha do tempo");
+    const aviso = pg.locator("[data-sonner-toast]", { hasText: 'Devin: Registrou "Reunião contada ao agente"' });
+    await aviso.waitFor();
+    await aviso.getByRole("button", { name: "Desfazer" }).click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Desfeito. Ficou como estava antes do agente." }).waitFor();
+    await registro.waitFor({ state: "detached" });
+    await ateOsDados((d) => { const t = d.tarefas.find((x) => x.id === ID); return !t.registros.some((x) => x.titulo === "Reunião contada ao agente"); }, "o registro do agente continuou depois de desfazer");
+
+    // o dono mexe na tarefa: a ação antiga do agente não passa por cima
+    r = await agente("mudar_status", { tarefa: ID, status: "em_andamento" });
+    const acao = (await r.json()).acao;
+    await pg.locator("[data-slot=registro]", { hasText: "Em andamento" }).first().waitFor({ timeout: 15000 });
+    await pg.locator("[data-slot=seletor-status]").first().click();
+    await pg.getByRole("menuitemradio", { name: "Bloqueada" }).click();
+    await ateOsDados((d) => d.tarefas.find((x) => x.id === ID).status === "bloqueada", "o status escolhido pelo dono não foi gravado");
+    r = await pg.request.post(`${B}/api/agente/atividade`, { headers: J, data: { acao: "desfazer", id: acao } });
+    afirmar(r.status() === 400 && (await r.json()).erro.includes("mudou depois"), "desfazer passou por cima da mudança do dono");
+    afirmar((await dados()).tarefas.find((x) => x.id === ID).status === "bloqueada", "o status do dono foi perdido");
+
+    // a lista mostra o que foi desfeito, e desligar fecha a porta
+    await pg.goto(`${B}/configuracoes?aba=agente`);
+    await painel.locator("[data-slot=acao-do-agente][data-desfeita=sim]", { hasText: "Reunião contada ao agente" }).waitFor();
+    await painel.getByRole("switch").click();
+    await pg.locator("[data-slot=painel-agente][data-ligado=nao]").waitFor();
+    afirmar((await agente("resumo", {})).status() === 403, "com a porta desligada de novo o agente conseguiu ler");
+    afirmar((await painel.locator("[data-slot=acao-do-agente]").count()) >= 3, "desligar a porta escondeu o que o agente fez");
   });
 
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {

@@ -284,7 +284,8 @@ teste("revisão como página: uma por semana dentro de \"Revisões da semana\", 
   assert.equal(b.items[0].criadaEm, "2026-12-14T20:00:00.000Z");
   assert.equal(b.items[0].atualizadaEm, "2026-12-14T21:00:00.000Z");
   // outra semana: página nova na mesma mãe; mãe arquivada ou que virou filha não serve
-  const c = R.paginasComARevisao(b.items, { ...g, de: "2026-12-15", ate: "2026-12-21" }, tarefas, { mae: "pgmae3", pagina: "pg3" });
+  // (o período é relativo a hoje: com datas fixas, o teste falhava no dia em que elas eram a semana de verdade, 21/12/2026)
+  const c = R.paginasComARevisao(b.items, { ...g, de: dia(-27), ate: dia(-21) }, tarefas, { mae: "pgmae3", pagina: "pg3" });
   assert.deepEqual(c.items.slice(0, 2).map((p) => [p.id, p.paiId]), [["pg3", "pgmae"], ["pg1", "pgmae"]]);
   const arquivada = b.items.map((p) => (p.id === "pgmae" ? { ...p, arquivadaEm: "2026-12-15T10:00:00.000Z" } : p));
   const d = R.paginasComARevisao(arquivada, g, tarefas, { mae: "pgmae4", pagina: "pg4" });

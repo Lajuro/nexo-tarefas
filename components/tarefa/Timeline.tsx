@@ -13,7 +13,7 @@ import Link from "next/link";
 import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowRightLeft, BookMarked, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CodeXml, Ellipsis, ExternalLink, Gavel,
+  ArrowRightLeft, BookMarked, Bot, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CodeXml, Ellipsis, ExternalLink, Gavel,
   ImageIcon, Link2, ListChecks, type LucideIcon, MessagesSquare, NotebookPen, OctagonAlert, Paperclip, PenTool, Pencil, Plus, Sparkles, Table2, Timer, Trash2, Workflow,
 } from "lucide-react";
 import { pedirMoverRegistro } from "@/components/MoverEJuntar";
@@ -395,6 +395,14 @@ function CardRegistro({
                   className="-ml-1.5 inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none sem-selecao hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
                   <MessagesSquare className="size-3.5" /> Veio de uma conversa com o Copilot: abrir a conversa
                 </Link>
+              </div>
+            )}
+
+            {r.viaAgente && (
+              <div className="mt-2.5 px-4">
+                <span data-slot="registro-agente" className="inline-flex h-6 items-center gap-1.5 text-xs font-medium text-muted-foreground sem-selecao">
+                  <Bot className="size-3.5" /> Escrito por {r.viaAgente}, pela porta do agente
+                </span>
               </div>
             )}
 

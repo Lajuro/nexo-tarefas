@@ -82,6 +82,34 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.43: um agente de IA pode usar o Nexo por você
+
+Até aqui a IA entrava no Nexo por copiar e colar no Copilot. Agora existe um segundo jeito: a **porta do agente**. Com ela ligada, um agente de IA que roda **nesta máquina** (Devin, Claude Code, Codex ou outro que rode comandos) lê as suas tarefas e mexe nelas enquanto você conversa com ele: "anota que a reunião de hoje decidiu tal coisa", "o que eu tenho para hoje?", "marca aquele passo como feito".
+
+**Como ligar**
+
+1. Abra o Nexo (`npm start`) e vá em **Configurações > Agente**.
+2. Ligue **Deixar um agente de IA usar o Nexo**. A porta nasce desligada e só você liga, na tela.
+3. Copie o texto de **Cole isto na conversa com o agente** e cole na conversa. Ele diz onde está a pasta do Nexo, o guia (`docs/agente.md`) e como chamar.
+
+O agente usa o Nexo por comandos (`node scripts/nexo.mjs resumo`, `node scripts/nexo.mjs registrar ...`) ou, se ele fala MCP, pelo mesmo arquivo (`node scripts/nexo.mjs mcp`; a configuração pronta está na aba).
+
+**O que ele faz**: lê o resumo do dia, as tarefas, as pendências e as páginas; registra reunião, atividade, decisão e impedimento na tarefa certa; cria e atualiza tarefa; muda o status; anota, conclui, edita e descarta passos; mexe no checklist; põe a tarefa no foco de hoje; guarda o panorama; cria categoria, página, folha, link e assunto para falar.
+
+**O que ele não faz**: não apaga nada e não mexe em backup, lixeira, importação, pasta de dados nem configuração. Não há comando para isso.
+
+**O que fica com você**
+
+- **Tudo o que ele muda fica anotado** em Configurações > Agente > O que o agente fez, com a hora, o nome do agente e um **Desfazer** em cada linha. Desfazer só vale se ninguém mexeu na mesma coisa depois.
+- **Você vê a mudança chegar.** Com o Nexo aberto, em poucos segundos aparece um aviso ("Devin: Registrou ...") com Desfazer, e a tela se atualiza sozinha.
+- **O registro do agente é assinado.** Na linha do tempo, ele aparece como "Escrito por Devin, pela porta do agente".
+
+**Antes de ligar, saiba**
+
+- **O que o agente lê sai do Nexo e vai para o serviço de IA dele.** O Nexo continua sem falar com a internet; quem leva os dados é o agente. Ligue só se isso é permitido para os seus dados de trabalho.
+- **O agente precisa rodar na mesma máquina do Nexo.** O Nexo só atende em `127.0.0.1`, de propósito. Um agente que roda na nuvem, em outra máquina, não alcança o Nexo do seu PC.
+- A porta vale só neste PC: ligar aqui não liga em outro computador que use a mesma pasta do OneDrive.
+
 ## 3.42: concluir um passo agora dá para ver
 
 O gesto mais comum do app ganhou resposta. Antes, ao marcar um passo na tarefa ou no foco de hoje, a linha sumia junto com o clique.

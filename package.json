@@ -1,6 +1,6 @@
 {
   "name": "nexo-tarefas",
-  "version": "3.42.0",
+  "version": "3.43.0",
   "private": true,
   "description": "Nexo: cérebro de tarefas offline-first",
   "scripts": {
@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node testes/rodar-testes.mjs",
     "test:api": "bash testes/api.sh",
-    "test:copia": "bash testes/copia.test.sh"
+    "test:copia": "bash testes/copia.test.sh",
+    "nexo": "node scripts/nexo.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

@@ -1,13 +1,14 @@
 "use client";
 
-// Configurações em três abas (3.28), porque eram 16 painéis numa página só:
+// Configurações em abas (três na 3.28, porque eram 16 painéis numa página só; a do agente é da 3.43):
 //   /configuracoes               Dados: pasta, proteção (backups, export, cópia extra), saúde e lixeira
 //   /configuracoes?aba=trabalho  como o Nexo te ajuda: modelos, rotina, avisos, seus nomes e o Copilot
 //   /configuracoes?aba=aparencia aparência, conquistas e atalhos
+//   /configuracoes?aba=agente    a porta do agente: ligar, como dizer ao agente, e o que ele fez
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { Briefcase, Database, Palette } from "lucide-react";
+import { Bot, Briefcase, Database, Palette } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Pagina } from "@/components/comum";
 import { Segmentado } from "@/components/ui/controles";
@@ -16,6 +17,7 @@ import { abrirNovaTarefa } from "@/components/Shell";
 import { ItemLixeira, PainelLixeira, PainelPasta, PainelProtecao, PainelSaude } from "@/components/configuracoes/dados";
 import { PainelAparencia, PainelAtalhos, PainelCopilot, PainelJogo, PainelQuemSouEu, PainelRotina, PainelSobre } from "@/components/configuracoes/preferencias";
 import { PainelNotificacoes } from "@/components/configuracoes/Notificacoes";
+import { PainelAgente } from "@/components/agente/PainelAgente";
 
 async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { cache: "no-store", ...init });
@@ -24,12 +26,13 @@ async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   return j as T;
 }
 
-const ABAS = ["dados", "trabalho", "aparencia"] as const;
+const ABAS = ["dados", "trabalho", "aparencia", "agente"] as const;
 type Aba = (typeof ABAS)[number];
 const DESCRICAO: Record<Aba, string> = {
   dados: "Onde seus dados moram, como eles são protegidos e como voltar atrás.",
   trabalho: "Como o Nexo te ajuda no dia: modelos de tarefa, rotina e lembretes, avisos, seus nomes e o Copilot.",
   aparencia: "Como o Nexo se parece, as conquistas e os atalhos de teclado.",
+  agente: "Deixar um agente de IA usar o Nexo por você, e ver (e desfazer) o que ele fez.",
 };
 
 export default function Configuracoes() {
@@ -102,6 +105,7 @@ function Conteudo() {
         { valor: "dados", icone: <Database />, rotulo: "Dados" },
         { valor: "trabalho", icone: <Briefcase />, rotulo: "Trabalho" },
         { valor: "aparencia", icone: <Palette />, rotulo: "Aparência" },
+        { valor: "agente", icone: <Bot />, rotulo: "Agente" },
       ]}
     />
   );
@@ -147,6 +151,7 @@ function Conteudo() {
             </div>
           </div>
         )}
+        {aba === "agente" && <PainelAgente />}
         <div className="mt-4">
           <PainelSobre />
         </div>

@@ -96,6 +96,8 @@ export interface Registro {
   duracaoMin?: number;
   /** Conversa com o Copilot de onde este registro nasceu (3.33). Só existe quando há. */
   conversaId?: string;
+  /** Nome do agente de IA que escreveu este registro pela porta do agente (3.43). Só existe quando foi um agente. */
+  viaAgente?: string;
   alteracoes?: {
     status?: Alteracao<string>;
     prioridade?: Alteracao<number>;
@@ -1020,6 +1022,11 @@ export function normalizarPassoDescartado(p: Partial<PassoDescartado>): PassoDes
   return { ...normalizarPasso(resto), feito: false, feitoEm: null, descartadoEm: str(p.descartadoEm) || agoraISO(), ...(movidoPara ? { movidoPara } : {}) };
 }
 
+/** O nome com que um agente de IA se apresenta (3.43): uma linha, até 40 caracteres, sem nada que vire marcação. */
+export function nomeDoAgente(v: unknown): string {
+  return (typeof v === "string" ? v : "").replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
 export function normalizarRegistro(r: Partial<Registro>): Registro {
   const tipo = TIPOS_REGISTRO.some((t) => t.id === r.tipo) ? (r.tipo as TipoRegistro) : "nota";
   const juntados = Array.isArray(r.passosJuntados) ? r.passosJuntados.filter((p) => p && typeof p === "object").map(normalizarPassoJuntado) : [];
@@ -1052,6 +1059,10 @@ export function normalizarRegistro(r: Partial<Registro>): Registro {
   // a conversa de onde veio (3.33): o mesmo cuidado, e só um id que serve (ele vira parte de um endereço)
   if (typeof r.conversaId === "string" && ID_VALIDO.test(r.conversaId)) registro.conversaId = r.conversaId;
   else delete registro.conversaId;
+  // quem escreveu foi um agente (3.43): só o nome, curto, e só quando há
+  const agente = nomeDoAgente(r.viaAgente);
+  if (agente) registro.viaAgente = agente;
+  else delete registro.viaAgente;
   return registro;
 }
 

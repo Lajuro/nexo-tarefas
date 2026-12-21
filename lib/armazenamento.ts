@@ -1363,6 +1363,103 @@ async function copiarParaFora(): Promise<UltimaCopiaExtra | null> {
   return ultima;
 }
 
+// ---------- porta do agente (3.43) ----------
+// O interruptor mora em ~/.nexo/config.json (é deste PC, como a cópia extra), e o registro do que o agente fez
+// mora na pasta de dados, em _historico/agente/: um arquivo por ação, com a foto do que havia antes. É a rede
+// para desfazer; como o histórico das páginas, não entra nos backups.
+
+export interface MudancaDoAgente {
+  tipo: "tarefa" | "colecao";
+  id: string;
+  colecao?: NomeColecao;
+  /** Como estava antes (null = não existia). */
+  antes: unknown;
+  /** Tarefa: a revisão que a ação gravou. Só desfaz se ainda for a de agora (ou se o conteúdo for o mesmo, pela marca). */
+  revDepois?: number;
+  /** Tarefa: resumo do conteúdo que a ação deixou (sem a revisão e a data de gravação). */
+  marcaDepois?: string;
+  /** Item de coleção: como a ação o deixou. Só desfaz se ainda estiver assim. */
+  depois?: unknown;
+}
+
+export interface AcaoDoAgente {
+  id: string;
+  em: string;
+  agente: string;
+  ferramenta: string;
+  resumo: string;
+  alvo?: { tarefaId?: string; rota?: string };
+  mudancas: MudancaDoAgente[];
+  desfeitaEm?: string | null;
+  desfeitaPor?: string | null;
+}
+
+export interface EstadoDoAgente { ligado: boolean; desde: string | null; porVariavel: boolean }
+
+const MAX_ACOES_DO_AGENTE = 200;
+const ARQUIVO_DE_ACAO = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-([a-zA-Z0-9_-]{1,80})\.json$/;
+
+/** O agente só mexe com o interruptor ligado (Configurações > Agente) ou com NEXO_AGENTE_LIGADO=1 no servidor. */
+export async function estadoDoAgente(): Promise<EstadoDoAgente> {
+  if (/^(1|true|sim)$/i.test(process.env.NEXO_AGENTE_LIGADO || "")) return { ligado: true, desde: null, porVariavel: true };
+  const a = (await lerConfig()).agente;
+  const o = a && typeof a === "object" ? (a as { ligado?: unknown; desde?: unknown }) : {};
+  return { ligado: o.ligado === true, desde: typeof o.desde === "string" ? o.desde : null, porVariavel: false };
+}
+
+async function definirAgenteSemFila(ligado: boolean): Promise<EstadoDoAgente> {
+  const cfg = await lerConfig();
+  await fs.mkdir(CONFIG_DIR, { recursive: true });
+  const { agente: _a, ...resto } = cfg;
+  await escreverAtomico(CONFIG_FILE, JSON.stringify(ligado ? { ...resto, agente: { ligado: true, desde: agoraISO() } } : resto, null, 2));
+  return estadoDoAgente();
+}
+
+async function pastaDasAcoes(): Promise<string> {
+  const { dir } = await pastaPronta();
+  return path.join(dir, "_historico", "agente");
+}
+
+async function arquivosDeAcao(pasta: string): Promise<string[]> {
+  if (!existsSync(pasta)) return [];
+  return (await fs.readdir(pasta)).filter((n) => ARQUIVO_DE_ACAO.test(n)).sort().reverse();
+}
+
+/** Guarda a ação com as fotos de antes e poda as mais antigas. Quem chama decide o que fazer se falhar. */
+async function guardarAcaoDoAgenteSemFila(acao: AcaoDoAgente): Promise<void> {
+  if (!ID_VALIDO.test(acao.id)) throw new Error("ID de ação inválido.");
+  const pasta = await pastaDasAcoes();
+  const nomes = await arquivosDeAcao(pasta);
+  const existente = nomes.find((n) => n.match(ARQUIVO_DE_ACAO)?.[1] === acao.id);
+  const nome = existente ?? `${new Date().toISOString().replace(/[:.]/g, "-")}-${acao.id}.json`;
+  await escreverAtomico(path.join(pasta, nome), json(acao));
+  for (const velho of nomes.slice(MAX_ACOES_DO_AGENTE)) await fs.unlink(path.join(pasta, velho)).catch(() => {});
+}
+
+/** As ações mais recentes, inteiras (com as fotos). Arquivo ilegível é pulado: o registro é rede, não dado. */
+export async function lerAcoesDoAgente(limite = 50): Promise<AcaoDoAgente[]> {
+  const pasta = await pastaDasAcoes();
+  const acoes: AcaoDoAgente[] = [];
+  for (const nome of (await arquivosDeAcao(pasta)).slice(0, Math.max(1, Math.min(MAX_ACOES_DO_AGENTE, limite)))) {
+    try {
+      const a = await lerJson<Partial<AcaoDoAgente> | null>(path.join(pasta, nome), null);
+      if (a && typeof a.id === "string" && ID_VALIDO.test(a.id) && Array.isArray(a.mudancas)) acoes.push(a as AcaoDoAgente);
+    } catch {
+      // segue para a próxima
+    }
+  }
+  return acoes;
+}
+
+export async function lerAcaoDoAgente(id: string): Promise<AcaoDoAgente | null> {
+  if (!ID_VALIDO.test(id)) return null;
+  const pasta = await pastaDasAcoes();
+  const nome = (await arquivosDeAcao(pasta)).find((n) => n.match(ARQUIVO_DE_ACAO)?.[1] === id);
+  if (!nome) return null;
+  const a = await lerJson<Partial<AcaoDoAgente> | null>(path.join(pasta, nome), null);
+  return a && a.id === id && Array.isArray(a.mudancas) ? (a as AcaoDoAgente) : null;
+}
+
 // ---------- o que grava, sempre pela fila ----------
 
 export const definirDataDir = naFila(definirDataDirSemFila);
@@ -1378,3 +1475,5 @@ export const restaurarBackup = naFila(restaurarBackupSemFila);
 export const importarExportacao = naFila(importarExportacaoSemFila);
 export const guardarVersoesDasPaginas = naFila(guardarVersoesDasPaginasSemFila);
 export const definirCopiaExtra = naFila(definirCopiaExtraSemFila);
+export const definirAgente = naFila(definirAgenteSemFila);
+export const guardarAcaoDoAgente = naFila(guardarAcaoDoAgenteSemFila);

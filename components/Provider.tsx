@@ -211,6 +211,73 @@ export function Provider({ children }: { children: ReactNode }) {
     };
   }, [recarregar]);
 
+  // Porta do agente (3.43): um agente de IA pode mexer nos dados enquanto esta tela está aberta. A cada poucos
+  // segundos, com a janela à vista, pergunta ao servidor "mudou algo depois da batida N?" (uma conta em memória,
+  // sem ler a pasta). Mudou: relê e avisa o que o agente fez, com Desfazer. Com a porta desligada, pergunta bem menos.
+  useEffect(() => {
+    let vivo = true;
+    let relogio: ReturnType<typeof setTimeout> | null = null;
+    let batida: number | null = null;
+    interface Batida { n: number; id: string; agente: string; resumo: string }
+    const desfazer = async (id: string) => {
+      try {
+        await req("/api/agente/atividade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "desfazer", id }) });
+        await recarregar();
+        sonner("Desfeito. Ficou como estava antes do agente.", { duration: 3200 });
+      } catch (e) {
+        sonner.error((e as Error).message, { duration: 7000 });
+      }
+    };
+    let olhando = false;
+    let logo = false;
+    const olhar = async () => {
+      olhando = true;
+      logo = false;
+      let espera = 4000;
+      // A primeira batida é só o ponto de partida e é pedida já ao abrir, antes de os dados chegarem: o que o
+      // agente fizer enquanto a tela carrega também é visto (relê à toa, no pior caso), em vez de passar em branco.
+      if (batida === null || (document.visibilityState === "visible" && ref.current)) {
+        try {
+          const p = await req<{ ligado: boolean; n: number; novas: Batida[] }>(`/api/agente/atividade?depois=${batida ?? 2147483647}`);
+          if (!vivo) return;
+          if (!p.ligado) espera = 30000;
+          if (batida === null) batida = p.n;
+          else if (p.n !== batida && pendentes.current === 0 && ref.current) {
+            batida = p.n;
+            await recarregar();
+            window.dispatchEvent(new CustomEvent("nexo:agente-mexeu"));
+            const novas = p.novas;
+            if (novas.length === 1) {
+              sonner(`${novas[0].agente}: ${novas[0].resumo}`, { duration: 9000, action: { label: "Desfazer", onClick: () => void desfazer(novas[0].id) } });
+            } else if (novas.length > 1) {
+              sonner(`${novas[novas.length - 1].agente} fez ${novas.length} mudanças`, {
+                description: novas.slice(-3).map((b) => b.resumo).join(" · "), duration: 9000,
+                action: { label: "Ver", onClick: () => window.dispatchEvent(new CustomEvent("nexo:ver-agente")) },
+              });
+            }
+          }
+        } catch {
+          espera = 15000; // servidor fora do ar: tenta de novo com calma
+        }
+      }
+      olhando = false;
+      if (vivo) relogio = setTimeout(olhar, logo ? 300 : espera);
+    };
+    relogio = setTimeout(olhar, 0);
+    // a porta acabou de ser ligada ou desligada na tela: não espera o próximo intervalo (que, desligada, é longo)
+    const aoMudarAPorta = () => {
+      if (olhando) { logo = true; return; }
+      if (relogio) clearTimeout(relogio);
+      relogio = setTimeout(olhar, 300);
+    };
+    window.addEventListener("nexo:agente-porta", aoMudarAPorta);
+    return () => {
+      vivo = false;
+      window.removeEventListener("nexo:agente-porta", aoMudarAPorta);
+      if (relogio) clearTimeout(relogio);
+    };
+  }, [recarregar]);
+
   const falha = useCallback(
     async (e: unknown) => {
       const err = e as Error & { status?: number };

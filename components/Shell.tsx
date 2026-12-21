@@ -95,6 +95,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const { rotina, carregado: rotinaCarregada } = useRotina();
   const { moldura } = useMoldura();
   const ultimoG = useRef(0);
+  // o aviso "o agente fez N mudanças" leva à lista do que ele fez (3.43)
+  useEffect(() => {
+    const ver = () => router.push("/configuracoes?aba=agente");
+    window.addEventListener("nexo:ver-agente", ver);
+    return () => window.removeEventListener("nexo:ver-agente", ver);
+  }, [router]);
   const ritualOferecido = useRef(""); // dia (AAAA-MM-DD) em que o ritual já foi oferecido
   const hoje = useHoje();
 

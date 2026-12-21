@@ -311,12 +311,13 @@ export const AJUDA: AjudaDaTela[] = [
   },
   {
     rota: "/configuracoes", titulo: "Configurações",
-    paraQue: "Três abas: Dados (a pasta, os backups, a cópia extra, a saúde dos dados e a lixeira), Trabalho (modelos de tarefa, rotina e lembretes, avisos do Windows, como você aparece nos passos e o tamanho que o seu Copilot aceita) e Aparência (aparência, conquistas e atalhos).",
+    paraQue: "Quatro abas: Dados (a pasta, os backups, a cópia extra, a saúde dos dados e a lixeira), Trabalho (modelos de tarefa, rotina e lembretes, avisos do Windows, como você aparece nos passos e o tamanho que o seu Copilot aceita), Aparência (aparência, conquistas e atalhos) e Agente (deixar um agente de IA usar o Nexo e ver o que ele fez).",
     como: [
       "A pasta de dados é sua: de preferência no OneDrive, para ter backup e histórico. Na mesma aba dá para guardar uma cópia extra fora dele.",
       "Em Trabalho, \"Como você aparece nos passos\": ponha os nomes pelos quais você é citado. É isso que faz \"só os meus\" funcionar.",
       "Backups são diários e automáticos. Qualquer um pode ser restaurado, com prévia.",
       "Exportar gera um arquivo com tudo. Importar soma o que falta e nunca apaga.",
+      "Em Agente, a porta nasce desligada. Ligada, um agente de IA desta máquina lê e muda as suas tarefas; tudo o que ele faz fica na lista ao lado, com Desfazer.",
     ],
     mostrar: [],
     atalhos: [],

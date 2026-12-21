@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { Bot, ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.42";
+export const VERSAO_NOVIDADES = "3.43";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.43", icone: Bot, titulo: "Um agente de IA pode usar o Nexo por você", texto: "O Nexo ganhou a porta do agente: com ela ligada, um agente de IA que roda nesta máquina (Devin, Claude Code, Codex) lê as suas tarefas e mexe nelas enquanto você conversa com ele. Registra o que aconteceu, cria tarefa, anota e conclui passos, escreve páginas e o panorama. Tudo o que ele muda fica anotado e dá para desfazer.", href: "/configuracoes?aba=agente", rotulo: "Abrir Configurações > Agente",
+    pontos: [
+      "A porta nasce desligada e só você liga, em Configurações > Agente. Lá está o texto pronto para colar na conversa com o agente.",
+      "O agente não apaga nada: não mexe em backup, lixeira, importação nem na pasta de dados.",
+      "Cada mudança aparece em O que o agente fez, com Desfazer. Com o Nexo aberto, você vê a mudança chegar em segundos, com um aviso.",
+      "O registro que o agente escreve aparece na linha do tempo como escrito por ele.",
+      "O que o agente lê sai do Nexo e vai para o serviço de IA dele: ligue só se isso é permitido para os seus dados de trabalho.",
+    ] },
   { versao: "3.42", icone: CircleCheckBig, titulo: "Concluir um passo agora dá para ver", texto: "Ao marcar um passo, o visto aparece no clique, com uma onda em volta, o texto é riscado e a linha fica um instante na tela antes de sair da lista. Os números dão um pequeno salto quando mudam, e anéis, barras e desenhos chegam à tela em vez de aparecer prontos.", href: "/pendencias", rotulo: "Abrir as pendências",
     pontos: [
       "O passo concluído fica um instante marcado e riscado antes de sair. Antes a linha sumia junto com o clique, na tarefa, no foco de hoje e no plano do dia.",

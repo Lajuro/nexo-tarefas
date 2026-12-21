@@ -61,6 +61,8 @@ app/
                        ?aplicar=1&modo=manter|recente|arquivo importa (foto do estado atual antes; nada é apagado)
     verificar/   GET   verificação de integridade dos dados e da pasta (só leitura)
     marca/       GET   marca da pasta (nome, tamanho e data dos arquivos de dados): a interface relê ao voltar o foco se ela mudou (3.27)
+    agente/      GET   o guia curto e as ferramentas, com o esquema de cada uma   POST { ferramenta, argumentos, agente } chama uma ferramenta (3.43: a porta do agente; 403 com a porta desligada)
+    agente/atividade/ GET  o interruptor e "O que o agente fez" (?depois=N: o pulso, em memória)   POST { acao: "desfazer", id } | { acao: "ligar" } | { acao: "desligar" } (ligar e desligar só vindos da tela do app)
     copia-extra/ GET   estado da cópia extra   POST { acao: "definir", dir } | { acao: "agora" } | { acao: "tirar" } (3.27)
     exportar/    GET   JSON completo para download
     exportar/paginas/ POST { ids, formato: pdf|html, juntar, indice, detalhes, diagramas } → HTML ou .zip (3.29, só lê); em pdf, o HTML para o navegador imprimir, um documento por pedido (3.30.1)
@@ -132,6 +134,8 @@ components/
                           GrupoDaPrevia, ItemDaPrevia, MotivoDoCopilot, useMarcadas, useAplicarEmTarefas; desde a 3.36, PassosDoCopilot e PreviaDoAssistente, as duas metades fora da janela), Limpar (JanelaLimpar), Destravar (JanelaDestravar),
                           Semana (JanelaSemana, JanelaPlano, usePlanoDaSemana), Quebrar (JanelaQuebrar), Revisao (JanelaRevisao: revisar a semana, 3.38), evento.ts (pedirAssistente) e
                           Assistentes (o anfitrião, montado no Shell, que abre a janela pedida de qualquer tela)
+  agente/                 porta do agente (3.43): PainelAgente (a aba Agente de Configurações: o interruptor, os avisos, o texto para colar na conversa
+                          com o agente, a configuração de MCP e a lista "O que o agente fez", com Desfazer)
   assistente/             tela Assistente (3.36, 3.37): FluxoDoDia (as três etapas nos três momentos do dia: o que mudou, levar ao Copilot, conferir e aplicar;
                           até a 3.36 era o ComecarODia), Etapa (a caixa de uma etapa, Opcao, ListaCurta), Previa (AtualizacoesDaPrevia e PlanoDaPrevia: o plano de hoje,
                           o resto do dia com o que sai do plano, ou o próximo dia com a daily), PlanoDeHoje (o plano aplicado: próxima ação, "Aconteceu uma coisa?",
@@ -203,6 +207,11 @@ lib/
   posicao-da-lista.ts     onde uma lista presa a um campo abre: embaixo ou em cima, com a altura que cabe na janela (posicaoDaLista, função pura)
   panorama.ts             panorama da tarefa: promptPanorama, lerPanorama (JSON, títulos, livre), panoramaEmMarkdown, textoDoPanorama, comPanorama, comPassoDoPanorama; desde a 3.34, os códigos dos passos no prompt (apelidosDosPassos, refDosPassos), ligarPassos, passoDaRef, oQueFalta e sugestoesNaTela (funções puras)
   passos.ts               passos da tarefa: sem repetição (3.19: passosRepetidos, separarPassosNovos, comPassoJuntado, comPassoSeparado), mexidos no lugar (3.34: comPassoEditado, comPassoDescartado, comPassoRestaurado, comPassoAvulso) e levados para outra tarefa (3.35: comPassoMovido); funções puras
+  agente.ts               porta do agente (3.43), só regras: FERRAMENTAS (o catálogo: nome, descrição, parâmetros e a função pura de cada uma), lerArgumentos (o que o agente
+                          manda é entrada não confiável), executarFerramenta (devolve o Efeito: a resposta e o que gravar), esquemaDosParametros (JSON Schema),
+                          manifestoDasFerramentas, GUIA_DO_AGENTE, ErroDoAgente, dataDoAgente, COLECOES_DO_AGENTE, VERSAO_DA_PORTA
+  agente-servidor.ts      porta do agente, lado do servidor (3.43): chamarFerramenta (lê a pasta, roda, grava pela fila com rev, guarda a foto de antes e anota a ação),
+                          desfazerAcao, atividadeDoAgente e pulsoDoAgente (o contador em memória que a tela aberta consulta)
   assistente.ts           peças comuns dos quatro assistentes do Copilot (3.35): lerRaiz (acha o JSON colado e confere o "nexo"), codigo, refDosIds, linha, paragrafo, lista, dataValida (funções puras)
   limpeza.ts              limpar pendências (3.35): passosParaLimpar, promptLimpeza, lerLimpeza (juntar, reescrever, descartar, já feito), comLimpeza, resumoDaLimpeza
   destravar.ts            destravar (3.35): promptDestravar, lerDestravar, comDestravado (etapas no checklist, passos e o registro "Destravar: ..."), assuntosDoDestravar
@@ -251,6 +260,8 @@ scripts/                  instalação/atualização sem git (seção 9)
   nexo-offline.sh         instalador do Git Bash sem rede, com o projeto embutido (gerado inteiro, não edite)
   instalar-nexo.ps1       instalador do PowerShell
   gerar-scripts-de-copia.sh  monta os dois scripts do Git Bash a partir do HEAD; --check confere, --commit faz o commit
+  nexo.mjs                o Nexo pela linha de comando, para um agente de IA (3.43): node scripts/nexo.mjs <ferramenta> --parametro valor (ou --json), estado,
+                          ferramentas, e "mcp" (servidor MCP por stdio). Sem dependência; fala só com /api/agente do Nexo aberto nesta máquina (npm run nexo)
   copia/comum.sh          a parte de CLI comum aos dois instaladores do Git Bash (colada neles pelo gerador)
   copia/offline.modelo.sh o modelo do nexo-offline.sh
 .githooks/pre-push        barra push para a main com os scripts de cópia velhos (ligar: git config core.hooksPath .githooks)
@@ -294,6 +305,8 @@ testes/assistentes.test.mjs  testes dos quatro assistentes do Copilot (3.35): pr
 testes/dia.test.mjs       testes dos momentos do dia do Assistente (3.36, 3.37): o que conferir e o que perguntar, os três prompts, a leitura do JSON colado, o que é gravado em cada tarefa, o plano de hoje, o plano refeito, o fechamento e a manhã seguinte (node testes/dia.test.mjs)
 testes/classes.test.mjs  testes de cn() com as sombras de cartão (3.39): elevado e elevado-alto entram no grupo de sombra do tailwind-merge, então shadow-none depois de elevado tira a sombra (node testes/classes.test.mjs)
 testes/nomes-de-arquivo.test.mjs testes dos nomes de arquivo (3.38.1): nenhum caminho se repete quando maiúsculas não contam, e na mesma pasta dois arquivos de código não têm o mesmo nome sem a extensão, porque no Windows o import acharia o errado (node testes/nomes-de-arquivo.test.mjs)
+testes/agente.test.mjs    testes da porta do agente (3.43): o catálogo (nomes, descrições, nada de apagar), o esquema, a leitura dos argumentos (tipos, tetos, listas fechadas,
+                          parâmetro desconhecido), cada ferramenta como função pura (sem mudar o que recebe), o passo que não se repete, o panorama, viaAgente e a linha de comando
 testes/acabamento.test.mjs testes do acabamento (3.42): toda marca data-enche tem regra e keyframe, a onda e o encher saem no movimento sutil, nada em laço, as listas de passos em aberto usam LinhaDePasso e o clique grava na hora (node testes/acabamento.test.mjs)
 testes/desenhos.test.mjs testes dos desenhos das telas vazias (3.41): toda classe d-* usada está no globals.css, nenhuma cor escrita no desenho, todo desenho="..." de uma tela existe e nenhum desenho ficou sem uso (node testes/desenhos.test.mjs)
 testes/habito.test.mjs    testes do hábito (3.38): a marca do dia, o que quebra a sequência, a grade dos dias, o mapa das semanas (3.40), a contagem do período, o "em dia" e as conquistas (node testes/habito.test.mjs)
