@@ -10,12 +10,14 @@ import { Bot, Check, Copy, History, LoaderCircle, PlugZap, Undo2 } from "lucide-
 import { useNexo } from "@/components/Provider";
 import { Painel, copiarTexto } from "@/components/comum";
 import { Button } from "@/components/ui/button";
-import { CampoSwitch } from "@/components/ui/controles";
+import { CampoSwitch, Segmentado } from "@/components/ui/controles";
+import { PainelDaCaixa } from "./CaixaDoAgente";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/diversos";
 import { dataRelativa, formatarDataHora } from "@/lib/tipos";
 
-interface Acao { id: string; em: string; agente: string; ferramenta: string; resumo: string; alvo: { tarefaId?: string; rota?: string } | null; desfeita_em: string | null; desfeita_por: string | null }
-interface Estado { ligado: boolean; desde: string | null; porVariavel: boolean; pastaDoApp: string; acoes: Acao[] }
+interface Acao { id: string; em: string; agente: string; ferramenta: string; resumo: string; alvo: { tarefaId?: string; rota?: string } | null; desfeita_em: string | null; desfeita_por: string | null; aprovada_pelo_dono?: boolean }
+type Modo = "direto" | "propor";
+interface Estado { ligado: boolean; desde: string | null; porVariavel: boolean; modo: Modo; pastaDoApp: string; acoes: Acao[] }
 
 async function pedir<T>(url: string, corpo?: unknown): Promise<T> {
   const r = await fetch(url, corpo === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -86,6 +88,20 @@ export function PainelAgente() {
     setMudando(false);
   };
 
+  const mudarModo = async (modo: Modo) => {
+    if (modo === estado?.modo) return;
+    setMudando(true);
+    try {
+      await pedir("/api/agente/atividade", { acao: "modo", modo });
+      await carregar();
+      window.dispatchEvent(new CustomEvent("nexo:caixa-mudou"));
+      toast(modo === "propor" ? "Agora o agente só propõe: nada é gravado sem você aprovar." : "Agora o agente grava direto. Tudo continua em \"O que o agente fez\", com Desfazer.", "info");
+    } catch (e) {
+      toast((e as Error).message, "erro");
+    }
+    setMudando(false);
+  };
+
   const desfazer = async (a: Acao) => {
     setDesfazendo(a.id);
     try {
@@ -102,6 +118,7 @@ export function PainelAgente() {
   const acoes = estado.acoes;
   return (
     <div data-slot="painel-agente" data-ligado={estado.ligado ? "sim" : "nao"} className="grid items-start gap-4 lg:grid-cols-2">
+      <PainelDaCaixa />
       <Painel titulo="Porta do agente" icone={<PlugZap />}>
         <p className="text-[13px] leading-snug text-muted-foreground">
           Com a porta ligada, um agente de IA que roda nesta máquina (Devin, Claude Code, Codex) consegue ler as suas tarefas e mexer nelas por você:
@@ -111,6 +128,21 @@ export function PainelAgente() {
           <span className="text-[13px] font-medium">Deixar um agente de IA usar o Nexo</span>
         </CampoSwitch>
         {estado.porVariavel && <p className="mt-2 text-xs text-muted-foreground">Ligada pela variável NEXO_AGENTE_LIGADO do servidor. Para desligar, tire a variável e reinicie o Nexo.</p>}
+        <div data-slot="modo-do-agente" data-modo={estado.modo} className="mt-4 flex flex-col gap-1.5">
+          <p className="text-[13px] font-medium">Quando o agente quer mudar algo</p>
+          <Segmentado<Modo>
+            aria-label="Quando o agente quer mudar algo"
+            valor={estado.modo}
+            aoMudar={(m) => !mudando && void mudarModo(m)}
+            className="self-start"
+            opcoes={[{ valor: "direto", rotulo: "O agente grava direto" }, { valor: "propor", rotulo: "O agente só propõe" }]}
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {estado.modo === "propor"
+              ? "O agente prepara cada mudança e nada é gravado até você aprovar, em \"Esperando você\" (aqui e na tela Hoje). Ler ele lê normalmente."
+              : "O agente grava na hora. Tudo fica ao lado, em \"O que o agente fez\", e dá para desfazer."}
+          </p>
+        </div>
         <ul className="mt-3 flex list-disc flex-col gap-1 pl-4 text-xs leading-relaxed text-muted-foreground">
           <li>O agente não apaga nada: não mexe em backup, lixeira, importação nem na pasta de dados.</li>
           <li>Tudo o que ele muda aparece ao lado, em &quot;O que o agente fez&quot;, e dá para desfazer.</li>
@@ -149,6 +181,7 @@ export function PainelAgente() {
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {a.agente} · {dataRelativa(dia) || dia}, {formatarDataHora(a.em).split(" ")[1] ?? ""}
+                      {a.aprovada_pelo_dono && " · você aprovou"}
                       {a.desfeita_em && ` · desfeita por ${a.desfeita_por === "Você" ? "você" : a.desfeita_por ?? "você"}`}
                     </p>
                   </div>

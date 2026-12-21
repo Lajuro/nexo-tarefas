@@ -18,11 +18,11 @@
 
 import {
   ID_CONFIG_JORNADA, ID_VALIDO, dataReal, normalizarAssunto, normalizarCategoria, normalizarItemDaJornada, normalizarLink, normalizarModelo, normalizarNota,
-  normalizarPagina, normalizarConversa, normalizarItemDoAssistente, normalizarPessoa, normalizarPromptGuardado, normalizarTarefa, normalizarTime,
+  normalizarPagina, normalizarConversa, normalizarItemDaCaixa, normalizarItemDoAssistente, normalizarPessoa, normalizarPromptGuardado, normalizarTarefa, normalizarTime,
 } from "./tipos";
 
 /** As coleções de arquivo único, na ordem em que a prévia mostra (as mesmas de COLECOES em lib/armazenamento.ts). */
-export const COLECOES_IMPORTAVEIS = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas", "assistente"] as const;
+export const COLECOES_IMPORTAVEIS = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas", "assistente", "caixa"] as const;
 export type ColecaoImportavel = (typeof COLECOES_IMPORTAVEIS)[number];
 export type GrupoImportavel = "tarefas" | ColecaoImportavel;
 export const GRUPOS_IMPORTAVEIS: GrupoImportavel[] = ["tarefas", ...COLECOES_IMPORTAVEIS];
@@ -56,6 +56,7 @@ const NORMALIZAR: Record<GrupoImportavel, (x: Bruto) => Bruto> = {
   prompts: (x) => normalizarPromptGuardado(x as never) as Bruto,
   conversas: (x) => normalizarConversa(x as never) as Bruto,
   assistente: (x) => normalizarItemDoAssistente(x as never) as unknown as Bruto,
+  caixa: (x) => normalizarItemDaCaixa(x as never) as unknown as Bruto,
 };
 
 export interface ArquivoExportado {
@@ -155,6 +156,7 @@ export function tituloDoItem(grupo: GrupoImportavel, x: Bruto): string {
   const nome =
     grupo === "tarefas" || grupo === "links" || grupo === "notas" || grupo === "paginas" || grupo === "prompts" || grupo === "conversas" ? s("titulo")
     : grupo === "assuntos" ? [s("pessoa"), s("texto")].filter(Boolean).join(": ")
+    : grupo === "caixa" ? (x.tipo === "proposta" ? `Proposta: ${s("resumo") || s("ferramenta")}` : `Pergunta: ${s("texto")}`)
     : grupo === "assistente" ? ({ plano: "Plano do dia", fechamento: "Fechamento do dia", revisao: "Revisão da semana" } as Record<string, string>)[String(x.id)] ?? ""
     : grupo === "jornada" ? (x.id === ID_CONFIG_JORNADA ? "Configuração da jornada" : `Dia ${String(x.id).split("-").reverse().join("/")}`)
     : s("nome");

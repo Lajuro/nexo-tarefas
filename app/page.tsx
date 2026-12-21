@@ -20,6 +20,7 @@ import { FocoHoje } from "@/components/hoje/FocoHoje";
 import { AguardandoRetorno, BloqueadasEParadas, ProgressoDoDia } from "@/components/hoje/Laterais";
 import { PrecisaDeVoce } from "@/components/hoje/PrecisaDeVoce";
 import { PrimeirosPassos, usePrimeirosPassos } from "@/components/hoje/PrimeirosPassos";
+import { BlocoDoAgente, temOQueMostrar, useCaixaDoAgente } from "@/components/agente/CaixaDoAgente";
 import { ProximaAcao } from "@/components/hoje/ProximaAcao";
 import { ReunioesDeHoje, useReunioesDeHoje } from "@/components/hoje/ReunioesDeHoje";
 import { Semana } from "@/components/hoje/Semana";
@@ -48,6 +49,9 @@ export default function Hoje() {
   // Primeiros passos (3.22): só para quem passou pelas boas-vindas, e só enquanto falta algum.
   const primeiros = usePrimeirosPassos();
   const temReunioes = mostra("reunioes") && reunioes.length > 0;
+  // A caixa do agente e o que ele fez hoje (3.45): o bloco só existe quando há algo.
+  const agente = useCaixaDoAgente();
+  const temAgente = mostra("agente") && temOQueMostrar(agente.caixa);
   const titulo = telaHoje.nome ? `${saudacao(agora)}, ${telaHoje.nome}` : saudacao(agora);
 
   const tarefas = useMemo(() => dados?.tarefas ?? [], [dados?.tarefas]);
@@ -95,6 +99,12 @@ export default function Hoje() {
     return (
       <Pagina titulo={titulo} descricao={dataLonga(hoje)} acoes={acoes}>
         {primeiros.visivel && <div className="@container mb-4"><PrimeirosPassos /></div>}
+        {/* sem tarefa nenhuma, o agente já pode ter deixado uma pergunta (é comum começar o Nexo por ele) */}
+        {temAgente && agente.caixa && (
+          <div data-bloco="agente" className="mb-4">
+            <BlocoDoAgente caixa={agente.caixa} ocupado={agente.ocupado} resolver={agente.resolver} desfazer={(id) => void agente.desfazer(id)} />
+          </div>
+        )}
         <CapturaRapida />
         <Vazio desenho="dia" titulo="Seu dia começa aqui" icone={<Sunrise />} className="mt-4">
           <p>
@@ -123,7 +133,7 @@ export default function Hoje() {
   // empurrar "Precisa de você" para baixo.
   const temColunaDireita = laterais.length > 0 || temReunioes;
   const duasColunas = principais.length > 0 && temColunaDireita;
-  const nadaAVista = principais.length === 0 && !temColunaDireita && !mostra("captura") && !mostra("semana") && !mostra("proxima");
+  const nadaAVista = principais.length === 0 && !temColunaDireita && !mostra("captura") && !mostra("semana") && !mostra("proxima") && !temAgente;
 
   return (
     <Pagina
@@ -149,6 +159,12 @@ export default function Hoje() {
           <motion.div variants={itemLista} data-bloco="proxima">
             {/* o lembrete do que "Precisa de você" já mostra logo abaixo não se repete em "Depois disso" (3.28) */}
             <ProximaAcao jaAVista={mostra("precisa") ? aVistaEmPrecisa : undefined} />
+          </motion.div>
+        )}
+
+        {temAgente && agente.caixa && (
+          <motion.div variants={itemLista} data-bloco="agente">
+            <BlocoDoAgente caixa={agente.caixa} ocupado={agente.ocupado} resolver={agente.resolver} desfazer={(id) => void agente.desfazer(id)} />
           </motion.div>
         )}
 

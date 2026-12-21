@@ -5,9 +5,9 @@ import os from "node:os";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import {
-  AssuntoParaFalar, Categoria, Colecao, Conversa, Dados, EstadoApp, ItemDaJornada, ItemDoAssistente, LinkDoc, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, ID_VALIDO,
+  AssuntoParaFalar, Categoria, Colecao, Conversa, Dados, EstadoApp, ItemDaCaixa, ItemDaJornada, ItemDoAssistente, LinkDoc, Modelo, Nota, Pagina, Pessoa, PromptGuardado, Tarefa, Time, ID_VALIDO,
   agoraISO, hojeISO, slugify, normalizarCategoria, normalizarItemDaJornada, normalizarLink, normalizarModelo, normalizarNota, normalizarPagina, normalizarPessoa, normalizarTarefa,
-  normalizarAssunto, normalizarConversa, normalizarItemDoAssistente, normalizarPromptGuardado, normalizarTime,
+  normalizarAssunto, normalizarConversa, normalizarItemDaCaixa, normalizarItemDoAssistente, normalizarPromptGuardado, normalizarTime,
 } from "./tipos";
 import {
   type ArquivoExportado, type DadosDaqui, type GrupoDaPrevia, type ModoDeImportacao, type ResumoDoGrupo,
@@ -33,6 +33,7 @@ import { tarefaParaMarkdown } from "./markdown";
   prompts.json           -> biblioteca de prompts para o Copilot (ausente = nenhum)
   conversas.json         -> conversas com o Copilot, do Perguntar (ausente = nenhuma)
   assistente.json        -> o plano de hoje, o fechamento do dia e a revisão da semana (3.44; ausente = nada)
+  caixa.json             -> a caixa do agente: o que um agente de IA perguntou e propôs ao dono (3.45; ausente = nada)
   tarefas/<id>.json      -> uma tarefa por arquivo, com toda a timeline dentro
   arquivos/AAAA/...      -> documentos anexados (nunca são sobrescritos)
   markdown/*.md          -> espelho legível das tarefas (gerado, pode apagar)
@@ -45,10 +46,10 @@ import { tarefaParaMarkdown } from "./markdown";
 */
 
 /** Coleções gravadas como arquivo único { rev, items } na raiz da pasta de dados. */
-export const COLECOES = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas", "assistente"] as const;
+export const COLECOES = ["categorias", "links", "pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas", "assistente", "caixa"] as const;
 export type NomeColecao = (typeof COLECOES)[number];
 /** Coleções novas: cada item precisa ter id válido (ID_VALIDO) e único para ser gravado. */
-const COLECOES_COM_ID_ESTRITO: NomeColecao[] = ["pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas", "assistente"];
+const COLECOES_COM_ID_ESTRITO: NomeColecao[] = ["pessoas", "times", "notas", "modelos", "paginas", "jornada", "assuntos", "prompts", "conversas", "assistente", "caixa"];
 
 const CONFIG_DIR = path.join(os.homedir(), ".nexo");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
@@ -415,7 +416,8 @@ export async function lerTudo(): Promise<Dados> {
   const prompts = await lerColecao<PromptGuardado>(dir, "prompts", normalizarPromptGuardado, avisos);
   const conversas = await lerColecao<Conversa>(dir, "conversas", normalizarConversa, avisos);
   const assistente = await lerColecao<ItemDoAssistente>(dir, "assistente", normalizarItemDoAssistente, avisos);
-  return { tarefas, categorias, links, pessoas, times, notas, modelos, paginas, jornada, assuntos, prompts, conversas, assistente, avisos };
+  const caixa = await lerColecao<ItemDaCaixa>(dir, "caixa", normalizarItemDaCaixa, avisos);
+  return { tarefas, categorias, links, pessoas, times, notas, modelos, paginas, jornada, assuntos, prompts, conversas, assistente, caixa, avisos };
 }
 
 /**
@@ -456,6 +458,12 @@ async function lerColecao<T>(
     // marca rev -1 para a interface não deixar salvar por cima de um arquivo ilegível
     return { rev: -1, items: [] };
   }
+}
+
+/** Só a caixa do agente (3.45), sem ler o resto da pasta: a tela Hoje pergunta por ela toda vez que abre. */
+export async function lerCaixaDoAgente(): Promise<Colecao<ItemDaCaixa>> {
+  const { dir } = await pastaPronta();
+  return lerColecao<ItemDaCaixa>(dir, "caixa", normalizarItemDaCaixa, []);
 }
 
 // ---------- escrita: tarefas ----------
@@ -1394,26 +1402,47 @@ export interface AcaoDoAgente {
   mudancas: MudancaDoAgente[];
   desfeitaEm?: string | null;
   desfeitaPor?: string | null;
+  /** 3.45: a ação nasceu de uma proposta ou de uma opção da caixa do agente, e foi o dono quem mandou aplicar. */
+  aprovadaPeloDono?: boolean;
 }
 
-export interface EstadoDoAgente { ligado: boolean; desde: string | null; porVariavel: boolean }
+/** direto: o agente grava na hora (e tudo pode ser desfeito). propor: o agente só prepara, e o dono aprova na tela (3.45). */
+export type ModoDoAgente = "direto" | "propor";
+export interface EstadoDoAgente { ligado: boolean; desde: string | null; porVariavel: boolean; modo: ModoDoAgente }
 
 const MAX_ACOES_DO_AGENTE = 200;
 const ARQUIVO_DE_ACAO = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-([a-zA-Z0-9_-]{1,80})\.json$/;
 
 /** O agente só mexe com o interruptor ligado (Configurações > Agente) ou com NEXO_AGENTE_LIGADO=1 no servidor. */
 export async function estadoDoAgente(): Promise<EstadoDoAgente> {
-  if (/^(1|true|sim)$/i.test(process.env.NEXO_AGENTE_LIGADO || "")) return { ligado: true, desde: null, porVariavel: true };
   const a = (await lerConfig()).agente;
-  const o = a && typeof a === "object" ? (a as { ligado?: unknown; desde?: unknown }) : {};
-  return { ligado: o.ligado === true, desde: typeof o.desde === "string" ? o.desde : null, porVariavel: false };
+  const o = a && typeof a === "object" ? (a as { ligado?: unknown; desde?: unknown; modo?: unknown }) : {};
+  // o modo é escolha do dono neste PC e vale também com a porta ligada pela variável (só "propor" liga; o resto é direto)
+  const modo: ModoDoAgente = o.modo === "propor" ? "propor" : "direto";
+  if (/^(1|true|sim)$/i.test(process.env.NEXO_AGENTE_LIGADO || "")) return { ligado: true, desde: null, porVariavel: true, modo };
+  return { ligado: o.ligado === true, desde: typeof o.desde === "string" ? o.desde : null, porVariavel: false, modo };
 }
 
-async function definirAgenteSemFila(ligado: boolean): Promise<EstadoDoAgente> {
+async function gravarAgenteNaConfig(agente: { ligado?: boolean; desde?: string; modo?: ModoDoAgente }) {
   const cfg = await lerConfig();
   await fs.mkdir(CONFIG_DIR, { recursive: true });
   const { agente: _a, ...resto } = cfg;
-  await escreverAtomico(CONFIG_FILE, JSON.stringify(ligado ? { ...resto, agente: { ligado: true, desde: agoraISO() } } : resto, null, 2));
+  // nada a guardar (desligada e no modo padrão): a chave sai, como antes da 3.45
+  const guardar = { ...(agente.ligado ? { ligado: true, desde: agente.desde ?? agoraISO() } : {}), ...(agente.modo === "propor" ? { modo: "propor" } : {}) };
+  await escreverAtomico(CONFIG_FILE, JSON.stringify(Object.keys(guardar).length ? { ...resto, agente: guardar } : resto, null, 2));
+}
+
+async function definirAgenteSemFila(ligado: boolean): Promise<EstadoDoAgente> {
+  const antes = await estadoDoAgente();
+  await gravarAgenteNaConfig({ ligado, modo: antes.modo });
+  return estadoDoAgente();
+}
+
+/** Troca o modo da porta (3.45). Não liga nem desliga: o modo fica guardado mesmo com a porta desligada. */
+async function definirModoDoAgenteSemFila(modo: ModoDoAgente): Promise<EstadoDoAgente> {
+  const a = (await lerConfig()).agente;
+  const o = a && typeof a === "object" ? (a as { ligado?: unknown; desde?: unknown }) : {};
+  await gravarAgenteNaConfig({ ligado: o.ligado === true, desde: typeof o.desde === "string" ? o.desde : undefined, modo: modo === "propor" ? "propor" : "direto" });
   return estadoDoAgente();
 }
 
@@ -1478,4 +1507,5 @@ export const importarExportacao = naFila(importarExportacaoSemFila);
 export const guardarVersoesDasPaginas = naFila(guardarVersoesDasPaginasSemFila);
 export const definirCopiaExtra = naFila(definirCopiaExtraSemFila);
 export const definirAgente = naFila(definirAgenteSemFila);
+export const definirModoDoAgente = naFila(definirModoDoAgenteSemFila);
 export const guardarAcaoDoAgente = naFila(guardarAcaoDoAgenteSemFila);

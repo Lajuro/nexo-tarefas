@@ -63,7 +63,9 @@ app/
     marca/       GET   marca da pasta (nome, tamanho e data dos arquivos de dados): a interface relê ao voltar o foco se ela mudou (3.27)
     assistente/  PUT   { items, revEsperada }: o que o Assistente guarda (3.44: o plano do dia, o fechamento e a revisão da semana, um item por tipo)
     agente/      GET   o guia curto e as ferramentas, com o esquema de cada uma   POST { ferramenta, argumentos, agente } chama uma ferramenta (3.43: a porta do agente; 403 com a porta desligada)
-    agente/atividade/ GET  o interruptor e "O que o agente fez" (?depois=N: o pulso, em memória)   POST { acao: "desfazer", id } | { acao: "ligar" } | { acao: "desligar" } (ligar e desligar só vindos da tela do app)
+    agente/atividade/ GET  o interruptor e "O que o agente fez" (?depois=N: o pulso, em memória)   POST { acao: "desfazer", id } | { acao: "ligar" } | { acao: "desligar" } | { acao: "modo", modo } (ligar, desligar e trocar o modo só vindos da tela do app)
+    agente/caixa/ GET  a caixa do agente como a tela mostra (3.45: o que espera o dono, o que já foi resolvido e o que o agente fez hoje)
+                  POST { acao: "aprovar" | "recusar" | "dispensar", id } | { acao: "responder", id, opcao | texto } | { acao: "aprovar_todas" | "recusar_todas" } (só vindo da tela do app)
     copia-extra/ GET   estado da cópia extra   POST { acao: "definir", dir } | { acao: "agora" } | { acao: "tirar" } (3.27)
     exportar/    GET   JSON completo para download
     exportar/paginas/ POST { ids, formato: pdf|html, juntar, indice, detalhes, diagramas } → HTML ou .zip (3.29, só lê); em pdf, o HTML para o navegador imprimir, um documento por pedido (3.30.1)
@@ -136,7 +138,8 @@ components/
                           Semana (JanelaSemana, JanelaPlano, usePlanoDaSemana), Quebrar (JanelaQuebrar), Revisao (JanelaRevisao: revisar a semana, 3.38), evento.ts (pedirAssistente) e
                           Assistentes (o anfitrião, montado no Shell, que abre a janela pedida de qualquer tela)
   agente/                 porta do agente (3.43): PainelAgente (a aba Agente de Configurações: o interruptor, os avisos, o texto para colar na conversa
-                          com o agente, a configuração de MCP e a lista "O que o agente fez", com Desfazer)
+                          com o agente, a configuração de MCP, a lista "O que o agente fez", com Desfazer, e desde a 3.45 o seletor "O agente grava direto / só propõe")
+                          e CaixaDoAgente (3.45: useCaixaDoAgente, ItensDaCaixa, AcoesDeTodas, FeitoHoje, BlocoDoAgente (o bloco da tela Hoje) e PainelDaCaixa ("Esperando você"))
   assistente/             tela Assistente (3.36, 3.37): FluxoDoDia (as três etapas nos três momentos do dia: o que mudou, levar ao Copilot, conferir e aplicar;
                           até a 3.36 era o ComecarODia), Etapa (a caixa de uma etapa, Opcao, ListaCurta), Previa (AtualizacoesDaPrevia e PlanoDaPrevia: o plano de hoje,
                           o resto do dia com o que sai do plano, ou o próximo dia com a daily), PlanoDeHoje (o plano aplicado: próxima ação, "Aconteceu uma coisa?",
@@ -214,7 +217,10 @@ lib/
   guardado.ts             o que o Assistente guarda na pasta (3.44, assistente.json): guardadoDe, comGuardado e maisNovo (entre a pasta e o espelho do navegador, o mais novo);
                           funções puras. As ferramentas do dia, da rotina, do ponto, das pessoas e dos times (3.44) estão em agente.ts
   agente-servidor.ts      porta do agente, lado do servidor (3.43): chamarFerramenta (lê a pasta, roda, grava pela fila com rev, guarda a foto de antes e anota a ação),
-                          desfazerAcao, atividadeDoAgente e pulsoDoAgente (o contador em memória que a tela aberta consulta)
+                          desfazerAcao, atividadeDoAgente e pulsoDoAgente (o contador em memória que a tela aberta consulta); desde a 3.45, o modo em que o agente só propõe
+                          (estadoCombinado, a proposta guardada com os ids combinados), caixaParaATela e resolverNaCaixa (aprovar, recusar, responder, dispensar)
+  caixa.ts                a caixa do agente (3.45, caixa.json), só regras: pendentesDaCaixa, propostasPendentes, resolvidosDaCaixa, comItemResolvido, comErroNoItem, caixaPodada,
+                          comoPedido (o resumo no infinitivo) e detalhesDaProposta (os argumentos em texto, para "O que vai ser gravado"); funções puras
   assistente.ts           peças comuns dos quatro assistentes do Copilot (3.35): lerRaiz (acha o JSON colado e confere o "nexo"), codigo, refDosIds, linha, paragrafo, lista, dataValida (funções puras)
   limpeza.ts              limpar pendências (3.35): passosParaLimpar, promptLimpeza, lerLimpeza (juntar, reescrever, descartar, já feito), comLimpeza, resumoDaLimpeza
   destravar.ts            destravar (3.35): promptDestravar, lerDestravar, comDestravado (etapas no checklist, passos e o registro "Destravar: ..."), assuntosDoDestravar
@@ -310,6 +316,8 @@ testes/classes.test.mjs  testes de cn() com as sombras de cartão (3.39): elevad
 testes/nomes-de-arquivo.test.mjs testes dos nomes de arquivo (3.38.1): nenhum caminho se repete quando maiúsculas não contam, e na mesma pasta dois arquivos de código não têm o mesmo nome sem a extensão, porque no Windows o import acharia o errado (node testes/nomes-de-arquivo.test.mjs)
 testes/guardado.test.mjs  testes do que o Assistente guarda na pasta (3.44): comGuardado, guardadoDe, maisNovo (pasta contra o espelho do navegador, empate, o que foi tirado),
                           o normalizador do item e a coleção no export (node testes/guardado.test.mjs)
+testes/caixa.test.mjs     testes da caixa do agente (3.45): o normalizador do item, pendentes e resolvidos, a poda, comoPedido, os detalhes da proposta, os ids combinados (comIdsCombinados),
+                          perguntar_ao_dono (opções, chamada pronta conferida a seco, pergunta repetida), caixa_de_entrada e aplicarEfeito (node testes/caixa.test.mjs)
 testes/agente.test.mjs    testes da porta do agente (3.43): o catálogo (nomes, descrições, nada de apagar), o esquema, a leitura dos argumentos (tipos, tetos, listas fechadas,
                           parâmetro desconhecido), cada ferramenta como função pura (sem mudar o que recebe), o passo que não se repete, o panorama, viaAgente e a linha de comando
 testes/acabamento.test.mjs testes do acabamento (3.42): toda marca data-enche tem regra e keyframe, a onda e o encher saem no movimento sutil, nada em laço, as listas de passos em aberto usam LinhaDePasso e o clique grava na hora (node testes/acabamento.test.mjs)

@@ -5571,6 +5571,120 @@ async function main() {
     await pg.locator("[data-slot=painel-agente][data-ligado=nao]").waitFor();
   });
 
+  await etapa("3.45: você no comando (a caixa do agente na tela Hoje, responder com um clique, o agente só propõe, aprovar e recusar)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const agente = (ferramenta, argumentos) => pg.request.post(`${B}/api/agente`, { headers: J, data: { ferramenta, argumentos, agente: "Devin" } });
+    const bruto = async () => (await pg.request.get(B + "/api/dados")).json();
+    const naCaixa = async () => (await bruto()).caixa?.items ?? [];
+    await pg.goto(`${B}/configuracoes?aba=agente`);
+    const painel = pg.locator("[data-slot=painel-agente]");
+    await painel.waitFor();
+    if ((await painel.getAttribute("data-ligado")) === "nao") await painel.getByRole("switch").click();
+    await pg.locator("[data-slot=painel-agente][data-ligado=sim]").waitFor();
+    const modo = painel.locator("[data-slot=modo-do-agente]");
+    afirmar((await modo.getAttribute("data-modo")) === "direto", "o agente devia começar gravando direto");
+
+    // o dono está na tela Hoje; o agente não sabe onde encaixar uma coisa e pergunta, com uma saída pronta
+    await pg.goto(B + "/");
+    await pg.locator("[data-slot=pagina]").first().waitFor();
+    await pg.waitForTimeout(2500); // a tela pega a batida de agora antes de o agente mexer
+    let r = await agente("perguntar_ao_dono", {
+      pergunta: "Onde guardo o pedido do squad de Cartões? <img src=x onerror=alert(1)>",
+      contexto: "Pediram para entrar no piloto.",
+      opcoes: [{ rotulo: "Criar uma tarefa", ferramenta: "criar_tarefa", argumentos: { titulo: "Cartões no piloto (caixa)" } }, { rotulo: "Deixar para depois" }],
+    });
+    afirmar(r.ok(), `o agente não conseguiu perguntar: ${await r.text()}`);
+    await pg.locator("[data-sonner-toast]", { hasText: "Devin deixou uma pergunta para você" }).waitFor({ timeout: 15000 });
+    const bloco = pg.locator("[data-bloco=agente]");
+    const pergunta = bloco.locator("[data-slot=item-da-caixa][data-tipo=pergunta]");
+    await pergunta.waitFor({ timeout: 15000 });
+    afirmar((await pergunta.locator("[data-slot=texto-da-pergunta]").innerText()).includes("<img src=x"), "a pergunta do agente devia aparecer como texto");
+    afirmar((await bloco.locator("img").count()) === 0, "HTML mandado pelo agente virou imagem na caixa");
+    afirmar(!(await dados()).tarefas.some((t) => t.titulo === "Cartões no piloto (caixa)"), "a opção pronta rodou antes de o dono escolher");
+    await pergunta.locator("[data-slot=opcao-da-pergunta]", { hasText: "Criar uma tarefa" }).click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Respondido." }).waitFor();
+    await pergunta.waitFor({ state: "detached" });
+    await ateOsDados((d) => d.tarefas.some((t) => t.titulo === "Cartões no piloto (caixa)"), "escolher a opção devia criar a tarefa");
+    let itens = await naCaixa();
+    afirmar(itens.some((i) => i.tipo === "pergunta" && i.resolucao === "respondida" && i.resposta === "Criar uma tarefa" && i.acaoId), "a pergunta devia ficar respondida, com a opção e a ação que ela gerou");
+
+    // o resumo do que o agente fez hoje, com Desfazer ali mesmo
+    const feito = bloco.locator("[data-slot=agente-fez-hoje]");
+    await feito.waitFor();
+    afirmar(/fez \d+ mudanças? hoje/.test(await feito.locator("[data-slot=frase-do-agente]").innerText()), "o bloco devia dizer quantas mudanças o agente fez hoje");
+    await feito.locator("[data-slot=frase-do-agente]").click();
+    const linha = feito.locator("[data-slot=feito-pelo-agente]", { hasText: 'Criou a tarefa "Cartões no piloto (caixa)"' });
+    await linha.waitFor();
+    afirmar((await linha.innerText()).includes("você aprovou"), "a mudança que veio de uma opção devia dizer que foi o dono quem aprovou");
+    afirmar((await feito.locator("[data-slot=feito-pelo-agente]", { hasText: "Perguntou ao dono" }).count()) === 0, "uma pergunta não é mudança: não entra no que o agente fez hoje");
+    await linha.locator("[data-slot=desfazer-do-dia]").click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Desfeito. Ficou como estava antes do agente." }).waitFor();
+    await ateOsDados((d) => !d.tarefas.some((t) => t.titulo === "Cartões no piloto (caixa)"), "desfazer pelo bloco devia tirar a tarefa");
+
+    // pergunta sem opção: o dono escreve a resposta
+    r = await agente("perguntar_ao_dono", { pergunta: "Qual é o prazo do piloto de Cartões?" });
+    afirmar(r.ok(), "o agente não conseguiu fazer a segunda pergunta");
+    const segunda = bloco.locator("[data-slot=item-da-caixa][data-tipo=pergunta]", { hasText: "Qual é o prazo" });
+    await segunda.waitFor({ timeout: 15000 });
+    await segunda.locator("[data-slot=escrever-resposta]").click();
+    await segunda.getByLabel("Sua resposta para o agente").fill("Fim do mês.");
+    await segunda.locator("[data-slot=enviar-resposta]").click();
+    await segunda.waitFor({ state: "detached" });
+    r = await agente("caixa_de_entrada", {});
+    afirmar(JSON.stringify(await r.json()).includes("Fim do mês."), "o agente devia ler a resposta escrita pelo dono");
+
+    // o agente só propõe: quem liga é o dono, na tela
+    await pg.goto(`${B}/configuracoes?aba=agente`);
+    await modo.getByText("O agente só propõe", { exact: true }).click();
+    await pg.locator("[data-slot=modo-do-agente][data-modo=propor]").waitFor();
+    const quantas = (await dados()).tarefas.length;
+    await pg.waitForTimeout(2500);
+    r = await agente("criar_tarefa", { titulo: "Tarefa que o agente propôs", prioridade: 8, passos: ["Passo proposto"] });
+    afirmar(r.ok(), `a proposta falhou: ${await r.text()}`);
+    const p1 = await r.json();
+    afirmar(p1.gravado === false && p1.proposta && p1.tarefa.id, "no modo só propor, a resposta devia dizer que nada foi gravado e trazer a proposta");
+    r = await agente("registrar", { tarefa: p1.tarefa.id, tipo: "reuniao", titulo: "Reunião da proposta", anotacoes: "Combinamos o piloto." });
+    afirmar(r.ok() && (await r.json()).gravado === false, "registrar numa tarefa que só existe na proposta devia virar proposta também");
+    afirmar((await dados()).tarefas.length === quantas, "o agente gravou mesmo no modo só propor");
+    await pg.locator("[data-sonner-toast]", { hasText: /Devin (propôs uma mudança|deixou 2 itens esperando você)/ }).first().waitFor({ timeout: 15000 });
+    const esperando = pg.locator("[data-slot=esperando-voce]");
+    const propostas = esperando.locator("[data-slot=item-da-caixa][data-tipo=proposta]");
+    await pg.waitForFunction(() => document.querySelectorAll("[data-slot=item-da-caixa][data-tipo=proposta]").length === 2, null, { timeout: 15000 });
+    afirmar((await propostas.first().locator("[data-slot=pedido-da-proposta]").innerText()).startsWith('Criar a tarefa "Tarefa que o agente propôs"'), "a proposta devia aparecer como um pedido (Criar a tarefa...)");
+    await propostas.first().locator("[data-slot=detalhes-da-proposta]").click();
+    await propostas.first().getByText("Passo proposto").waitFor();
+    r = await agente("ver_tarefa", { tarefa: p1.tarefa.id });
+    afirmar(r.ok() && JSON.stringify(await r.json()).includes("Reunião da proposta"), "o agente devia ler já contando com o que propôs");
+
+    // aprovar tudo de uma vez: entra pela gravação normal, com o id que o agente recebeu
+    await esperando.locator("[data-slot=aprovar-todas]").click();
+    await pg.locator("[data-sonner-toast]", { hasText: "2 propostas aprovadas e gravadas." }).waitFor();
+    await ateOsDados((d) => { const t = d.tarefas.find((x) => x.id === p1.tarefa.id); return !!t && t.prioridade === 8 && t.registros.some((x) => x.titulo === "Reunião da proposta" && x.viaAgente === "Devin"); }, "aprovar devia gravar a tarefa e o registro, com o id prometido");
+    afirmar((await propostas.count()) === 0, "as propostas aprovadas deviam sair da caixa");
+    await painel.locator("[data-slot=acao-do-agente]", { hasText: 'Registrou "Reunião da proposta"' }).first().waitFor();
+
+    // recusar: nada é gravado, e o agente fica sabendo
+    r = await agente("adicionar_passo", { tarefa: p1.tarefa.id, texto: "Passo que o dono recusa" });
+    afirmar(r.ok() && (await r.json()).gravado === false, "o passo devia virar proposta");
+    await propostas.first().waitFor({ timeout: 15000 });
+    await propostas.first().locator("[data-slot=recusar-proposta]").click();
+    await pg.locator("[data-sonner-toast]", { hasText: "Proposta recusada. Nada foi gravado." }).waitFor();
+    await propostas.first().waitFor({ state: "detached" });
+    afirmar(!JSON.stringify((await dados()).tarefas.find((x) => x.id === p1.tarefa.id)).includes("Passo que o dono recusa"), "a proposta recusada foi gravada");
+    r = await agente("caixa_de_entrada", {});
+    afirmar(JSON.stringify(await r.json()).includes('"resolucao":"recusada"'), "o agente devia ler que a proposta foi recusada");
+    await esperando.locator("[data-slot=resolvidos-da-caixa]").getByText("Já resolvidos").click();
+    await esperando.getByText(/recusada/).first().waitFor();
+
+    // de volta ao modo direto, e a porta fechada
+    await modo.getByText("O agente grava direto", { exact: true }).click();
+    await pg.locator("[data-slot=modo-do-agente][data-modo=direto]").waitFor();
+    r = await agente("adicionar_passo", { tarefa: p1.tarefa.id, texto: "Passo gravado direto" });
+    afirmar(r.ok() && (await r.json()).gravado !== false, "de volta ao modo direto, o agente devia gravar na hora");
+    await painel.getByRole("switch").click();
+    await pg.locator("[data-slot=painel-agente][data-ligado=nao]").waitFor();
+  });
+
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {
     const t = (await dados()).tarefas[0];
     await pg.goto(`${B}/tarefas/${t.id}`);

@@ -333,6 +333,20 @@ export function gerarExemplo(hoje: string) {
     },
   ];
 
+  // a caixa do agente (3.45): uma pergunta esperando, para dar para ver como o dono resolve com um clique
+  const caixa = [
+    {
+      id: "cxex1", tipo: "pergunta", agente: "Agente de exemplo", criadoEm: carimbo(0, 8),
+      texto: "O squad de Cartões pediu para entrar no piloto. Onde guardo isso?",
+      contexto: "Você disse: \"o pessoal de Cartões quer entrar no piloto da Ferramenta X no mês que vem\". Não achei uma tarefa para isso.",
+      opcoes: [
+        { rotulo: "Criar uma tarefa", ferramenta: "criar_tarefa", argumentos: { titulo: "Incluir o squad de Cartões no piloto da Ferramenta X" } },
+        { rotulo: "Anotar numa folha", ferramenta: "anotar", argumentos: { titulo: "Cartões no piloto", texto: "O squad de Cartões pediu para entrar no piloto da Ferramenta X no mês que vem." } },
+        { rotulo: "Deixar para depois" },
+      ],
+    },
+  ];
+
   const colecao = <T,>(items: T[]) => ({ rev: 0, items });
   return {
     exportadoEm: carimbo(0, 9),
@@ -350,5 +364,6 @@ export function gerarExemplo(hoje: string) {
     prompts: colecao(prompts),
     conversas: colecao(conversas),
     assistente: colecao(assistente),
+    caixa: colecao(caixa),
   };
 }

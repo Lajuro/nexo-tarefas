@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { Bot, ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { Bot, ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Inbox, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.44";
+export const VERSAO_NOVIDADES = "3.45";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.45", icone: Inbox, titulo: "Você no comando do agente", texto: "O agente de IA agora tem uma caixa onde deixa o que não soube encaixar, para você resolver com um clique, e um segundo modo em que ele só propõe: prepara cada mudança e nada é gravado até você aprovar. A tela Hoje ganhou um bloco com o que espera você e o que o agente fez no dia.", href: "/configuracoes?aba=agente", rotulo: "Abrir Configurações > Agente",
+    pontos: [
+      "Quando não sabe onde encaixar uma coisa, o agente pergunta em vez de chutar. A pergunta aparece na tela Hoje, com botões de resposta; um clique resolve, e dá para escrever outra resposta ou dispensar.",
+      "Em Configurações > Agente, escolha \"O agente só propõe\": ele prepara as mudanças e você aprova ou recusa, uma a uma ou todas de uma vez. Antes de aprovar, dá para ver o que vai ser gravado.",
+      "O que você aprova entra pela gravação de sempre e fica em O que o agente fez, com Desfazer. O que você recusa não grava nada, e o agente fica sabendo.",
+      "A tela Hoje mostra, numa linha, quantas mudanças o agente fez hoje. Abrindo, cada uma tem o seu Desfazer.",
+      "Só você aprova, recusa e troca o modo, e só pela tela do Nexo: o agente não tem como fazer isso por você.",
+    ] },
   { versao: "3.44", icone: Bot, titulo: "O agente toca o dia com você", texto: "O agente de IA agora começa e fecha o dia: guarda o plano de hoje que vocês combinaram, o fechamento com a daily e a revisão da semana. Também registra o ponto, reserva horário na rotina e cadastra pessoas e times. Para isso, o plano do dia, o fechamento e a revisão passaram a morar na pasta de dados, e valem em qualquer PC.", href: "/assistente", rotulo: "Abrir o Assistente",
     pontos: [
       "Peça ao agente: \"vamos planejar o dia\", \"fecha o dia\", \"entrei às 8h10\", \"reserva das 14h às 15h para a tarefa tal\", \"a Marina é tech lead do squad de Pagamentos\".",
@@ -422,7 +430,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "O agente de IA agora começa e fecha o dia com você, e o plano do dia vale em qualquer PC.",
+          description: "O agente de IA agora pergunta quando não sabe e, se você quiser, só propõe: você aprova.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

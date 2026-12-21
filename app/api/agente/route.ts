@@ -12,19 +12,22 @@ export const dynamic = "force-dynamic";
 // O cliente de linha de comando (scripts/nexo.mjs) e o servidor MCP dele só falam com estas duas.
 
 export const GET = async () => {
-  const { ligado } = await estadoDoAgente();
+  const { ligado, modo } = await estadoDoAgente();
   return NextResponse.json({
     nexo: "agente",
     versao_da_porta: VERSAO_DA_PORTA,
     versao_do_app: pacote.version,
     ligado,
     ...(ligado ? {} : { como_ligar: DESLIGADA }),
+    modo,
+    ...(modo === "propor" ? { sobre_o_modo: PROPOR } : {}),
     guia: GUIA_DO_AGENTE,
     como_chamar: 'POST /api/agente com { "ferramenta": "<nome>", "argumentos": { ... }, "agente": "<seu nome>" }. Erro 400 traz em "erro" o que corrigir.',
     ferramentas: manifestoDasFerramentas(),
   });
 };
 
+const PROPOR = 'O dono escolheu que o agente só propõe: toda mudança que você pedir fica esperando ele aprovar na tela do Nexo (a resposta vem com "gravado": false e "proposta"). Ler funciona normalmente e já conta com as suas propostas.';
 const DESLIGADA = "A porta do agente está desligada. Peça ao dono para ligar no Nexo, em Configurações > Agente.";
 
 export const POST = async (req: Request) => {

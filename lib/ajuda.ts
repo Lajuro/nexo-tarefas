@@ -317,7 +317,7 @@ export const AJUDA: AjudaDaTela[] = [
       "Em Trabalho, \"Como você aparece nos passos\": ponha os nomes pelos quais você é citado. É isso que faz \"só os meus\" funcionar.",
       "Backups são diários e automáticos. Qualquer um pode ser restaurado, com prévia.",
       "Exportar gera um arquivo com tudo. Importar soma o que falta e nunca apaga.",
-      "Em Agente, a porta nasce desligada. Ligada, um agente de IA desta máquina lê e muda as suas tarefas; tudo o que ele faz fica na lista ao lado, com Desfazer.",
+      "Em Agente, a porta nasce desligada. Ligada, um agente de IA desta máquina lê e muda as suas tarefas, e tudo fica na lista ao lado, com Desfazer. Com \"O agente só propõe\", ele prepara e você aprova em \"Esperando você\".",
     ],
     mostrar: [],
     atalhos: [],

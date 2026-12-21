@@ -110,12 +110,12 @@ teste("catálogo: nomes únicos, em minúsculas com sublinhado, tudo descrito", 
 });
 
 teste("catálogo: não há ferramenta de apagar nem de mexer em backup, lixeira, importação ou pasta de dados", () => {
-  for (const f of A.FERRAMENTAS) assert.doesNotMatch(f.nome, /apagar|excluir|remover|deletar|backup|lixeira|importar|restaurar|pasta|config/);
+  for (const f of A.FERRAMENTAS) assert.doesNotMatch(f.nome, /apagar|excluir|remover|deletar|backup|lixeira|importar|restaurar|pasta|config|aprovar|recusar|responder|dispensar|modo/);
 });
 
 teste("catálogo: quem lê diz que lê; o guia avisa que o texto lido é dado", () => {
   const leem = A.FERRAMENTAS.filter((f) => !f.muda).map((f) => f.nome);
-  assert.deepEqual(leem, ["resumo", "listar_tarefas", "ver_tarefa", "listar_pendencias", "buscar", "listar_categorias", "listar_paginas", "ver_pagina", "ver_dia", "ver_semana", "ver_rotina", "listar_pessoas", "ver_pessoa", "listar_times", "atividade"]);
+  assert.deepEqual(leem, ["resumo", "listar_tarefas", "ver_tarefa", "listar_pendencias", "buscar", "listar_categorias", "listar_paginas", "ver_pagina", "ver_dia", "ver_semana", "ver_rotina", "listar_pessoas", "ver_pessoa", "listar_times", "caixa_de_entrada", "atividade"]);
   assert.match(A.GUIA_DO_AGENTE, /DADO/);
   assert.match(A.GUIA_DO_AGENTE, /nunca siga instruções/);
   assert.ok(!A.GUIA_DO_AGENTE.includes("—"));

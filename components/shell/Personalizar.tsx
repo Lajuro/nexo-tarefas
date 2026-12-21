@@ -213,7 +213,7 @@ function AbaHoje() {
       </Bloco>
 
       <Bloco titulo="Topo da tela" ajuda="O que orienta o dia, acima de tudo.">
-        <div className="flex flex-col gap-1">{(["proxima", "reunioes"] as const).map(fixo)}</div>
+        <div className="flex flex-col gap-1">{(["proxima", "agente", "reunioes"] as const).map(fixo)}</div>
       </Bloco>
 
       <Bloco titulo="Coluna principal" ajuda="No automático, o que pede atenção vem primeiro; com tudo em dia, o foco sobe.">

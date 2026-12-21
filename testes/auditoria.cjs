@@ -34,6 +34,40 @@ const VERSAO = (fs.readFileSync(path.join(__dirname, "..", "components", "shell"
 const hoje = (() => { const d = new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
 
 // Leva o "Começar o dia" do Assistente até a etapa do Copilot, contando algo sobre a primeira tarefa da lista de conferir.
+
+// A caixa do agente (3.45) cheia, pela própria página (ligar a porta e trocar o modo só valem vindos da tela): uma
+// mudança gravada direto (para "fez hoje"), uma pergunta com opções e, no modo em que o agente só propõe, duas propostas.
+async function encherACaixa(pg) {
+  await pg.evaluate(async () => {
+    const J = { "Content-Type": "application/json" };
+    const p = (u, c) => fetch(u, { method: "POST", headers: J, body: JSON.stringify(c) }).then((r) => r.json());
+    const agente = (ferramenta, argumentos) => p("/api/agente", { ferramenta, argumentos, agente: "Agente de exemplo" });
+    await p("/api/agente/atividade", { acao: "ligar" });
+    const caixa = await (await fetch("/api/agente/caixa")).json();
+    if (caixa.pendentes.filter((i) => i.tipo === "proposta").length >= 2) return;
+    await p("/api/agente/atividade", { acao: "modo", modo: "direto" });
+    await agente("anotar", { texto: "Anotação deixada pelo agente, para a auditoria." });
+    await agente("perguntar_ao_dono", {
+      pergunta: "O squad de Cartões pediu para entrar no piloto. Onde guardo isso?", contexto: "Pedido feito na conversa de hoje, sem data combinada.",
+      opcoes: [{ rotulo: "Criar uma tarefa", ferramenta: "criar_tarefa", argumentos: { titulo: "Cartões no piloto" } }, { rotulo: "Anotar numa folha", ferramenta: "anotar", argumentos: { texto: "Cartões quer entrar no piloto." } }, { rotulo: "Deixar para depois" }],
+    });
+    await p("/api/agente/atividade", { acao: "modo", modo: "propor" });
+    await agente("criar_tarefa", { titulo: "Preparar o treinamento do squad de Cartões", prioridade: 6, passos: ["Reservar a sala", "Mandar o convite"] });
+    await agente("anotar", { texto: "Lembrar de pedir a lista de participantes." });
+  });
+}
+async function esvaziarACaixa(pg) {
+  await pg.evaluate(async () => {
+    const J = { "Content-Type": "application/json" };
+    const p = (u, c) => fetch(u, { method: "POST", headers: J, body: JSON.stringify(c) }).then((r) => r.json());
+    await p("/api/agente/caixa", { acao: "recusar_todas" });
+    const caixa = await (await fetch("/api/agente/caixa")).json();
+    for (const i of caixa.pendentes) if (i.tipo === "pergunta") await p("/api/agente/caixa", { acao: "dispensar", id: i.id });
+    await p("/api/agente/atividade", { acao: "modo", modo: "direto" });
+    await p("/api/agente/atividade", { acao: "desligar" });
+  });
+}
+
 async function irAoCopilotDoDia(pg) {
   await pg.goto(B + "/assistente");
   const tela = pg.locator("[data-slot=assistente][data-modo=comecar]");
@@ -300,6 +334,22 @@ const AUDITORIA = () => {
         }) + "\n```");
         await tela.locator("[data-etapa='3'][data-estado=atual] [data-slot=previa-do-dia] [data-slot=daily-proposta]").waitFor();
       }],
+      // 3.45: a caixa do agente na tela Hoje (uma pergunta com opções, duas propostas, o que o agente fez hoje) e em Configurações > Agente
+      ["agente-caixa", async () => {
+        await encherACaixa(pg);
+        await pg.reload();
+        const bloco = pg.locator("[data-bloco=agente]");
+        await bloco.locator("[data-slot=item-da-caixa][data-tipo=proposta]").first().waitFor();
+        await bloco.locator("[data-slot=detalhes-da-proposta]").first().click();
+        await bloco.locator("[data-slot=frase-do-agente]").click();
+        await bloco.locator("[data-slot=feito-pelo-agente]").first().waitFor();
+      }],
+      ["agente-configuracoes", async () => {
+        await encherACaixa(pg);
+        await pg.goto(B + "/configuracoes?aba=agente");
+        await pg.locator("[data-slot=esperando-voce] [data-slot=item-da-caixa]").first().waitFor();
+        await pg.locator("[data-slot=modo-do-agente][data-modo=propor]").waitFor();
+      }],
     ].filter(([nome]) => !filtro || nome.includes(filtro) || filtro === "abertos");
     for (const [nome, abrir] of ABERTOS) {
       errosDaPagina.length = 0;
@@ -318,6 +368,7 @@ const AUDITORIA = () => {
       await esvaziarAssistente(pg).catch(() => {});
       await pg.evaluate(() => { for (const k of ["nexo:assistente-dia", "nexo:planoDoDia", "nexo:fechamentoDoDia"]) localStorage.removeItem(k); }).catch(() => {});
     }
+    await esvaziarACaixa(pg).catch(() => {});
     await ctx.close();
   }
   await navegador.close();

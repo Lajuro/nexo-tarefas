@@ -32,6 +32,41 @@ Uma seção por funcionalidade, com o que ela faz, onde está o código, as regr
 | `/busca?q=` | Busca sem acento/maiúscula em tarefas (título, descrição, tags, panorama e, desde a 3.17, o checklist), registros (todos os campos), links, pessoas, times e, desde a 3.29, os prompts da biblioteca (só na aba Tudo). Com várias palavras, o resultado precisa ter **todas**, em qualquer ordem e em qualquer campo do mesmo item; o trecho mostra e destaca cada uma. O resultado de um registro abre a tarefa já rolada até ele (`/tarefas/<id>?r=<registroId>`). Cada seção desenha 40 resultados e "Mostrar mais" traz o resto (um termo comum casa com milhares de registros); "Perguntar ao Copilot" leva o termo para `/perguntar`. |
 | `/configuracoes` | Desde a 3.28, em abas (`?aba=`): **Dados** (padrão: pasta, proteção com backups, export, importar e cópia extra, saúde dos dados, lixeira), **Trabalho** (`?aba=trabalho`: modelos de tarefa, rotina e lembretes, avisos do Windows, como você aparece nos passos e o limite do Copilot), **Aparência** (`?aba=aparencia`: aparência, conquistas e atalhos) e, desde a 3.43, **Agente** (`?aba=agente`: a porta do agente e "O que o agente fez", ver "Porta do agente (3.43)"). "Sobre" aparece embaixo de todas. Pasta de dados (trocar/copiar caminho), estatísticas, versão do formato, backup manual, exportar tudo em JSON, **modelos de tarefa** (usar, editar, excluir), lixeira com restaurar, aparência (tema), rotina e lembretes, conquistas e meta do dia (ligar/desligar, meta, comemorar), "como você aparece nos passos" (seus nomes), atalhos. Desde a 3.0: **restaurar um backup** (cada backup da lista tem "Restaurar...", com prévia), **saúde dos dados** ("Verificar agora") e **o que há de novo**. Desde a 3.17: **importar um export** ("Importar um export...", com prévia e escolha do que fazer com os conflitos; ver "Novidades da 3.17"). |
 
+## Caixa do agente e "só propor" (3.45)
+
+Segunda parte do "Faça tudo isso" do dono: a caixa de entrada do agente (o que ele não soube encaixar, para o dono resolver com um clique), um segundo nível do interruptor (o agente prepara, o dono aprova em lote) e o resumo do que o agente fez no dia, na tela Hoje.
+
+**A caixa do agente** (`caixa.json`, `lib/caixa.ts`, `components/agente/CaixaDoAgente.tsx`)
+- Coleção nova e opcional de `ItemDaCaixa`, de dois tipos: **pergunta** (o agente não soube onde encaixar algo) e **proposta** (uma mudança que espera o dono, no modo em que o agente só propõe). Cada item tem `agente`, `criadoEm`, `texto` e, depois de resolvido, `resolvidoEm`, `resolucao` (`aprovada | recusada | respondida | dispensada | retirada`), `resposta` e `acaoId` (a ação de "O que o agente fez" que nasceu dele). Ficam até 60 esperando e os 100 resolvidos mais recentes (`caixaPodada()`).
+- **Pergunta**: ferramenta `perguntar_ao_dono` (`pergunta`, `contexto`, `tarefa`, `opcoes`). Cada opção é um botão; opção com `ferramenta` e `argumentos` é uma **chamada pronta**, que roda quando o dono clica. A chamada é conferida na hora da pergunta, numa rodada a seco (`executarFerramenta` sem gravar): opção que não funcionaria recusa a pergunta inteira, com o motivo. Só serve ferramenta que muda dado e que pode virar proposta (nada de `desfazer`, nem outra pergunta). A mesma pergunta pendente não entra duas vezes (`ja_estava`). O dono também pode escrever outra resposta ou **Dispensar**.
+- **O agente lê o resultado** em `caixa_de_entrada`: o que espera o dono e o que ele já resolveu, com a resposta.
+- **Onde aparece**: bloco "agente" da tela Hoje (logo depois da Próxima ação; título "O agente espera você", some quando não há nada esperando nem feito hoje; dá para esconder em Personalizar > Hoje) e painel **Esperando você** em Configurações > Agente, com "Já resolvidos" recolhido. Com o Nexo aberto, chega um aviso ("Devin deixou uma pergunta para você", "Devin propôs uma mudança") que leva à caixa.
+
+**O agente só propõe** (segundo nível do interruptor, `agente.modo` em `~/.nexo/config.json`)
+- Em Configurações > Agente, "Quando o agente quer mudar algo": **O agente grava direto** (o padrão, como na 3.43) ou **O agente só propõe**. Vale neste PC, como a porta.
+- No modo propor, toda ferramenta que muda dado **roda sem gravar** e vira uma proposta na caixa. A resposta ao agente é a de sempre, mais `gravado: false`, `proposta` (o id) e uma `nota` que diz que nada mudou. A exceção é `perguntar_ao_dono` (`sempreDireto`): perguntar não muda o trabalho do dono.
+- **O agente continua trabalhando sobre o que propôs.** As leituras e as propostas seguintes rodam sobre o **estado combinado**: os dados de verdade com as propostas pendentes aplicadas em memória, em ordem (`estadoCombinado()` e `aplicarEfeito()`). Por isso ele pode propor uma tarefa e, em seguida, um registro nela. A leitura avisa em `propostas_esperando_o_dono`. A tela do dono não vê nada disso: lê só a pasta.
+- **Os ids prometidos valem.** A proposta guarda os argumentos já conferidos, o dia e a hora do pedido e os ids que a rodada a seco gerou (`comIdsCombinados()` em `lib/tipos.ts`). Aprovar roda a ferramenta de novo sobre os dados de verdade **com os mesmos ids, dia e hora**, então a tarefa nasce com o id que o agente recebeu.
+- **Aprovar** grava pelo caminho de sempre (fila, rev, backup do dia) e vira uma ação em "O que o agente fez", marcada "você aprovou", com Desfazer. **Aprovar todas** aplica em ordem, a mais antiga primeiro. **Recusar** não grava nada. Se a proposta não dá mais para aplicar (a tarefa mudou, ou ela depende de outra que foi recusada), nada muda, ela continua na caixa e mostra o motivo ("Não dá para aplicar agora: ...").
+- **Antes de aprovar dá para ver**: a proposta aparece como um pedido ("Criar a tarefa ...", por `comoPedido()`, que passa o resumo do passado para o infinitivo) e "O que vai ser gravado" abre os argumentos em texto (`detalhesDaProposta()`).
+- **`desfazer` no modo propor retira** a proposta mais recente do próprio agente (ou a do id). O que já foi aprovado só o dono desfaz, na tela.
+- Trocar de modo com propostas na caixa não as perde: continuam esperando, e aprovar funciona nos dois modos.
+
+**O que o agente fez hoje** (tela Hoje)
+- No mesmo bloco, uma linha recolhida: "Devin fez 4 mudanças hoje". Aberta, lista cada mudança de hoje (a hora, quem, "você aprovou" quando veio de uma proposta ou opção) com o seu Desfazer. Pergunta não conta como mudança. A lista completa continua em Configurações > Agente.
+
+**Regras**
+- **Só o dono resolve, e só pela tela.** `POST /api/agente/caixa` (aprovar, recusar, responder, dispensar, as duas de lote) e a troca de modo exigem `Sec-Fetch-Site: same-origin`, como ligar a porta. Não há ferramenta de aprovar, recusar nem trocar o modo, e não crie.
+- **Aprovar é uma gravação comum**: passa pelas mesmas funções de `lib/`, pela fila e pela rev. A caixa não é um segundo caminho de escrita.
+- **Nada do que o agente manda vira marcação**: pergunta, contexto, rótulo e resposta são mostrados como texto.
+- A coleção entra em `COLECOES_IMPORTAVEIS`, na verificação de integridade, no backup, no export e no exemplo (uma pergunta do "Agente de exemplo").
+
+**De fora, de propósito**
+- **Editar uma proposta antes de aprovar**: o dono aprova ou recusa; para mudar, ele pede ao agente ou faz pela tela.
+- **Aprovar parte de uma proposta** (só alguns passos de um registro): uma proposta é uma chamada inteira.
+- **Aprovar sozinho o que é "seguro"**: o modo é um só para tudo. Uma lista de ferramentas liberadas seria um terceiro nível, sem pedido ainda.
+- **Aviso do Windows para item na caixa**: o aviso é dentro do app, como o das mudanças.
+
 ## O agente toca o dia (3.44)
 
 Pedido do dono, depois de usar a porta do agente com o Devin ("ficou muito mais fácil e gerenciável"): à lista do que mais dava para fazer, "Faça tudo isso". Esta é a primeira parte: o agente passa a alcançar o dia (plano, fechamento, revisão da semana), a rotina e o ponto, e as pessoas e os times.
@@ -60,7 +95,7 @@ Pedido do dono, depois de usar a porta do agente com o Devin ("ficou muito mais 
 - **Remover bloco da rotina, mudar a jornada esperada e o dia padrão**: configuração do dono, pela tela.
 - **Tirar alguém de um time, arquivar pessoa, juntar cadastros**: o agente não apaga.
 - **Modelos, prompts e conversas** continuam fora da porta.
-- **A caixa de entrada do agente e o modo "só propor"**: são a 3.45.
+- **A caixa de entrada do agente e o modo "só propor"**: chegaram na 3.45 (seção acima).
 
 ## Porta do agente (3.43)
 

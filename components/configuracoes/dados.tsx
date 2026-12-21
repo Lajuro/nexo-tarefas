@@ -211,7 +211,7 @@ async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   return j as T;
 }
 
-const NOME_COLECAO: Record<string, string> = { categorias: "Categorias", links: "Links e docs", pessoas: "Pessoas", times: "Times", notas: "Folhas do bloco de notas", modelos: "Modelos de tarefa", paginas: "Páginas", jornada: "Rotina e ponto (dias)", assuntos: "Assuntos para falar", prompts: "Prompts", conversas: "Conversas com o Copilot", assistente: "Plano do dia, fechamento e revisão" };
+const NOME_COLECAO: Record<string, string> = { categorias: "Categorias", links: "Links e docs", pessoas: "Pessoas", times: "Times", notas: "Folhas do bloco de notas", modelos: "Modelos de tarefa", paginas: "Páginas", jornada: "Rotina e ponto (dias)", assuntos: "Assuntos para falar", prompts: "Prompts", conversas: "Conversas com o Copilot", assistente: "Plano do dia, fechamento e revisão", caixa: "Caixa do agente (perguntas e propostas)" };
 
 /** Janela que mostra o que muda antes de restaurar um backup. Só restaura com a confirmação. */
 function RestaurarBackup({ nome, fechar, aoRestaurar }: { nome: string | null; fechar: () => void; aoRestaurar: () => void }) {
@@ -314,7 +314,7 @@ function RestaurarBackup({ nome, fechar, aoRestaurar }: { nome: string | null; f
 const NOME_DO_GRUPO: Record<GrupoImportavel, string> = {
   tarefas: "Tarefas", categorias: "Categorias", links: "Links e docs", pessoas: "Pessoas", times: "Times", notas: "Folhas do bloco de notas",
   modelos: "Modelos de tarefa", paginas: "Páginas", jornada: "Rotina e ponto (dias)", assuntos: "Assuntos para falar", prompts: "Prompts", conversas: "Conversas com o Copilot",
-  assistente: "Plano do dia, fechamento e revisão",
+  assistente: "Plano do dia, fechamento e revisão", caixa: "Caixa do agente (perguntas e propostas)",
 };
 
 const MODOS: { valor: ModoDeImportacao; rotulo: string; explica: (trocam: number, ficam: number) => string }[] = [

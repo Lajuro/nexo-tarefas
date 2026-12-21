@@ -17,6 +17,7 @@
 
 import { aplicarStatus, comConferida, comFixada, comFocoEm, comLembrete, comListaDeEsperas, comPassoAlternado, comPrazoDoPasso } from "./acoes";
 import { assuntoNovo, assuntosCom } from "./assuntos";
+import { MAX_PENDENTES_DA_CAIXA, comoPedido, pendentesDaCaixa, resolvidosDaCaixa } from "./caixa";
 import { checklistDe, comItemAlternado, comItensNoChecklist, textoDoItem } from "./checklist";
 import {
   type PlanoDoDia, comFocoDoPlano, emDia, normalizarPlanoDoDia, oQueConferir, planoAplicado, planoDoDiaVale, planoRefeito, replanejamento, semFocoDeHoje, situacaoNoPlano,
@@ -39,9 +40,10 @@ import { resumoDoPeriodo, textoDoResumo } from "./resumo-periodo";
 import { normalizarRevisaoDaSemana, paginasComARevisao, periodoDaRevisao, revisaoVale, tituloDaRevisao } from "./revisao-semana";
 import { paraTextoPlano } from "./texto-rico";
 import {
-  type AssuntoParaFalar, type BlocoDaJornada, type Categoria, CORES, type Dados, ID_VALIDO, type ItemDaJornada, type ItemDoAssistente, type LinkDoc, type Nota, type Pagina, type Passo,
+  type AssuntoParaFalar, type BlocoDaJornada, type Categoria, CORES, type Dados, ID_VALIDO, type ItemDaCaixa, type ItemDaJornada, type ItemDoAssistente, type LinkDoc, MAX_OPCOES_DA_CAIXA, type Nota,
+  type Pagina, type Passo,
   type Pessoa, type Registro, STATUS, STATUS_ABERTOS, type Status, type Tarefa, type Time, agoraISO, dataReal, formatarData, horaValida, nomeDoAgente, nomeStatus, normalizarBloco,
-  normalizarCategoria, normalizarLink, normalizarNota, normalizarPagina, normalizarPasso, normalizarPessoa, normalizarRegistro, normalizarTarefa, normalizarTime, novoId, semAcento,
+  normalizarCategoria, normalizarItemDaCaixa, normalizarLink, normalizarNota, normalizarPagina, normalizarPasso, normalizarPessoa, normalizarRegistro, normalizarTarefa, normalizarTime, novoId, semAcento,
 } from "./tipos";
 
 /** Sobe quando o contrato muda de um jeito que um agente precisa saber (parâmetro que sai, ferramenta que muda de nome). */
@@ -57,7 +59,7 @@ const erro = (mensagem: string): never => {
 
 // ---------- parâmetros ----------
 
-export type TipoDeParametro = "texto" | "numero" | "logico" | "data" | "hora" | "lista" | "escolha" | "passos" | "objetos";
+export type TipoDeParametro = "texto" | "numero" | "logico" | "data" | "hora" | "lista" | "escolha" | "passos" | "objetos" | "opcoes";
 
 /** Um campo de cada item de um parâmetro "objetos". É sempre texto; quem usa confere o que o texto diz. */
 export interface CampoDoObjeto { descricao: string; obrigatorio?: boolean; max?: number }
@@ -79,11 +81,15 @@ export interface Parametro {
 }
 
 export interface PassoNovo { texto: string; responsavel: string; prazo: string | null }
-type Valor = string | number | boolean | null | string[] | PassoNovo[] | Record<string, string>[] | undefined;
+/** Uma resposta pronta de perguntar_ao_dono (3.45). Com `ferramenta`, escolher a opção roda essa chamada. */
+export interface OpcaoPedida { rotulo: string; ferramenta?: string; argumentos?: Record<string, unknown> }
+type Valor = string | number | boolean | null | string[] | PassoNovo[] | Record<string, string>[] | OpcaoPedida[] | undefined;
 export type Argumentos = Record<string, Valor>;
 
 const TETO_DE_TEXTO = 2000;
 const TETO_DE_LISTA = 50;
+/** O maior conjunto de argumentos de uma chamada pronta (o de uma página inteira não cabe: a opção é para coisa pequena). */
+const TETO_DA_CHAMADA_PRONTA = 60_000;
 
 function somarDias(dia: string, n: number): string {
   const d = new Date(`${dia}T12:00:00`);
@@ -173,6 +179,35 @@ function coagir(nome: string, p: Parametro, v: unknown, hoje: string): Valor {
         return saida;
       });
     }
+    case "opcoes": {
+      const forma = '[{ "rotulo": "...", "ferramenta" (opcional): "...", "argumentos" (opcional): { ... } }]';
+      const itens = emLista(v);
+      if (!itens) return erro(`"${nome}" precisa ser uma lista de opções: ${forma}.`);
+      if (itens.length > MAX_OPCOES_DA_CAIXA) return erro(`"${nome}" aceita no máximo ${MAX_OPCOES_DA_CAIXA} opções.`);
+      return itens.map((bruto, i): OpcaoPedida => {
+        const o = typeof bruto === "string" ? { rotulo: bruto } : bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as Record<string, unknown>) : erro(`Cada opção de "${nome}" precisa ser um objeto: ${forma}.`);
+        const estranhos = Object.keys(o).filter((k) => !["rotulo", "ferramenta", "argumentos"].includes(k));
+        if (estranhos.length) erro(`A opção ${i + 1} de "${nome}" tem ${estranhos.map((k) => `"${k.slice(0, 40)}"`).join(", ")}, que não existe. Os campos são: rotulo, ferramenta, argumentos.`);
+        const rotulo = typeof o.rotulo === "string" ? o.rotulo.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+        if (!rotulo) erro(`Falta "rotulo" na opção ${i + 1} de "${nome}": o texto do botão que o dono vai ver.`);
+        if (o.ferramenta === undefined || o.ferramenta === null || o.ferramenta === "") {
+          if (o.argumentos !== undefined && o.argumentos !== null) erro(`A opção "${rotulo}" tem "argumentos" sem "ferramenta".`);
+          return { rotulo };
+        }
+        if (typeof o.ferramenta !== "string") erro(`"ferramenta" da opção "${rotulo}" precisa ser o nome de uma ferramenta.`);
+        let args: unknown = o.argumentos ?? {};
+        if (typeof args === "string") {
+          try {
+            args = JSON.parse(args);
+          } catch {
+            erro(`"argumentos" da opção "${rotulo}" precisa ser um objeto JSON.`);
+          }
+        }
+        if (!args || typeof args !== "object" || Array.isArray(args)) erro(`"argumentos" da opção "${rotulo}" precisa ser um objeto JSON.`);
+        if (JSON.stringify(args).length > TETO_DA_CHAMADA_PRONTA) erro(`Os argumentos da opção "${rotulo}" são grandes demais para uma resposta pronta. Deixe a opção sem ferramenta e faça a chamada depois que o dono responder.`);
+        return { rotulo, ferramenta: (o.ferramenta as string).trim().slice(0, 60), argumentos: args as Record<string, unknown> };
+      });
+    }
     case "escolha": {
       const k = typeof v === "string" ? v.trim() : "";
       return (p.opcoes ?? []).includes(k) ? k : erro(`"${nome}" precisa ser um destes: ${(p.opcoes ?? []).join(", ")}.`);
@@ -222,6 +257,7 @@ const txt = (v: Valor) => (typeof v === "string" ? v : "");
 const lst = (v: Valor) => (Array.isArray(v) ? (v as string[]).filter((x) => typeof x === "string") : []);
 const pss = (v: Valor) => (Array.isArray(v) ? (v as PassoNovo[]).filter((x) => x && typeof x === "object") : []);
 const objs = (v: Valor) => (Array.isArray(v) ? (v as Record<string, string>[]).filter((x) => x && typeof x === "object") : []);
+const ops = (v: Valor) => (Array.isArray(v) ? (v as OpcaoPedida[]).filter((x) => x && typeof x === "object") : []);
 
 // ---------- contexto e efeito ----------
 
@@ -235,10 +271,10 @@ export interface Contexto {
   hora?: string;
 }
 
-/** Coleções em que o agente escreve (desde a 3.44, também pessoas, times, a rotina e o que o Assistente guarda). As outras (modelos, prompts, conversas) ele só lê pela busca. */
-export const COLECOES_DO_AGENTE = ["categorias", "notas", "paginas", "links", "assuntos", "pessoas", "times", "jornada", "assistente"] as const;
+/** Coleções em que o agente escreve (desde a 3.44, também pessoas, times, a rotina e o que o Assistente guarda; desde a 3.45, a caixa das perguntas dele). As outras (modelos, prompts, conversas) ele só lê pela busca. */
+export const COLECOES_DO_AGENTE = ["categorias", "notas", "paginas", "links", "assuntos", "pessoas", "times", "jornada", "assistente", "caixa"] as const;
 export type ColecaoDoAgente = (typeof COLECOES_DO_AGENTE)[number];
-type ItemDeColecao = Categoria | Nota | Pagina | LinkDoc | AssuntoParaFalar | Pessoa | Time | ItemDaJornada | ItemDoAssistente;
+type ItemDeColecao = Categoria | Nota | Pagina | LinkDoc | AssuntoParaFalar | Pessoa | Time | ItemDaJornada | ItemDoAssistente | ItemDaCaixa;
 
 export interface Efeito {
   /** O que devolver ao agente (vira JSON). */
@@ -261,6 +297,8 @@ export interface Ferramenta {
   parametros: Record<string, Parametro>;
   /** Ferramentas que precisam do disco (atividade, desfazer) são atendidas pelo servidor, não por `executar`. */
   doServidor?: boolean;
+  /** Grava na hora mesmo no modo em que o agente só propõe (3.45): é a pergunta ao dono, que já é um pedido a ele. */
+  sempreDireto?: boolean;
   executar: (ctx: Contexto, a: Argumentos) => Efeito;
 }
 
@@ -1398,7 +1436,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
       } else {
         if (!p.saida) erro("Este dia não tem saída registrada: não há o que reabrir.");
         depois = comDiaReaberto(antes);
-        resumo = "Reabriu o dia no ponto (tirou a saída)";
+        resumo = "Reabriu o dia no ponto (sem a saída)";
       }
       if (data !== ctx.hoje) resumo += ` em ${formatarData(data, false)}`;
       const novos = comDia(items, data, () => depois);
@@ -1606,6 +1644,74 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
     },
   }),
 
+  // ----- a caixa do agente (3.45) -----
+  escrita({
+    nome: "perguntar_ao_dono",
+    descricao: "Deixa uma pergunta na caixa do agente, para o dono responder na tela do Nexo quando puder. Use quando ele contou algo que você não soube onde encaixar, ou quando a decisão é dele e ele não está na conversa para responder. Ponha em \"contexto\" o que ele disse, para não se perder. Cada opção é um botão; uma opção pode trazer uma chamada pronta (ferramenta e argumentos), e aí escolher a opção já faz a mudança. Se o dono está na conversa, pergunte a ele direto.",
+    sempreDireto: true,
+    parametros: {
+      pergunta: { tipo: "texto", descricao: "A pergunta, curta e direta.", obrigatorio: true, max: 600 },
+      contexto: { tipo: "texto", descricao: "O que o dono disse e você não soube encaixar, do jeito que ele disse.", max: 8000 },
+      tarefa: { tipo: "texto", descricao: "Id ou título exato da tarefa de que a pergunta fala, se houver.", max: 200 },
+      opcoes: {
+        tipo: "opcoes",
+        descricao: 'Até 6 respostas prontas, na ordem em que aparecem: [{ "rotulo": "Criar uma tarefa nova", "ferramenta": "criar_tarefa", "argumentos": { "titulo": "..." } }, { "rotulo": "Deixar para depois" }]. "ferramenta" e "argumentos" são opcionais: sem eles, a escolha fica como resposta, que você lê em caixa_de_entrada.',
+      },
+    },
+    executar: (ctx, a) => {
+      const itens = colecaoLegivel(ctx, "caixa") as ItemDaCaixa[];
+      const texto = txt(a.pergunta).replace(/\s+/g, " ");
+      const igual = pendentesDaCaixa(itens).find((i) => i.tipo === "pergunta" && chave(i.texto) === chave(texto));
+      if (igual) return { resposta: { pergunta: igual.id, ja_estava: true, nota: "Essa pergunta já está na caixa do agente, esperando o dono." } };
+      if (pendentesDaCaixa(itens).length >= MAX_PENDENTES_DA_CAIXA) erro(`A caixa do agente já tem ${MAX_PENDENTES_DA_CAIXA} itens esperando o dono. Peça a ele para olhar a caixa antes de deixar mais.`);
+      const t = a.tarefa ? acharTarefa(ctx, txt(a.tarefa)) : null;
+      const opcoes = ops(a.opcoes).map((op) => {
+        if (!op.ferramenta) return { rotulo: op.rotulo };
+        const f = ferramentaPeloNome(op.ferramenta);
+        if (!f || !f.muda || f.doServidor || f.sempreDireto) return erro(`A opção "${op.rotulo}" pede a ferramenta "${op.ferramenta}", que não serve numa resposta pronta. Use uma que muda algo (criar_tarefa, registrar, adicionar_passo, anotar...).`);
+        try {
+          // roda a seco: a opção tem que funcionar com os dados de agora (nada é gravado aqui)
+          const lidos = lerArgumentos(f, op.argumentos, ctx.hoje);
+          f.executar(ctx, lidos);
+          return { rotulo: op.rotulo, ferramenta: f.nome, argumentos: lidos as Record<string, unknown> };
+        } catch (e) {
+          if (e instanceof ErroDoAgente) return erro(`A opção "${op.rotulo}" não funcionaria: ${e.message}`);
+          throw e;
+        }
+      });
+      const nova = normalizarItemDaCaixa({ id: novoId("cx"), tipo: "pergunta", agente: ctx.agente, criadoEm: agoraISO(), texto, contexto: txt(a.contexto), opcoes, ...(t ? { tarefaId: t.id } : {}) });
+      return {
+        resumo: `Perguntou ao dono: "${cortar(texto, 120)}"`,
+        colecoes: { caixa: [...itens, nova] },
+        alvo: { rota: "/configuracoes?aba=agente" },
+        resposta: { pergunta: nova.id, opcoes: opcoes.map((o) => o.rotulo), nota: "A pergunta está na caixa do agente, na tela do Nexo. Diga ao dono que ela está lá. A resposta dele aparece em caixa_de_entrada." },
+      };
+    },
+  }),
+  leitura({
+    nome: "caixa_de_entrada",
+    descricao: "A caixa do agente: o que está esperando o dono (perguntas e, no modo em que o agente só propõe, as propostas) e o que ele já resolveu, com a resposta. Use para saber o que ele respondeu ou aprovou antes de continuar.",
+    parametros: { limite: { tipo: "numero", descricao: "Quantos resolvidos mostrar (padrão 10).", min: 1, max: 50 } },
+    executar: (ctx, a) => {
+      const itens = (ctx.dados.caixa?.items ?? []) as ItemDaCaixa[];
+      const linha = (i: ItemDaCaixa) => ({
+        id: i.id, tipo: i.tipo, de: i.agente, desde: i.criadoEm,
+        ...(i.tipo === "pergunta"
+          ? { pergunta: i.texto, ...(i.tarefaId ? { tarefa: i.tarefaId } : {}), ...(i.opcoes?.length ? { opcoes: i.opcoes.map((o) => o.rotulo) } : {}) }
+          : { ferramenta: i.ferramenta, o_que: comoPedido(i.resumo || i.ferramenta || "") }),
+      });
+      return {
+        resposta: {
+          esperando_o_dono: pendentesDaCaixa(itens).map((i) => ({ ...linha(i), ...(i.erro ? { nao_deu_para_aplicar: i.erro } : {}) })),
+          resolvidos: resolvidosDaCaixa(itens).slice(0, typeof a.limite === "number" ? a.limite : 10).map((i) => ({
+            ...linha(i), resolucao: i.resolucao, quando: i.resolvidoEm, ...(i.resposta ? { resposta: i.resposta } : {}), ...(i.acaoId ? { acao: i.acaoId } : {}),
+          })),
+          nota: "aprovada = o dono aprovou e a mudança foi gravada; recusada = ele não quis; respondida = veja \"resposta\"; dispensada = ele fechou sem responder; retirada = o agente voltou atrás.",
+        },
+      };
+    },
+  }),
+
   // ----- o próprio agente -----
   leitura({
     nome: "atividade",
@@ -1616,8 +1722,8 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   }),
   escrita({
     nome: "desfazer",
-    descricao: "Desfaz uma ação feita por um agente: o que ela mudou volta a ser como era. Só funciona se ninguém mexeu na mesma coisa depois. Sem \"acao\", desfaz a mais recente que ainda não foi desfeita.",
-    parametros: { acao: { tipo: "texto", descricao: "Id da ação (de atividade).", max: 80 } },
+    descricao: "Desfaz uma ação feita por um agente: o que ela mudou volta a ser como era. Só funciona se ninguém mexeu na mesma coisa depois. Sem \"acao\", desfaz a mais recente que ainda não foi desfeita. No modo em que o agente só propõe, retira uma proposta sua que ainda espera o dono (a mais recente, ou a do id).",
+    parametros: { acao: { tipo: "texto", descricao: "Id da ação (de atividade) ou, no modo em que o agente só propõe, da proposta.", max: 80 } },
     doServidor: true,
     executar: soNoServidor,
   }),
@@ -1628,6 +1734,26 @@ export const ferramentaPeloNome = (nome: unknown): Ferramenta | undefined => (ty
 /** Roda uma ferramenta pura: confere os argumentos e devolve o efeito. Quem grava é o servidor. */
 export function executarFerramenta(f: Ferramenta, brutos: unknown, ctx: Contexto): Efeito {
   return f.executar(ctx, lerArgumentos(f, brutos, ctx.hoje));
+}
+
+/** O efeito muda alguma coisa? (Uma escrita pode não mudar nada: o passo já estava concluído, a pergunta já estava na caixa.) */
+export const efeitoMuda = (e: Efeito) => !!e.tarefas?.length || Object.keys(e.colecoes ?? {}).length > 0;
+
+/**
+ * Os dados como ficariam com o efeito aplicado, em memória (3.45). É o "estado combinado" do modo em que o agente
+ * só propõe: as propostas que esperam o dono são aplicadas assim, em ordem, para a seguinte enxergar a anterior.
+ * Nada é gravado, e as revisões não mudam.
+ */
+export function aplicarEfeito(dados: Dados, e: Efeito): Dados {
+  const novas = e.tarefas ?? [];
+  const porId = new Map(novas.map((t) => [t.id, t]));
+  const existentes = new Set(dados.tarefas.map((t) => t.id));
+  const saida: Dados = { ...dados, tarefas: [...dados.tarefas.map((t) => porId.get(t.id) ?? t), ...novas.filter((t) => !existentes.has(t.id))] };
+  for (const nome of COLECOES_DO_AGENTE) {
+    const items = e.colecoes?.[nome];
+    if (items) (saida as unknown as Record<string, unknown>)[nome] = { rev: dados[nome]?.rev ?? 0, items };
+  }
+  return saida;
 }
 
 // ---------- o que o agente recebe para saber usar ----------
@@ -1651,6 +1777,14 @@ export function esquemaDosParametros(f: Ferramenta): Record<string, unknown> {
             required: Object.entries(p.campos ?? {}).filter(([, c]) => c.obrigatorio).map(([k]) => k),
           },
         }
+      : p.tipo === "opcoes" ? {
+          type: "array", description: d, maxItems: MAX_OPCOES_DA_CAIXA,
+          items: {
+            type: "object", additionalProperties: false,
+            properties: { rotulo: { type: "string", description: "O texto do botão." }, ferramenta: { type: "string", description: "Nome de uma ferramenta que muda algo." }, argumentos: { type: "object", description: "Os argumentos dessa ferramenta." } },
+            required: ["rotulo"],
+          },
+        }
       : p.tipo === "hora" ? { type: "string", description: `${d} Formato HH:MM.` }
       : p.tipo === "data" ? { type: "string", description: `${d} Formato AAAA-MM-DD, "hoje" ou "amanha".` }
       : { type: "string", description: d };
@@ -1671,6 +1805,8 @@ export const GUIA_DO_AGENTE = [
   "8. Tudo o que você muda fica em \"O que o agente fez\" e pode ser desfeito (`desfazer`). Depois de mudar algo, diga ao dono o que mudou.",
   "9. O dia do dono: `ver_dia` mostra o plano de hoje, a rotina e o que está em dia. `planejar_o_dia` guarda o plano que vocês combinaram (poucas tarefas: de 1 a 4) e `fechar_o_dia` o que fica para o próximo dia de trabalho e a daily. Registre antes o que aconteceu; o plano e o fechamento não mudam status, prazo nem prioridade.",
   "10. Ponto e rotina (`bater_ponto`, `bloco_da_rotina`) só quando o dono pedir, com a hora que ele disser. Pessoa nova: `guardar_pessoa` com o que ele contou dela, nada de dado adivinhado.",
+  "11. Não soube onde encaixar algo e o dono não está na conversa: `perguntar_ao_dono`, com o que ele disse em \"contexto\". A resposta aparece em `caixa_de_entrada`.",
+  "12. Se a resposta de uma ferramenta trouxer \"gravado\": false e \"proposta\", o dono escolheu que você só propõe: NADA mudou ainda, a mudança espera ele aprovar na tela do Nexo. Diga isso a ele, siga trabalhando (o que você lê já conta com as suas propostas) e não repita a chamada.",
 ].join("\n");
 
 /** A lista de ferramentas como o agente a recebe (GET /api/agente e tools/list do MCP). */

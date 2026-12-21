@@ -220,7 +220,7 @@ export function Provider({ children }: { children: ReactNode }) {
     let vivo = true;
     let relogio: ReturnType<typeof setTimeout> | null = null;
     let batida: number | null = null;
-    interface Batida { n: number; id: string; agente: string; resumo: string }
+    interface Batida { n: number; id: string; agente: string; resumo: string; caixa?: "pergunta" | "proposta" }
     const desfazer = async (id: string) => {
       try {
         await req("/api/agente/atividade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "desfazer", id }) });
@@ -248,7 +248,18 @@ export function Provider({ children }: { children: ReactNode }) {
             batida = p.n;
             await recarregar();
             window.dispatchEvent(new CustomEvent("nexo:agente-mexeu"));
-            const novas = p.novas;
+            // o que ficou esperando o dono (pergunta, proposta) não tem o que desfazer: o aviso leva à caixa do agente (3.45)
+            const verACaixa = { label: "Ver", onClick: () => window.dispatchEvent(new CustomEvent("nexo:ver-agente")) };
+            const esperando = p.novas.filter((b) => b.caixa);
+            if (esperando.length === 1) {
+              const b = esperando[0];
+              sonner(b.caixa === "pergunta" ? `${b.agente} deixou uma pergunta para você` : `${b.agente} propôs uma mudança`, {
+                description: b.resumo.replace(/^Perguntou ao dono: /, ""), duration: 12000, action: verACaixa,
+              });
+            } else if (esperando.length > 1) {
+              sonner(`${esperando[esperando.length - 1].agente} deixou ${esperando.length} itens esperando você`, { duration: 12000, action: verACaixa });
+            }
+            const novas = p.novas.filter((b) => !b.caixa);
             if (novas.length === 1) {
               sonner(`${novas[0].agente}: ${novas[0].resumo}`, { duration: 9000, action: { label: "Desfazer", onClick: () => void desfazer(novas[0].id) } });
             } else if (novas.length > 1) {

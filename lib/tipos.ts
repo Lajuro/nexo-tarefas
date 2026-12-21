@@ -943,6 +943,8 @@ export interface Dados {
   conversas?: Colecao<Conversa>;
   /** O que o Assistente guarda (3.44): o plano de hoje, o fechamento e a revisão da semana. Ausente em dados antigos: trate como vazio. */
   assistente?: Colecao<ItemDoAssistente>;
+  /** A caixa do agente (3.45): o que um agente de IA perguntou ao dono e o que ele propôs. Ausente em dados antigos: trate como vazio. */
+  caixa?: Colecao<ItemDaCaixa>;
   avisos: string[];
   /** Marca da pasta tirada antes desta leitura (3.27): ao voltar o foco, a interface relê só se ela mudou. */
   marca?: string;
@@ -983,10 +985,45 @@ export function hojeISO() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function novoId(prefixo = "") {
+function idGerado(prefixo: string) {
   const t = Date.now().toString(36);
   const r = Math.random().toString(36).slice(2, 8);
   return `${prefixo}${t}${r}`;
+}
+
+// Ids combinados (3.45): no modo em que o agente só propõe, a ferramenta roda uma vez "a seco" (para a prévia) e de
+// novo quando o dono aprova. Para a segunda rodada dar os MESMOS ids da primeira (uma proposta pode citar a tarefa
+// que outra proposta cria), quem roda guarda os ids gerados e os devolve aqui. Vale só dentro de comIdsCombinados,
+// que é síncrono. Fica em globalThis porque o Next pode carregar este módulo mais de uma vez.
+const FONTE_DE_IDS = ((globalThis as { __nexoIdsCombinados?: { fila: string[]; usados: string[] | null } }).__nexoIdsCombinados ??= { fila: [], usados: null });
+
+export function novoId(prefixo = "") {
+  const f = FONTE_DE_IDS;
+  if (!f.usados) return idGerado(prefixo);
+  const combinado = f.fila.shift();
+  // id combinado de outro tipo: o caminho mudou desde a primeira rodada, e dali em diante os ids são novos
+  const serve = typeof combinado === "string" && ID_VALIDO.test(combinado) && combinado.startsWith(prefixo) && !f.usados.includes(combinado);
+  if (!serve) f.fila = [];
+  const id = serve ? (combinado as string) : idGerado(prefixo);
+  f.usados.push(id);
+  return id;
+}
+
+/**
+ * Roda `fn` (síncrona) com os ids combinados: cada novoId() lá dentro usa o próximo de `ids` enquanto o prefixo
+ * bater, e gera um novo quando a lista acaba. Devolve o valor e os ids que foram usados, na ordem.
+ */
+export function comIdsCombinados<T>(ids: readonly string[], fn: () => T): { valor: T; ids: string[] } {
+  const antes = { fila: FONTE_DE_IDS.fila, usados: FONTE_DE_IDS.usados };
+  FONTE_DE_IDS.fila = [...ids];
+  FONTE_DE_IDS.usados = [];
+  try {
+    const valor = fn();
+    return { valor, ids: FONTE_DE_IDS.usados };
+  } finally {
+    FONTE_DE_IDS.fila = antes.fila;
+    FONTE_DE_IDS.usados = antes.usados;
+  }
 }
 
 const str = (v: unknown, padrao = "") => (typeof v === "string" ? v : padrao);
@@ -1612,6 +1649,129 @@ export function normalizarItemDoAssistente(x: Partial<ItemDoAssistente>): ItemDo
   const por = nomeDoAgente(x?.por);
   const { por: _por, ...resto } = (x ?? {}) as Partial<ItemDoAssistente>;
   return { ...resto, id, tipo: str(x?.tipo) || id, valor: cabe ? (bruto as Record<string, unknown>) : null, ...(por ? { por } : {}), atualizadoEm: str(x?.atualizadoEm) || agoraISO() };
+}
+
+// ---------- caixa do agente (3.45) ----------
+
+/**
+ * Um item de caixa.json: o que um agente de IA deixou esperando o dono. Dois tipos:
+ *  - "pergunta": o agente não soube onde encaixar algo. Pode vir com opções, e uma opção pode trazer uma chamada
+ *    de ferramenta já pronta (o dono resolve com um clique);
+ *  - "proposta": no modo em que o agente só propõe, a mudança que ele quis fazer. Nada foi gravado: guarda a
+ *    ferramenta, os argumentos já conferidos, o dia e a hora do pedido e os ids combinados (ver comIdsCombinados).
+ * Resolvido, o item fica na lista com a resolução (aprovada, recusada, respondida, dispensada, retirada pelo agente).
+ * Tudo aqui é ENTRADA NÃO CONFIÁVEL de novo na hora de usar: aprovar roda a ferramenta pelo caminho de sempre.
+ */
+export const TIPOS_DA_CAIXA = ["pergunta", "proposta"] as const;
+export type TipoDaCaixa = (typeof TIPOS_DA_CAIXA)[number];
+export const RESOLUCOES_DA_CAIXA = ["aprovada", "recusada", "respondida", "dispensada", "retirada"] as const;
+export type ResolucaoDaCaixa = (typeof RESOLUCOES_DA_CAIXA)[number];
+
+export interface OpcaoDaCaixa {
+  rotulo: string;
+  /** Com ferramenta: escolher a opção roda esta chamada. Sem: a escolha fica como resposta para o agente ler. */
+  ferramenta?: string;
+  argumentos?: Record<string, unknown>;
+}
+
+export interface ItemDaCaixa {
+  id: string;
+  tipo: TipoDaCaixa;
+  agente: string;
+  criadoEm: string;
+  /** A pergunta. Na proposta, vazio. */
+  texto: string;
+  /** Pergunta: o que o dono disse e o agente não soube encaixar (para não se perder). */
+  contexto?: string;
+  opcoes?: OpcaoDaCaixa[];
+  /** Pergunta: a tarefa de que ela fala, se houver. */
+  tarefaId?: string;
+  /** Proposta: a chamada que fica esperando. */
+  ferramenta?: string;
+  argumentos?: Record<string, unknown>;
+  /** Proposta: a linha "o que muda", como saiu da rodada a seco. A tela mostra a de agora, recalculada. */
+  resumo?: string;
+  alvo?: { tarefaId?: string; rota?: string };
+  /** Proposta: os ids que a rodada a seco gerou, na ordem. */
+  ids?: string[];
+  /** Proposta: o dia (AAAA-MM-DD) e a hora (HH:MM) do pedido; aprovar depois grava com eles. */
+  hoje?: string;
+  hora?: string;
+  resolvidoEm?: string | null;
+  resolucao?: ResolucaoDaCaixa | null;
+  /** O que o dono respondeu (o rótulo da opção ou um texto livre). */
+  resposta?: string;
+  /** A ação de agente (em _historico/agente) que a aprovação ou a opção escolhida gravou. */
+  acaoId?: string;
+  /** A última tentativa de aprovar não deu: por quê. */
+  erro?: string;
+}
+
+export const MAX_OPCOES_DA_CAIXA = 6;
+export const MAX_ARGUMENTOS_DA_CAIXA = 260_000;
+const MAX_IDS_DA_CAIXA = 600;
+
+/** Um objeto simples de JSON que cabe no teto, ou null. */
+function argumentosDaCaixa(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  try {
+    return JSON.stringify(v).length <= MAX_ARGUMENTOS_DA_CAIXA ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const NOME_DE_FERRAMENTA = /^[a-z][a-z0-9_]{1,60}$/;
+
+export function normalizarItemDaCaixa(x: Partial<ItemDaCaixa>): ItemDaCaixa {
+  const o = (x ?? {}) as Partial<ItemDaCaixa>;
+  const tipo: TipoDaCaixa = o.tipo === "proposta" ? "proposta" : "pergunta";
+  const opcoes = (Array.isArray(o.opcoes) ? o.opcoes : []).flatMap((op): OpcaoDaCaixa[] => {
+    const rotulo = str((op as OpcaoDaCaixa)?.rotulo).replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!rotulo) return [];
+    const ferramenta = str((op as OpcaoDaCaixa)?.ferramenta);
+    const argumentos = argumentosDaCaixa((op as OpcaoDaCaixa)?.argumentos);
+    return [NOME_DE_FERRAMENTA.test(ferramenta) ? { rotulo, ferramenta, argumentos: argumentos ?? {} } : { rotulo }];
+  }).slice(0, MAX_OPCOES_DA_CAIXA);
+  const ferramenta = str(o.ferramenta);
+  const argumentos = argumentosDaCaixa(o.argumentos);
+  const alvoBruto = (o.alvo && typeof o.alvo === "object" ? o.alvo : {}) as { tarefaId?: unknown; rota?: unknown };
+  const alvo = {
+    ...(typeof alvoBruto.tarefaId === "string" && ID_VALIDO.test(alvoBruto.tarefaId) ? { tarefaId: alvoBruto.tarefaId } : {}),
+    // rota: só um caminho do próprio app
+    ...(typeof alvoBruto.rota === "string" && /^\/[^/\\]/.test(alvoBruto.rota) && alvoBruto.rota.length <= 300 ? { rota: alvoBruto.rota } : {}),
+  };
+  const resolucao = RESOLUCOES_DA_CAIXA.includes(o.resolucao as ResolucaoDaCaixa) ? (o.resolucao as ResolucaoDaCaixa) : null;
+  const resolvidoEm = resolucao ? str(o.resolvidoEm) || agoraISO() : null;
+  const { contexto: _c, opcoes: _o, tarefaId: _t, ferramenta: _f, argumentos: _a, resumo: _r, alvo: _al, ids: _i, hoje: _h, hora: _ho, resposta: _re, acaoId: _ac, erro: _e, ...resto } = o;
+  const contexto = str(o.contexto).slice(0, 8000);
+  const resposta = str(o.resposta).slice(0, 2000);
+  const erro = str(o.erro).slice(0, 600);
+  return {
+    ...resto,
+    id: str(o.id),
+    tipo,
+    agente: nomeDoAgente(o.agente) || "Agente",
+    criadoEm: str(o.criadoEm) || agoraISO(),
+    texto: str(o.texto).slice(0, 2000),
+    ...(contexto ? { contexto } : {}),
+    ...(opcoes.length ? { opcoes } : {}),
+    ...(typeof o.tarefaId === "string" && ID_VALIDO.test(o.tarefaId) ? { tarefaId: o.tarefaId } : {}),
+    ...(tipo === "proposta" ? {
+      ferramenta: NOME_DE_FERRAMENTA.test(ferramenta) ? ferramenta : "",
+      argumentos: argumentos ?? {},
+      resumo: str(o.resumo).slice(0, 300),
+      ...(Object.keys(alvo).length ? { alvo } : {}),
+      ids: (Array.isArray(o.ids) ? o.ids : []).filter((i): i is string => typeof i === "string" && ID_VALIDO.test(i)).slice(0, MAX_IDS_DA_CAIXA),
+      hoje: dataReal(o.hoje) ? o.hoje : "",
+      hora: horaValida(o.hora) ? o.hora : "",
+    } : {}),
+    resolvidoEm,
+    resolucao,
+    ...(resposta ? { resposta } : {}),
+    ...(typeof o.acaoId === "string" && ID_VALIDO.test(o.acaoId) ? { acaoId: o.acaoId } : {}),
+    ...(erro && !resolucao ? { erro } : {}),
+  };
 }
 
 // ---------- conversas (3.33): o que vem do disco, de um export ou da resposta do Copilot passa por aqui ----------

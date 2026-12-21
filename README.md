@@ -82,6 +82,35 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.45: você no comando do agente
+
+O agente já mexe nas tarefas e toca o dia. Esta versão é sobre **quem decide**: o que ele não sabe, ele pergunta; e, se você preferir, ele só prepara e você aprova.
+
+**A caixa do agente**
+
+- Quando o agente não sabe onde encaixar uma coisa, ele **pergunta em vez de chutar**. A pergunta aparece na tela **Hoje**, no bloco "O agente espera você", com botões de resposta: "Criar uma tarefa", "Anotar numa folha", "Deixar para depois".
+- **Um clique resolve.** Se o botão traz uma ação pronta (criar a tarefa, anotar), o Nexo faz na hora. Passe o mouse no botão para ver o que ele faz. Também dá para escrever **Outra resposta** ou **Dispensar**.
+- Na próxima vez que o agente olhar a caixa, ele lê o que você respondeu.
+
+**O agente só propõe** (se você quiser)
+
+- Em **Configurações > Agente**, em "Quando o agente quer mudar algo", escolha **O agente só propõe**. A partir daí ele prepara cada mudança e **nada é gravado até você aprovar**.
+- As propostas aparecem na tela Hoje e em Configurações > Agente > **Esperando você**, escritas como pedido ("Criar a tarefa ...", "Registrar ..."). **O que vai ser gravado** abre os detalhes.
+- **Aprovar**, **Recusar**, ou **Aprovar todas** de uma vez. O que você aprova entra como qualquer mudança do agente: fica em O que o agente fez, com Desfazer. O que você recusa não grava nada, e o agente fica sabendo.
+- O agente continua trabalhando enquanto espera: ele pode propor uma tarefa e, em seguida, a reunião dentro dela. Para você, nada disso existe até aprovar.
+- Se uma proposta não dá mais para aplicar (a tarefa mudou, ou ela dependia de outra que você recusou), ela continua na caixa com o motivo.
+- Para voltar ao jeito de antes: **O agente grava direto**.
+
+**O que o agente fez hoje**
+
+- Na tela Hoje, uma linha: "Devin fez 4 mudanças hoje". Abrindo, cada mudança tem o seu **Desfazer**. A lista completa continua em Configurações > Agente.
+
+**Saiba**
+
+- **Só você aprova, recusa e troca o modo, e só pela tela do Nexo.** O agente não tem como fazer isso por você.
+- O modo vale **neste computador**, como a porta do agente.
+- O bloco da tela Hoje some quando não há nada esperando nem feito hoje, e dá para esconder em Personalizar > Hoje.
+
 ## 3.44: o agente toca o dia com você
 
 Na 3.43 o agente de IA aprendeu a mexer nas tarefas. Agora ele alcança o **dia**: começa e fecha o dia com você, cuida do ponto e da rotina e sabe quem é quem.

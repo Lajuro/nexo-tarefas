@@ -790,6 +790,109 @@ checa "assistente: recusa id inválido" 'inválid' "$(curl -s -X PUT $B/api/assi
 checa "assistente: recusa Origin de outro site" '403' "$(codigo -X PUT $B/api/assistente -H "$J" -H 'Origin: https://evil.example' -d '{"items":[],"revEsperada":0}')"
 checa "assistente: recusa pedido de outra página aberta no navegador" '403' "$(codigo -X PUT $B/api/assistente -H "$J" -H 'Sec-Fetch-Site: cross-site' -d '{"items":[],"revEsperada":0}')"
 checa "exportar inclui o que o Assistente guarda" '"assistente": {' "$(curl -s $B/api/exportar)"
+# 3.45: a caixa do agente (perguntas, que o dono resolve com um clique) e o modo em que o agente só propõe
+# (nada é gravado até o dono aprovar). Resolver e trocar o modo é só pela tela do app.
+CX="$B/api/agente/caixa"
+dono() { curl -s -X POST $CX -H "$J" -H 'Sec-Fetch-Site: same-origin' -d "$1"; }
+acoes() { ls "$TMP/dados/_historico/agente" 2>/dev/null | wc -l | tr -d ' '; }
+R=$(ag '{"ferramenta":"perguntar_ao_dono","agente":"Devin","argumentos":{"pergunta":"Onde guardo o pedido de Cartões?","contexto":"Cartões quer entrar no piloto.","opcoes":[{"rotulo":"Criar uma tarefa","ferramenta":"criar_tarefa","argumentos":{"titulo":"Cartões no piloto"}},{"rotulo":"Deixar para depois"}]}}')
+Q1=$(echo "$R" | campo pergunta)
+checa "caixa: a pergunta é guardada e anotada" '"acao":"ag' "$R"
+checa "caixa: a pergunta fica em caixa.json" "$Q1" "$(cat "$TMP/dados/caixa.json")"
+checa "caixa: o pulso avisa que é uma pergunta" '"caixa":"pergunta"' "$(curl -s "$AT?depois=0")"
+checa "caixa: a mesma pergunta não entra duas vezes" '"ja_estava":true' "$(ag '{"ferramenta":"perguntar_ao_dono","argumentos":{"pergunta":"onde guardo o pedido de cartões?"}}')"
+checa "caixa: opção que não funcionaria é recusada" 'não funcionaria' "$(ag '{"ferramenta":"perguntar_ao_dono","argumentos":{"pergunta":"x?","opcoes":[{"rotulo":"A","ferramenta":"registrar","argumentos":{"tarefa":"nao-existe","titulo":"a"}}]}}')"
+checa "caixa: opção com ferramenta que não muda nada é recusada" 'não serve numa resposta pronta' "$(ag '{"ferramenta":"perguntar_ao_dono","argumentos":{"pergunta":"y?","opcoes":[{"rotulo":"A","ferramenta":"desfazer"}]}}')"
+L=$(curl -s $CX -H 'Sec-Fetch-Site: same-origin')
+checa "caixa: a tela vê a pergunta" 'Onde guardo o pedido de Cartões?' "$L"
+checa "caixa: e o que a opção pronta faria" 'Criar a tarefa \"Cartões no piloto\"' "$L"
+checa "caixa: responder sem ser pela tela é recusado (403)" '403' "$(codigo -X POST $CX -H "$J" -d "{\"acao\":\"responder\",\"id\":\"$Q1\",\"opcao\":0}")"
+checa "caixa: responder de outro site é recusado (403)" '403' "$(codigo -X POST $CX -H "$J" -H 'Sec-Fetch-Site: cross-site' -d "{\"acao\":\"responder\",\"id\":\"$Q1\",\"opcao\":0}")"
+checa "caixa: outro site não lê a caixa (403)" '403' "$(codigo $CX -H 'Sec-Fetch-Site: cross-site')"
+checa "caixa: Host estranho não lê a caixa (403)" '403' "$(codigo $CX -H 'Host: evil.example')"
+checa "caixa: depois das recusas a pergunta continua esperando" "$Q1" "$(ag '{"ferramenta":"caixa_de_entrada"}' | campo esperando_o_dono)"
+checa "caixa: ação desconhecida é 400" '400' "$(codigo -X POST $CX -H "$J" -H 'Sec-Fetch-Site: same-origin' -d '{"acao":"apagar_tudo"}')"
+checa "caixa: id torto não acha nada" 'não está mais esperando' "$(dono '{"acao":"dispensar","id":"../../nexo"}')"
+NA=$(acoes)
+R=$(dono "{\"acao\":\"responder\",\"id\":\"$Q1\",\"opcao\":0}")
+checa "caixa: escolher a opção roda a chamada pronta" '"ok":true' "$R"
+checa "caixa: a tarefa da opção foi criada pela gravação normal" 'Cartões no piloto' "$(cat "$TMP/dados/tarefas/"*.json)"
+checa "caixa: a chamada da opção entra em O que o agente fez" "$((NA + 1))" "$(acoes)"
+checa "caixa: e fica marcada como aprovada pelo dono" '"aprovada_pelo_dono":true' "$(curl -s $AT)"
+C=$(ag '{"ferramenta":"caixa_de_entrada"}')
+checa "caixa: o agente lê que foi respondida" '"resolucao":"respondida"' "$C"
+checa "caixa: e qual foi a resposta" '"resposta":"Criar uma tarefa"' "$C"
+checa "caixa: responder de novo é recusado" 'não está mais esperando' "$(dono "{\"acao\":\"responder\",\"id\":\"$Q1\",\"opcao\":1}")"
+Q2=$(ag '{"ferramenta":"perguntar_ao_dono","agente":"Devin","argumentos":{"pergunta":"Qual o prazo do piloto?"}}' | campo pergunta)
+checa "caixa: responder sem opção e sem texto é recusado" 'Escolha uma opção ou escreva' "$(dono "{\"acao\":\"responder\",\"id\":\"$Q2\"}")"
+checa "caixa: resposta escrita" '"ok":true' "$(dono "{\"acao\":\"responder\",\"id\":\"$Q2\",\"texto\":\"  Fim de dezembro.  \"}")"
+checa "caixa: o agente lê a resposta escrita" '"resposta":"Fim de dezembro."' "$(ag '{"ferramenta":"caixa_de_entrada"}')"
+Q3=$(ag '{"ferramenta":"perguntar_ao_dono","agente":"Devin","argumentos":{"pergunta":"Posso arquivar a folha antiga?"}}' | campo pergunta)
+dono "{\"acao\":\"dispensar\",\"id\":\"$Q3\"}" >/dev/null
+checa "caixa: dispensar fecha a pergunta sem resposta" '"resolucao":"dispensada"' "$(ag '{"ferramenta":"caixa_de_entrada"}')"
+checa "caixa: nada esperando, a tela diz que está vazia" '"pendentes":[]' "$(curl -s $CX)"
+# o modo em que o agente só propõe
+checa "modo: nasce gravando direto" '"modo":"direto"' "$(curl -s $AG)"
+checa "modo: trocar sem ser pela tela é recusado (403)" '403' "$(codigo -X POST $AT -H "$J" -d '{"acao":"modo","modo":"propor"}')"
+checa "modo: valor estranho é recusado" '400' "$(codigo -X POST $AT -H "$J" -H 'Sec-Fetch-Site: same-origin' -d '{"acao":"modo","modo":"tudo"}')"
+checa "modo: a tela troca para só propor" '"modo":"propor"' "$(tela '{"acao":"modo","modo":"propor"}')"
+checa "modo: mora no config deste PC, com a porta ligada" '"ligado":true' "$(tr -d ' \n' <"$TMP/home/.nexo/config.json")"
+checa "modo: está gravado no config" '"modo":"propor"' "$(tr -d ' \n' <"$TMP/home/.nexo/config.json")"
+checa "modo: o manifesto avisa o agente" 'só propõe' "$(curl -s $AG)"
+NT=$(ls "$TMP/dados/tarefas" | wc -l | tr -d ' '); NA=$(acoes)
+R=$(ag '{"ferramenta":"criar_tarefa","agente":"Devin","argumentos":{"titulo":"Tarefa proposta","passos":["Passo da proposta"]}}')
+P1=$(echo "$R" | campo proposta); TP=$(echo "$R" | campo tarefa.id)
+checa "propor: a resposta diz que nada foi gravado" '"gravado":false' "$R"
+checa "propor: e traz o id da proposta" 'cx' "$P1"
+checa "propor: nenhuma tarefa foi criada" "$NT" "$(ls "$TMP/dados/tarefas" | wc -l | tr -d ' ')"
+checa "propor: nada entra em O que o agente fez" "$NA" "$(acoes)"
+checa "propor: a proposta fica em caixa.json" "$P1" "$(cat "$TMP/dados/caixa.json")"
+checa "propor: o pulso avisa que é uma proposta" '"caixa":"proposta"' "$(curl -s "$AT?depois=0")"
+R=$(ag "{\"ferramenta\":\"registrar\",\"agente\":\"Devin\",\"argumentos\":{\"tarefa\":\"$TP\",\"tipo\":\"reuniao\",\"titulo\":\"Conversa proposta\",\"anotacoes\":\"Falamos do piloto.\"}}")
+P2=$(echo "$R" | campo proposta)
+checa "propor: dá para registrar na tarefa que só existe na proposta" '"gravado":false' "$R"
+V=$(ag "{\"ferramenta\":\"ver_tarefa\",\"argumentos\":{\"tarefa\":\"$TP\"}}")
+checa "propor: o agente lê já contando com as propostas" 'Conversa proposta' "$V"
+checa "propor: e é avisado de quantas esperam o dono" '"propostas_esperando_o_dono":2' "$V"
+checa "propor: para a tela, a tarefa ainda não existe" 'ok' "$(curl -s $B/api/dados | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>console.log(JSON.parse(s).tarefas.some((t)=>t.titulo==="Tarefa proposta")?"existe":"ok"))')"
+L=$(curl -s $CX)
+checa "propor: a tela vê o pedido como pedido" '"pedido":"Criar a tarefa \"Tarefa proposta\""' "$L"
+checa "propor: e o que vai ser gravado" '"rotulo":"Titulo","texto":"Tarefa proposta"' "$L"
+checa "propor: aprovar sem ser pela tela é recusado (403)" '403' "$(codigo -X POST $CX -H "$J" -d "{\"acao\":\"aprovar\",\"id\":\"$P1\"}")"
+checa "propor: o agente não aprova pela porta dele" 'Não existe a ferramenta' "$(ag '{"ferramenta":"aprovar"}')"
+# fora de ordem: a segunda depende da primeira. Não dá, nada muda e o motivo fica na proposta
+R=$(dono "{\"acao\":\"aprovar\",\"id\":\"$P2\"}")
+checa "aprovar: fora de ordem não aplica" '"ok":false' "$R"
+checa "aprovar: e o motivo fica anotado na proposta" '"erro":' "$(tr -d '\n' <"$TMP/dados/caixa.json" | sed 's/": "/":"/g')"
+checa "aprovar: na falha nenhuma tarefa nasce" "$NT" "$(ls "$TMP/dados/tarefas" | wc -l | tr -d ' ')"
+R=$(dono '{"acao":"aprovar_todas"}')
+checa "aprovar todas: em ordem, as duas entram" '"aprovadas":2' "$R"
+checa "aprovar: a tarefa nasce com o id prometido ao agente" "$TP" "$(ls "$TMP/dados/tarefas")"
+checa "aprovar: com o passo da proposta" 'Passo da proposta' "$(cat "$TMP/dados/tarefas/$TP.json")"
+checa "aprovar: e o registro da segunda proposta" 'Conversa proposta' "$(cat "$TMP/dados/tarefas/$TP.json")"
+checa "aprovar: cada proposta vira uma ação do agente" "$((NA + 2))" "$(acoes)"
+checa "aprovar: o erro antigo sai da proposta resolvida" 'ok' "$(grep -q '"erro"' "$TMP/dados/caixa.json" && echo ficou || echo ok)"
+checa "aprovar: o agente lê que foi aprovada" '"resolucao":"aprovada"' "$(ag '{"ferramenta":"caixa_de_entrada"}')"
+checa "aprovar: aprovar de novo é recusado" 'não está mais esperando' "$(dono "{\"acao\":\"aprovar\",\"id\":\"$P1\"}")"
+UL=$(curl -s $AT | campo acoes.0.id)
+checa "aprovar: o que foi aprovado dá para desfazer pela tela" '"desfeita":true' "$(tela "{\"acao\":\"desfazer\",\"id\":\"$UL\"}")"
+checa "aprovar: desfeito, o registro sai da tarefa" 'ok' "$(node -e 'const t=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(t.registros.some((r)=>r.titulo==="Conversa proposta")?"ficou":"ok")' "$TMP/dados/tarefas/$TP.json")"
+# retirar (o desfazer do agente neste modo) e recusar
+R=$(ag "{\"ferramenta\":\"adicionar_passo\",\"agente\":\"Devin\",\"argumentos\":{\"tarefa\":\"$TP\",\"texto\":\"Passo que o agente retira\"}}")
+checa "propor: passo novo também vira proposta" '"gravado":false' "$R"
+checa "propor: desfazer retira a proposta do agente" '"retirada":true' "$(ag '{"ferramenta":"desfazer","agente":"Devin"}')"
+checa "propor: sem proposta, desfazer diz que é com o dono" 'é com o dono' "$(ag '{"ferramenta":"desfazer","agente":"Devin"}')"
+P4=$(ag "{\"ferramenta\":\"adicionar_passo\",\"agente\":\"Devin\",\"argumentos\":{\"tarefa\":\"$TP\",\"texto\":\"Passo que o dono recusa\"}}" | campo proposta)
+checa "recusar: a tela recusa a proposta" '"ok":true' "$(dono "{\"acao\":\"recusar\",\"id\":\"$P4\"}")"
+checa "recusar: nada do que foi retirado ou recusado chegou à tarefa" 'ok' "$(grep -q 'Passo que o' "$TMP/dados/tarefas/$TP.json" && echo chegou || echo ok)"
+checa "recusar: o agente lê que foi recusada" '"resolucao":"recusada"' "$(ag '{"ferramenta":"caixa_de_entrada"}')"
+checa "propor: a pergunta ao dono é gravada na hora mesmo neste modo" '"acao":"ag' "$(ag '{"ferramenta":"perguntar_ao_dono","agente":"Devin","argumentos":{"pergunta":"Sigo com o relatório?"}}')"
+checa "propor: ler continua funcionando" '"tarefas_abertas"' "$(ag '{"ferramenta":"resumo"}')"
+checa "modo: a tela volta para gravar direto" '"modo":"direto"' "$(tela '{"acao":"modo","modo":"direto"}')"
+checa "modo: de volta ao padrão, a chave do modo sai do config" 'ok' "$(grep -q '"modo"' "$TMP/home/.nexo/config.json" && echo ficou || echo ok)"
+checa "direto: volta a gravar na hora" '"acao":"ag' "$(ag "{\"ferramenta\":\"adicionar_passo\",\"agente\":\"Devin\",\"argumentos\":{\"tarefa\":\"$TP\",\"texto\":\"Passo gravado direto\"}}")"
+checa "exportar inclui a caixa do agente" '"caixa": {' "$(curl -s $B/api/exportar)"
+checa "caixa: a tela recebe a caixa junto com os dados" 'ok' "$(curl -s $B/api/dados | grep -q '"caixa"' && echo ok)"
 # a linha de comando e o MCP (scripts/nexo.mjs), sem dependência nenhuma
 NX() { NEXO_URL=$B NEXO_AGENTE=Devin node scripts/nexo.mjs "$@"; }
 checa "nexo: estado diz que a porta está ligada" '"ligado": true' "$(NX estado)"

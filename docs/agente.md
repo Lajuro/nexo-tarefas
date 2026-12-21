@@ -46,6 +46,7 @@ Se o pedido for **mudar o código do Nexo**, este não é o arquivo: leia o `AGE
 | **O dia** | O plano de hoje (as tarefas em que ele vai trabalhar, na ordem), o dia fechado (o que fica para o próximo dia de trabalho e a daily) e a revisão da semana. É a tela **Assistente**. | `ver_dia`, `planejar_o_dia`, `fechar_o_dia`, `ver_semana`, `guardar_revisao_da_semana` |
 | **Rotina e ponto** | O dia em blocos de horário, a entrada, as pausas e a saída, com a hora prevista de sair e o banco de horas. | `ver_rotina`, `bater_ponto`, `bloco_da_rotina` |
 | **Pessoas e times** | Quem é quem: cargo, área, com o que a pessoa ajuda, os passos que são dela. | `listar_pessoas`, `ver_pessoa`, `guardar_pessoa`, `listar_times`, `guardar_time` |
+| **Caixa do agente** | O que você deixou esperando o dono: as suas **perguntas** (o que não soube onde encaixar) e, quando ele escolheu que você só propõe, as suas **propostas**. Ele resolve na tela, com um clique. | `perguntar_ao_dono`, `caixa_de_entrada` |
 
 As regras que mais importam:
 
@@ -55,7 +56,7 @@ As regras que mais importam:
 - **Datas** são `AAAA-MM-DD`. Também valem `hoje`, `amanha` e `ontem`. Para tirar uma data, mande `nenhum`.
 - **Status**: `a_fazer`, `em_andamento`, `aguardando`, `bloqueada`, `concluida`, `cancelada`. Em `aguardando`, diga de quem se espera (`esperando_quem`, `esperando_o_que`).
 - **Tarefa e passo aceitam o id ou o texto exato.** Prefira o id (vem de `listar_tarefas`, `ver_tarefa`, `listar_pendencias`). Com título repetido ou parecido, o erro lista as candidatas.
-- **Não invente.** Grave o que o dono disse. Em `registrar`, `anotacoes` leva as palavras dele e `resumo` leva o seu resumo. Na dúvida sobre qual tarefa, pergunte. Sem tarefa certa, use `anotar`.
+- **Não invente.** Grave o que o dono disse. Em `registrar`, `anotacoes` leva as palavras dele e `resumo` leva o seu resumo. Na dúvida sobre qual tarefa, pergunte: na conversa, se ele está nela; senão, com `perguntar_ao_dono`. Sem tarefa certa e sem dúvida para tirar, use `anotar`.
 - **Só conclua, cancele ou descarte quando ele disser.** Passo feito é `concluir_passo`; passo que não vai ser feito é `descartar_passo` (não conta como concluído e fica guardado).
 - **O plano do dia e o fechamento não mudam status, prazo nem prioridade.** Eles dizem em que o dono vai trabalhar (o foco). O que aconteceu continua sendo `registrar`, e status é `mudar_status`.
 - **Ponto e rotina só com a hora que ele disser.** "Entrei às 8h10" é `bater_ponto`; não registre ponto por conta própria.
@@ -207,6 +208,29 @@ Escreva só o que os registros mostram. Os passos em aberto entram sozinhos em "
 
 **"Documenta como funciona tal processo"**: `nexo criar_pagina --json '{ "titulo": "...", "texto": "# ...\n\n..." }'` (o texto é Markdown).
 
+**Não sei onde encaixar isto, e o dono não está na conversa**
+```bash
+nexo perguntar_ao_dono --json '{ "pergunta": "O squad de Cartões pediu para entrar no piloto. Onde guardo isso?",
+  "contexto": "o que ele disse, com as palavras dele",
+  "opcoes": [
+    { "rotulo": "Criar uma tarefa", "ferramenta": "criar_tarefa", "argumentos": { "titulo": "Cartões no piloto" } },
+    { "rotulo": "Anotar na tarefa do piloto", "ferramenta": "registrar", "argumentos": { "tarefa": "<id>", "tipo": "nota", "titulo": "Pedido de Cartões", "anotacoes": "..." } },
+    { "rotulo": "Deixar para depois" } ] }'
+nexo caixa_de_entrada       # mais tarde: o que ele respondeu
+```
+A pergunta aparece para ele na tela Hoje, com um botão por opção. Opção com `ferramenta` é uma **chamada pronta**: ele clica e o Nexo faz na hora (a chamada é conferida quando você pergunta, então mande certa). Opção só com `rotulo` é uma resposta para você ler. Ele também pode escrever outra resposta ou dispensar. Pergunte uma coisa por vez, curta, e ponha em `contexto` o que ele precisa para decidir sem abrir mais nada. Não pergunte o que dá para descobrir lendo (`buscar`, `ver_tarefa`).
+
+**A resposta veio com `"gravado": false` e `"proposta"`**
+
+O dono escolheu "O agente só propõe" (o `estado` mostra `"modo": "propor"`). Cada mudança sua vira uma **proposta** na caixa e **nada é gravado** até ele aprovar na tela. O que muda para você:
+
+- Diga a ele que a mudança está esperando aprovação. Não repita a chamada: ela já está na caixa.
+- Siga trabalhando. O que você lê (`ver_tarefa`, `resumo`, `listar_pendencias`...) **já conta com as suas propostas**, e os ids que você recebe valem: dá para criar uma tarefa e registrar nela em seguida. A leitura avisa quantas esperam em `propostas_esperando_o_dono`.
+- `caixa_de_entrada` mostra o que ele já aprovou e o que recusou. Recusada não foi gravada: não insista, pergunte o porquê.
+- `desfazer` neste modo **retira** a sua proposta mais recente (ou a do id, com `--acao <id da proposta>`). O que ele já aprovou só ele desfaz, na tela.
+- `perguntar_ao_dono` continua gravando na hora: perguntar não muda o trabalho dele.
+- Você não aprova, não recusa e não troca o modo. Não há ferramenta para isso, de propósito.
+
 **"Errei" / "desfaz"**
 ```bash
 nexo atividade              # o que os agentes fizeram, com o id de cada ação
@@ -261,6 +285,9 @@ POST http://127.0.0.1:3210/api/agente      { "ferramenta": "<nome>", "argumentos
 | "A porta do agente está desligada" | Peça ao dono: Nexo > Configurações > Agente > "Deixar um agente de IA usar o Nexo". |
 | "Não achei a tarefa ..." | Use `buscar` ou `listar_tarefas` e mande o id. |
 | "... não tem o parâmetro ..." | Veja os parâmetros: `nexo ferramentas <nome>`. |
+| `"gravado": false` com `"proposta"` | Não é erro: o dono escolheu que você só propõe. A mudança espera ele aprovar. Diga isso a ele e não repita a chamada. |
+| "A opção ... não funcionaria" | A chamada pronta de uma opção da sua pergunta tem um erro (o resto da mensagem diz qual). Corrija os `argumentos` e pergunte de novo. |
+| "... itens esperando o dono" | A caixa do agente está cheia: há perguntas e propostas demais esperando. Peça ao dono para olhar a caixa (tela Hoje, ou Configurações > Agente). |
 | "O dia de hoje já foi fechado" | O dono fechou o dia (ou você). Para mexer no plano, ele reabre na tela Assistente; ou desfaça o fechamento (`desfazer`) se foi engano seu. |
 | "A lista de ... está ilegível" | Um arquivo de dados está corrompido. Não tente consertar: avise o dono (Configurações > Dados). |
 | "os dados são de uma versão mais nova" (423) | O Nexo desta máquina está desatualizado. Avise o dono. |
@@ -270,5 +297,7 @@ POST http://127.0.0.1:3210/api/agente      { "ferramenta": "<nome>", "argumentos
 ## 7. O que fica registrado
 
 Cada mudança sua vira uma linha em **O que o agente fez** (Configurações > Agente), com o seu nome, a hora e um botão Desfazer. O registro que você escreve numa tarefa aparece na linha do tempo como "Escrito por <seu nome>, pela porta do agente". Se o Nexo estiver aberto na tela do dono, ele vê a mudança chegar em poucos segundos, com um aviso.
+
+Uma pergunta sua fica na caixa do agente até ele responder ou dispensar. No modo em que você só propõe, a proposta fica na caixa e só vira uma linha em "O que o agente fez" quando ele aprova (marcada como aprovada por ele).
 
 Leituras não são registradas.
