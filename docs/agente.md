@@ -34,8 +34,8 @@ Se o pedido for **mudar o código do Nexo**, este não é o arquivo: leia o `AGE
 |---|---|---|
 | **Tarefa** | Algo para entregar. Tem status, prioridade, prazo, categoria e uma linha do tempo. | `listar_tarefas`, `ver_tarefa`, `criar_tarefa`, `atualizar_tarefa`, `mudar_status` |
 | **Registro** | Um acontecimento na linha do tempo de uma tarefa: reunião, atividade, decisão, impedimento ou nota. | `registrar` |
-| **Passo** | Uma ação a fazer, com responsável e prazo. Os não feitos são os **passos em aberto**; a lista deles é a tela **Pendências**. | `listar_pendencias`, `adicionar_passo`, `concluir_passo`, `editar_passo`, `descartar_passo` |
-| **Checklist** | O "como fazer" da tarefa: etapas que o próprio dono segue, sem responsável nem prazo. | `checklist` |
+| **Passo** | Uma ação a fazer, com responsável e prazo. Os não feitos são os **passos em aberto**; a lista deles é a tela **Pendências**. | `listar_pendencias`, `adicionar_passo`, `concluir_passo`, `editar_passo`, `descartar_passo`, `mover_passo` |
+| **Checklist** | O "como fazer" da tarefa: etapas que o próprio dono segue, sem responsável nem prazo. Etapa que passou a depender de alguém vira passo com `virar_passo`. | `checklist` |
 | **Categoria** | O assunto ou a aplicação de onde nascem várias tarefas. | `listar_categorias`, `criar_categoria` |
 | **Foco de hoje** | As poucas tarefas que o dono escolheu para hoje (o costume é 3). | `focar` |
 | **Panorama** | O retrato de uma tarefa: saúde, situação, riscos, sugestões. É o cartão de destaque da tela da tarefa. | `guardar_panorama` |
@@ -207,6 +207,23 @@ Escreva só o que os registros mostram. Os passos em aberto entram sozinhos em "
 **"Anota isso em algum lugar"** (sem tarefa certa): `nexo anotar --texto "..."`.
 
 **"Documenta como funciona tal processo"**: `nexo criar_pagina --json '{ "titulo": "...", "texto": "# ...\n\n..." }'` (o texto é Markdown).
+
+**O passo foi anotado na tarefa errada**
+
+```bash
+nexo mover_passo --tarefa "Adoção da Ferramenta X" --passo "Pedir o acesso ao ambiente" --para "Gestão de vulnerabilidades"
+```
+
+O passo sai das pendências da primeira tarefa (fica guardado lá, com o destino) e entra em aberto na outra, com o mesmo responsável e prazo. Se a outra já tinha o mesmo passo em aberto, nada é criado e a resposta diz `"juntou_com_um_que_ja_existia": true`. Não use `descartar_passo` seguido de `adicionar_passo` para isso: perde a história de onde o passo veio.
+
+**A etapa do checklist passou a depender de alguém**
+
+```bash
+nexo checklist --tarefa "Adoção da Ferramenta X" --virar_passo '["Pedir a liberação do ambiente"]'
+nexo editar_passo --tarefa "Adoção da Ferramenta X" --passo "Pedir a liberação do ambiente" --responsavel "Carla" --prazo amanha
+```
+
+A etapa sai do checklist e vira passo em aberto. Etapa já feita não vira passo.
 
 **Não sei onde encaixar isto, e o dono não está na conversa**
 ```bash

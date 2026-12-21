@@ -10,7 +10,7 @@
 
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, ArrowUp, Ellipsis, PencilLine, Plus, Sparkles, SquareCheckBig, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, ListTodo, PencilLine, Plus, Sparkles, SquareCheckBig, Trash2 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { Painel } from "@/components/comum";
@@ -22,7 +22,7 @@ import { Dica } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menu";
 import { itemRemovivel } from "@/lib/animacoes";
 import {
-  checklistDe, comItemAlternado, comItemEditado, comItemMovido, comItensNoChecklist, itensDoTexto, progressoDoChecklist, semItemDoChecklist, textoDoItem, vagasNoChecklist,
+  checklistDe, comItemAlternado, comItemEditado, comItemMovido, comItemViradoPasso, comItensNoChecklist, itensDoTexto, progressoDoChecklist, semItemDoChecklist, textoDoItem, vagasNoChecklist,
 } from "@/lib/checklist";
 import { type ItemDoChecklist, MAX_ITENS_NO_CHECKLIST, MAX_TEXTO_DO_ITEM, STATUS_ABERTOS, type Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
@@ -112,6 +112,11 @@ export function PainelChecklist({ tarefa }: { tarefa: Tarefa }) {
             <DropdownMenuItem onSelect={() => setTimeout(() => setEditando({ id: i.id, texto: i.texto }), 80)}><PencilLine /> Editar o texto</DropdownMenuItem>
             <DropdownMenuItem disabled={n === 0} onSelect={() => void atualizarTarefa(tarefa.id, (t) => comItemMovido(t, i.id, -1))}><ArrowUp /> Mover para cima</DropdownMenuItem>
             <DropdownMenuItem disabled={n === itens.length - 1} onSelect={() => void atualizarTarefa(tarefa.id, (t) => comItemMovido(t, i.id, 1))}><ArrowDown /> Mover para baixo</DropdownMenuItem>
+            {/* a etapa que passou a depender de alguém ou de uma data vira passo: ganha responsável e prazo (3.46) */}
+            <DropdownMenuItem data-slot="item-vira-passo" disabled={i.feito}
+              onSelect={() => void atualizarComVolta(tarefa.id, (t) => comItemViradoPasso(t, i.id), "A etapa virou um passo. Está em Pendências, para ganhar responsável e prazo.")}>
+              <ListTodo /> Virar passo
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem perigo data-slot="tirar-item" onSelect={() => void atualizarComVolta(tarefa.id, (t) => semItemDoChecklist(t, i.id), "Item tirado do checklist.")}>
               <Trash2 /> Tirar do checklist

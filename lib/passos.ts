@@ -369,19 +369,57 @@ const NOTA_DOS_AVULSOS = "Passos que anotei direto na lista, sem uma reunião ou
  */
 export function comPassoAvulso(
   t: Tarefa, novo: { texto: string; responsavel?: string; prazo?: string | null }, hoje = hojeISO(), agora = agoraISO(),
+  /** Só para quem precisa saber de antemão onde o passo vai morar (mover um passo entre tarefas, 3.46). */
+  ids?: { registroId: string; passoId: string },
 ): Tarefa {
   const texto = textoDePasso(novo.texto);
   if (!texto) return t;
-  const passo = normalizarPasso({ id: novoId("p"), texto, feito: false, responsavel: nomeDoResponsavel(novo.responsavel), prazo: dataReal(novo.prazo) ? novo.prazo : null });
-  const titulo = tituloDosPassosAvulsos(hoje);
-  const alvo = t.registros.find((r) => r.tipo === "nota" && r.data === hoje && r.titulo === titulo && r.anotacoes === NOTA_DOS_AVULSOS);
+  const passo = normalizarPasso({ id: ids?.passoId ?? novoId("p"), texto, feito: false, responsavel: nomeDoResponsavel(novo.responsavel), prazo: dataReal(novo.prazo) ? novo.prazo : null });
+  const alvo = ids ? t.registros.find((r) => r.id === ids.registroId) : notaDosAvulsos(t, hoje);
   if (alvo) {
     return { ...t, registros: t.registros.map((r) => (r.id === alvo.id ? { ...r, proximosPassos: [...r.proximosPassos, passo], atualizadoEm: agora } : r)) };
   }
   const registro = normalizarRegistro({
-    id: novoId("r"), tipo: "nota", data: hoje, titulo, anotacoes: NOTA_DOS_AVULSOS, proximosPassos: [passo], criadoEm: agora, atualizadoEm: agora,
+    id: ids?.registroId ?? novoId("r"), tipo: "nota", data: hoje, titulo: tituloDosPassosAvulsos(hoje), anotacoes: NOTA_DOS_AVULSOS, proximosPassos: [passo], criadoEm: agora, atualizadoEm: agora,
   });
   return { ...t, registros: [...t.registros, registro] };
+}
+
+/** A nota do dia que guarda os passos anotados direto, se já existe. */
+const notaDosAvulsos = (t: Tarefa, hoje: string) =>
+  t.registros.find((r) => r.tipo === "nota" && r.data === hoje && r.titulo === tituloDosPassosAvulsos(hoje) && r.anotacoes === NOTA_DOS_AVULSOS);
+
+/** O que mover um passo faz em cada tarefa. `juntou`: o destino já tinha o mesmo passo em aberto, e nada foi criado lá. */
+export interface MudancaDeTarefaDoPasso { naOrigem: (t: Tarefa) => Tarefa; noDestino: (t: Tarefa) => Tarefa; para: DestinoDoPassoMovido; juntou: boolean }
+
+/**
+ * Leva um passo em aberto para outra tarefa (3.46, à mão; ao quebrar uma tarefa é a 3.35). Na origem ele sai das
+ * pendências e fica guardado no registro, como "foi para ..." (comPassoMovido): nada é apagado. No destino entra
+ * em aberto, com o mesmo texto, responsável e prazo, na nota do dia dos passos anotados direto. Se o destino já
+ * tem o mesmo passo em aberto (texto igual, mesmo dono), nada é criado lá: o daqui passa a apontar para aquele.
+ * Devolve as duas mudanças (cada uma parte do que recebe, para valer sobre a versão mais nova de cada tarefa) ou
+ * null quando não dá: mesma tarefa, destino fechado, passo que não está em aberto.
+ */
+export function moverPasso(
+  origem: Tarefa, destino: Tarefa, registroId: string, passoId: string, pessoas: Pessoa[] = [], hoje = hojeISO(), agora = agoraISO(),
+): MudancaDeTarefaDoPasso | null {
+  if (origem.id === destino.id || destino.status === "concluida" || destino.status === "cancelada") return null;
+  const passo = origem.registros.find((r) => r.id === registroId)?.proximosPassos.find((p) => p.id === passoId && !p.feito);
+  if (!passo) return null;
+  const igual = passoJaAberto(destino, passo.texto, passo.responsavel, pessoas);
+  // onde o passo vai morar é decidido já, porque a origem guarda o endereço: a nota de hoje do destino, ou uma nova
+  const para: DestinoDoPassoMovido = igual
+    ? { tarefaId: destino.id, registroId: igual.registro.id, passoId: igual.passo.id }
+    : { tarefaId: destino.id, registroId: notaDosAvulsos(destino, hoje)?.id ?? novoId("r"), passoId: novoId("p") };
+  return {
+    para,
+    juntou: !!igual,
+    naOrigem: (t) => comPassoMovido(t, registroId, passoId, para, agora),
+    noDestino: (t) =>
+      igual || t.registros.some((r) => r.proximosPassos.some((p) => p.id === para.passoId))
+        ? t
+        : comPassoAvulso(t, { texto: passo.texto, responsavel: passo.responsavel ?? "", prazo: passo.prazo ?? null }, hoje, agora, { registroId: para.registroId, passoId: para.passoId }),
+  };
 }
 
 // ---------- cobrança ----------

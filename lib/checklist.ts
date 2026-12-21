@@ -6,7 +6,8 @@
 //
 // Funções puras, usadas sempre dentro de atualizarTarefa(id, fn). Testadas em testes/checklist.test.mjs.
 
-import { type ItemDoChecklist, MAX_ITENS_NO_CHECKLIST, MAX_TEXTO_DO_ITEM, type Tarefa, agoraISO, novoId } from "./tipos";
+import { comPassoAvulso, passoJaAberto } from "./passos";
+import { type ItemDoChecklist, MAX_ITENS_NO_CHECKLIST, MAX_TEXTO_DO_ITEM, type Tarefa, agoraISO, hojeISO, novoId } from "./tipos";
 
 /** O texto de um item como é guardado: uma linha, sem espaço sobrando, até o teto. */
 export const textoDoItem = (bruto: unknown) => (typeof bruto === "string" ? bruto : "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXTO_DO_ITEM);
@@ -67,6 +68,19 @@ export function comItemEditado(t: Tarefa, itemId: string, texto: string): Tarefa
 export function semItemDoChecklist(t: Tarefa, itemId: string): Tarefa {
   if (!checklistDe(t).some((i) => i.id === itemId)) return t;
   return { ...t, checklist: checklistDe(t).filter((i) => i.id !== itemId) };
+}
+
+/**
+ * A etapa vira um passo (3.46): sai do checklist e entra nas pendências da tarefa, em aberto, na nota do dia dos
+ * passos anotados direto. É para a etapa que deixou de ser "como eu faço" e passou a depender de alguém ou de
+ * uma data: como passo, ganha responsável e prazo, aparece em Pendências e gera lembrete. Se a tarefa já tem o
+ * mesmo passo em aberto (sem dono), nada é criado: a etapa só sai. Etapa já feita não vira passo.
+ */
+export function comItemViradoPasso(t: Tarefa, itemId: string, hoje = hojeISO(), agora = agoraISO()): Tarefa {
+  const item = checklistDe(t).find((i) => i.id === itemId);
+  if (!item || item.feito) return t;
+  const comOPasso = passoJaAberto(t, item.texto, "") ? t : comPassoAvulso(t, { texto: item.texto }, hoje, agora);
+  return semItemDoChecklist(comOPasso, itemId);
 }
 
 /** Sobe (-1) ou desce (+1) um item uma posição. Na ponta, devolve a mesma tarefa. */

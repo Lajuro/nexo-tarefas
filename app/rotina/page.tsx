@@ -7,7 +7,9 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { CalendarClock, CalendarRange, ChevronLeft, ChevronRight, Ellipsis, Eraser, LayoutList, Plus, Repeat, RotateCcw, Scale, Settings2 } from "lucide-react";
+import { toast as sonner } from "sonner";
 import { useNexo } from "@/components/Provider";
+import { useRegistrarBloco } from "@/components/jornada/useRegistrarBloco";
 import { useConfirmar } from "@/components/Raiz";
 import { useHoje } from "@/components/useHoje";
 import { Pagina } from "@/components/comum";
@@ -48,6 +50,7 @@ function Conteudo() {
   const { jornada, salvarDia, salvarConfig, ilegivel } = useJornada();
   const pedida = params.get("d");
   const [data, setData] = useState(dataReal(pedida) ? pedida : hoje);
+  const { registrar, jaRegistrado, tarefaDoBloco } = useRegistrarBloco(data);
   const [visao, setVisao] = useState<Visao>(params.get("v") === "banco" ? "banco" : "dia");
   const [pedido, setPedido] = useState<(PedidoDeBloco & { chave: number }) | null>(null);
   const [ajustando, setAjustando] = useState<string | null>(null);
@@ -80,6 +83,16 @@ function Conteudo() {
     novo({ tipo: "atividade", inicio: emHora(vago.inicio), fim: emHora(vago.fim), ...extra });
   };
   const gravarBloco = (b: BlocoDaJornada) => salvarDia(data, (d, c) => comBloco(d, c, b));
+  // bloco de tarefa cumprido: o aviso oferece levar o que foi feito para a linha do tempo dela (3.46)
+  const marcar = async (b: BlocoDaJornada, feito: boolean) => {
+    const ok = await gravarBloco({ ...b, feito });
+    if (!ok || !feito || !tarefaDoBloco(b) || jaRegistrado(b)) return;
+    sonner("Bloco cumprido.", {
+      description: "Quer levar para a linha do tempo da tarefa?",
+      duration: 6000,
+      action: { label: "Virar registro", onClick: () => void registrar({ ...b, feito: true }) },
+    });
+  };
   const encaixar = (t: Tarefa) => novoNoVago({ tipo: "tarefa", tarefaId: t.id, titulo: t.titulo });
 
   const voltarAoPadrao = async () => {
@@ -177,7 +190,7 @@ function Conteudo() {
               aoCriar={(ini, fim) => novo({ tipo: "atividade", inicio: emHora(ini), fim: emHora(fim) })}
               aoAbrir={(b) => setPedido({ bloco: b, chave: Date.now() })}
               aoMover={(b, ini, fim) => gravarBloco({ ...b, inicio: emHora(ini), fim: emHora(fim) })}
-              aoMarcar={(b, feito) => gravarBloco({ ...b, feito })}
+              aoMarcar={marcar}
             />
           </div>
           <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-[340px] lg:overflow-y-auto lg:pb-2">

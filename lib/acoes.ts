@@ -4,7 +4,7 @@
 
 import { comChecklistRecebido } from "./checklist";
 import { diasDaEspera, esperasDe, notaDasEsperas } from "./espera";
-import { type Espera, MAX_ESPERAS, type Registro, type Status, type Tarefa, agoraISO, formatarData, hojeISO, nomeStatus, normalizarRegistro, normalizarTarefa, novoId } from "./tipos";
+import { type BlocoDaJornada, type Espera, MAX_ESPERAS, type Registro, type Status, type Tarefa, agoraISO, formatarData, hojeISO, nomeStatus, normalizarRegistro, normalizarTarefa, novoId } from "./tipos";
 
 /** Muda o status e registra um marco na timeline (o marco de "concluida" é o card verde do fim). */
 export function aplicarStatus(t: Tarefa, novo: Status, anterior: Tarefa = t, obs = ""): Tarefa {
@@ -162,6 +162,45 @@ export function comSessaoDeFoco(t: Tarefa, minutos: number, nota: string): Taref
     ],
   };
 }
+
+/**
+ * O bloco cumprido da rotina vira um registro da tarefa dele (3.46): uma atividade no dia do bloco, na hora
+ * em que ele começou, com a duração do bloco e a observação dele como anotação. O id do registro vem de
+ * quem chama, porque o bloco guarda o mesmo id (`bloco.registroId`). Chamar de novo com o mesmo id não
+ * repete o registro. Bloco que não é desta tarefa devolve a tarefa como está.
+ */
+export function comRegistroDoBloco(t: Tarefa, bloco: BlocoDaJornada, data: string, registroId: string, agora = agoraISO()): Tarefa {
+  if (bloco.tipo !== "tarefa" || bloco.tarefaId !== t.id) return t;
+  if (t.registros.some((r) => r.id === registroId)) return t;
+  const [hi, mi] = bloco.inicio.split(":").map(Number);
+  const [hf, mf] = bloco.fim.split(":").map(Number);
+  const minutos = Math.max(1, hf * 60 + mf - (hi * 60 + mi));
+  const nome = bloco.titulo.trim();
+  // o nome do bloco só vira título quando diz algo além do nome da tarefa
+  const titulo = nome && nome !== t.titulo.trim() ? nome : `Bloco da rotina (${bloco.inicio} a ${bloco.fim})`;
+  return {
+    ...t,
+    registros: [
+      ...t.registros,
+      normalizarRegistro({
+        id: registroId,
+        tipo: "atividade",
+        data,
+        hora: bloco.inicio,
+        titulo,
+        anotacoes: (bloco.nota ?? "").trim(),
+        duracaoMin: minutos,
+        criadoEm: agora,
+        atualizadoEm: agora,
+      }),
+    ],
+    atualizadaEm: agora,
+  };
+}
+
+/** O bloco já virou um registro que a tarefa ainda tem? (Registro removido depois: o bloco pode virar outro.) */
+export const blocoRegistrado = (bloco: BlocoDaJornada, tarefa: Tarefa | null | undefined) =>
+  !!bloco.registroId && !!tarefa && tarefa.id === bloco.tarefaId && tarefa.registros.some((r) => r.id === bloco.registroId);
 
 /** Minutos somados de todas as sessões de foco registradas na tarefa. */
 export const minutosEmFoco = (t: Tarefa) => t.registros.reduce((n, r) => n + (r.duracaoMin || 0), 0);

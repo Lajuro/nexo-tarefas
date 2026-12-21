@@ -18,6 +18,7 @@ import Link from "next/link";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { toast as aviso } from "sonner";
 import { ArrowUpRight, ChevronRight, CircleSlash, CornerUpRight, Ellipsis, PencilLine, Plus, Undo2, UserRound } from "lucide-react";
+import { pedirMoverPasso } from "@/components/MoverEJuntar";
 import { useNexo } from "@/components/Provider";
 import { AvatarPessoa, ItemPasso } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,8 @@ export function usePassoNoLugar(tarefaId: string, registroId: string, passo: Pas
     alternar: (feito: boolean) => void atualizarTarefa(tarefaId, (t) => comPassoAlternado(t, registroId, passo.id, feito)),
     descartar: () =>
       void atualizarComVolta(tarefaId, (t) => comPassoDescartado(t, registroId, passo.id), `Passo descartado: “${curto(passo.texto, 50)}”. Ele fica guardado no registro.`),
+    /** Abre a janela de escolher a tarefa para onde o passo vai (3.46). */
+    mover: () => pedirMoverPasso(tarefaId, registroId, passo.id),
   };
 }
 
@@ -184,9 +187,9 @@ export function ResponsavelDoPasso({
 
 /** O "..." do passo, sempre visível (nada só no hover, 3.7). `aoVer` leva ao registro (ou à tarefa) de onde o passo veio. */
 export function MenuDoPasso({
-  texto, aoEditar, aoDescartar, aoVer, rotuloVer = "Ver o registro na linha do tempo", disabled, className,
+  texto, aoEditar, aoDescartar, aoMover, aoVer, rotuloVer = "Ver o registro na linha do tempo", disabled, className,
 }: {
-  texto: string; aoEditar: () => void; aoDescartar: () => void; aoVer?: () => void; rotuloVer?: string; disabled?: boolean; className?: string;
+  texto: string; aoEditar: () => void; aoDescartar: () => void; aoMover?: () => void; aoVer?: () => void; rotuloVer?: string; disabled?: boolean; className?: string;
 }) {
   return (
     <DropdownMenu>
@@ -200,6 +203,8 @@ export function MenuDoPasso({
         {/* o menu devolve o foco ao botão ao fechar: o campo só abre depois disso, senão perde o foco e fecha */}
         <DropdownMenuItem data-slot="editar-passo" onSelect={() => setTimeout(aoEditar, 80)}><PencilLine /> Editar o texto</DropdownMenuItem>
         {aoVer && <DropdownMenuItem onSelect={aoVer}><ArrowUpRight /> {rotuloVer}</DropdownMenuItem>}
+        {/* a janela abre depois de o menu fechar e devolver o foco */}
+        {aoMover && <DropdownMenuItem data-slot="mover-passo" onSelect={() => setTimeout(aoMover, 80)}><CornerUpRight /> Mover para outra tarefa</DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuItem data-slot="descartar-passo" onSelect={aoDescartar}>
           <CircleSlash /> Descartar: não vai ser feito
@@ -267,7 +272,7 @@ export function PassoDaTarefa({
           </>
         }
       />
-      {aberto && <MenuDoPasso texto={passo.texto} aoEditar={p.editar} aoDescartar={p.descartar} aoVer={aoVer} disabled={p.travado} className="mt-0.5" />}
+      {aberto && <MenuDoPasso texto={passo.texto} aoEditar={p.editar} aoDescartar={p.descartar} aoMover={p.mover} aoVer={aoVer} disabled={p.travado} className="mt-0.5" />}
     </div>
   );
 }

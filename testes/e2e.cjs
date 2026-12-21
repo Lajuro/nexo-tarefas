@@ -5685,6 +5685,129 @@ async function main() {
     await pg.locator("[data-slot=painel-agente][data-ligado=nao]").waitFor();
   });
 
+  // ---------- pontas do backlog (3.46) ----------
+  await etapa("3.46: pontas do backlog (avisos calmos no Assistente e no Radar, mover um passo entre tarefas, etapa que vira passo, bloco cumprido que vira registro)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const A = "te2e46a";
+    const Bd = "te2e46b";
+    const agora = new Date().toISOString();
+    const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const hoje = dia(0);
+    const antigo = `${dia(-12)}T12:00:00.000Z`;
+    const base = { rev: 0, descricao: "", categoriaId: null, status: "em_andamento", prioridade: 9, tags: [], criadaEm: antigo, atualizadaEm: antigo };
+    const origem = {
+      ...base, id: A, titulo: "Origem das pontas (3.46)", prazo: dia(-3),
+      checklist: [{ id: "ck46a", texto: "Ler o guia de instalação (3.46)", feito: false }, { id: "ck46b", texto: "Montar o ambiente (3.46)", feito: true }],
+      registros: [{
+        id: "r46a", tipo: "reuniao", data: dia(-12), titulo: "Combinado antigo", participantes: ["Bruno"], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", criadoEm: antigo, atualizadoEm: antigo,
+        proximosPassos: [{ id: "p46a", texto: "Pedir o acesso ao ambiente (3.46)", feito: false, responsavel: "Bruno", prazo: dia(-2) }, { id: "p46b", texto: "Escrever o roteiro (3.46)", feito: false, responsavel: "" }],
+      }],
+    };
+    const destino = { ...base, id: Bd, titulo: "Destino das pontas (3.46)", prioridade: 4, prazo: null, registros: [] };
+    for (const t of [origem, destino]) afirmar((await pg.request.put(`${B}/api/tarefas/${t.id}`, { headers: J, data: { tarefa: t, revEsperada: null } })).ok(), "não consegui criar as tarefas da etapa");
+    const a = async () => (await dados()).tarefas.find((t) => t.id === A);
+    const b = async () => (await dados()).tarefas.find((t) => t.id === Bd);
+    const abertos = (t) => t.registros.flatMap((r) => r.proximosPassos.filter((p) => !p.feito));
+
+    // ---- avisos calmos no Assistente: um selo só (o motivo mais grave), o resto em texto calmo ----
+    await esvaziarAssistente();
+    await pg.goto(B + "/");
+    await pg.evaluate(() => { for (const k of ["nexo:planoDoDia", "nexo:assistente-dia", "nexo:fechamentoDoDia"]) localStorage.removeItem(k); });
+    const bruto = async () => (await pg.request.get(B + "/api/dados")).json();
+    const j0 = (await bruto()).jornada ?? { rev: 0, items: [] };
+    const doDia = j0.items.find((x) => x.id === hoje) ?? { id: hoje, data: hoje, blocos: [] };
+    const blocoNovo = { id: "bl46", tipo: "tarefa", tarefaId: A, titulo: "Testar a integração (3.46)", inicio: "06:00", fim: "06:45", nota: "Rodei o roteiro inteiro <img src=x onerror=window.__xss46=1>", feito: false };
+    const itens = [...j0.items.filter((x) => x.id !== hoje), { ...doDia, planejado: true, planejouEm: "", fechouEm: "", blocos: [...(doDia.blocos ?? []).filter((x) => x.id !== "bl46"), blocoNovo] }];
+    afirmar((await pg.request.put(B + "/api/jornada", { headers: J, data: { items: itens, revEsperada: j0.rev } })).ok(), "não consegui preparar a rotina da etapa");
+    await pg.goto(B + "/assistente");
+    const item = pg.locator(`[data-slot=conferir-item][data-tarefa=${A}]`);
+    await item.waitFor({ timeout: 15000 });
+    const sinais = item.locator("[data-slot=sinal]");
+    afirmar((await sinais.count()) >= 2, "a tarefa com prazo estourado e passo atrasado devia ter mais de um motivo");
+    afirmar((await item.locator("[data-slot=sinal][data-principal]").count()) === 1, "só um motivo é o principal");
+    afirmar((await sinais.first().getAttribute("data-principal")) === "" && (await sinais.first().getAttribute("data-gravidade")) === "critico", "o motivo mais grave devia vir primeiro");
+    afirmar((await item.locator("[data-slot=sinal] [data-slot=badge]").count()) === 1 && (await item.locator("[data-slot=sinal][data-principal] [data-slot=badge]").count()) === 1, "só o motivo principal é selo");
+    afirmar((await item.innerText()).includes("Pedir o acesso ao ambiente (3.46)"), "o passo atrasado devia aparecer nos motivos");
+
+    // ---- e no Radar: só o primeiro motivo de cada categoria leva a cor ----
+    await pg.goto(B + "/radar");
+    await pg.locator("[data-slot=frente]").first().waitFor();
+    const frentes = await pg.locator("[data-slot=frente]").evaluateAll((els) => els.map((e) => ({ motivos: e.querySelectorAll("[data-slot=motivo-da-frente]").length, principais: e.querySelectorAll("[data-slot=motivo-da-frente][data-principal]").length })));
+    afirmar(frentes.some((f) => f.motivos > 0), "o Radar devia ter ao menos uma categoria com motivo");
+    afirmar(frentes.every((f) => (f.motivos > 0 ? f.principais === 1 : f.principais === 0)), `cada categoria do Radar com motivo devia ter um principal: ${JSON.stringify(frentes)}`);
+
+    // ---- mover um passo para outra tarefa, com volta ----
+    await pg.goto(`${B}/tarefas/${A}`);
+    const lateral = pg.locator("[data-slot=tarefa-lateral]");
+    const linha = (id) => lateral.locator(`[data-slot=passo-da-tarefa][data-passo=${id}]`);
+    await linha("p46a").locator("[data-slot=menu-do-passo]").click();
+    await pg.locator("[data-slot=mover-passo]").click();
+    await dialogo().getByRole("combobox", { name: "Tarefa de destino" }).click();
+    await pg.keyboard.type("Destino das pontas");
+    await pg.getByRole("option", { name: /Destino das pontas \(3\.46\)/ }).first().click();
+    await dialogo().locator("[data-slot=confirmar-mover-passo]").click();
+    await ateOsDados((d) => abertos(d.tarefas.find((t) => t.id === Bd)).some((p) => p.texto === "Pedir o acesso ao ambiente (3.46)"), "o passo não entrou na tarefa de destino");
+    // são duas gravações, o destino primeiro: a origem vem logo depois
+    await ateOsDados((d) => !abertos(d.tarefas.find((t) => t.id === A)).some((p) => p.id === "p46a"), "o passo movido continuou em aberto na origem");
+    let ta = await a();
+    let tb = await b();
+    afirmar(!abertos(ta).some((p) => p.id === "p46a"), "o passo movido continuou em aberto na origem");
+    const guardado = (ta.registros.find((r) => r.id === "r46a").passosDescartados ?? []).find((p) => p.id === "p46a");
+    const chegou = abertos(tb).find((p) => p.texto === "Pedir o acesso ao ambiente (3.46)");
+    afirmar(guardado && guardado.movidoPara && guardado.movidoPara.tarefaId === Bd && guardado.movidoPara.passoId === chegou.id, "a origem devia guardar para onde o passo foi");
+    afirmar(chegou.responsavel === "Bruno" && chegou.prazo === dia(-2), "o passo devia chegar com o responsável e o prazo");
+    await linha("p46a").waitFor({ state: "detached" });
+    const aviso = pg.locator("[data-sonner-toast]", { hasText: "Passo movido" });
+    await aviso.waitFor();
+    await aviso.getByRole("button", { name: "Desfazer" }).click();
+    await ateOsDados((d) => abertos(d.tarefas.find((t) => t.id === A)).some((p) => p.id === "p46a") && !abertos(d.tarefas.find((t) => t.id === Bd)).length, "desfazer devia devolver o passo à origem e tirá-lo do destino");
+    await linha("p46a").waitFor();
+
+    // ---- a etapa do checklist vira passo ----
+    const etapaDoChecklist = pg.locator("[data-slot=item-do-checklist]", { hasText: "Ler o guia de instalação (3.46)" });
+    await etapaDoChecklist.locator("[data-slot=menu-do-item]").click();
+    await pg.locator("[data-slot=item-vira-passo]").click();
+    await ateOsDados((d) => { const t = d.tarefas.find((x) => x.id === A); return !(t.checklist ?? []).some((i) => i.id === "ck46a") && abertos(t).some((p) => p.texto === "Ler o guia de instalação (3.46)"); }, "a etapa devia sair do checklist e virar passo em aberto");
+    await etapaDoChecklist.waitFor({ state: "detached" });
+    await lateral.locator("[data-slot=passo-da-tarefa]", { hasText: "Ler o guia de instalação (3.46)" }).waitFor();
+    ta = await a();
+    afirmar((ta.checklist ?? []).some((i) => i.id === "ck46b" && i.feito), "a etapa feita devia continuar no checklist");
+    // etapa feita não vira passo
+    await pg.locator("[data-slot=item-do-checklist]", { hasText: "Montar o ambiente (3.46)" }).locator("[data-slot=menu-do-item]").click();
+    afirmar((await pg.locator("[data-slot=item-vira-passo]").getAttribute("data-disabled")) !== null, "etapa feita não devia poder virar passo");
+    await pg.keyboard.press("Escape");
+
+    // ---- o bloco cumprido da rotina vira registro da tarefa ----
+    await pg.goto(B + "/rotina");
+    const bloco = pg.locator("[data-slot=bloco]", { hasText: "Testar a integração (3.46)" }).first();
+    await bloco.waitFor();
+    const antes = (await a()).registros.length;
+    await bloco.locator("[data-slot=bloco-feito]").click();
+    const cumprido = pg.locator("[data-sonner-toast]", { hasText: "Bloco cumprido." });
+    await cumprido.waitFor();
+    afirmar((await a()).registros.length === antes, "marcar o bloco não devia criar o registro sozinho");
+    await cumprido.getByRole("button", { name: "Virar registro" }).click();
+    await ateOsDados((d) => d.tarefas.find((t) => t.id === A).registros.some((r) => r.titulo === "Testar a integração (3.46)"), "o bloco devia virar um registro da tarefa");
+    const reg = (await a()).registros.find((r) => r.titulo === "Testar a integração (3.46)");
+    afirmar(reg.tipo === "atividade" && reg.data === hoje && reg.hora === "06:00" && reg.duracaoMin === 45 && reg.anotacoes.includes("Rodei o roteiro inteiro"), `o registro do bloco veio torto: ${JSON.stringify(reg)}`);
+    await ateOsDados(() => true, "");
+    const gravado = async () => ((await bruto()).jornada.items.find((x) => x.id === hoje).blocos ?? []).find((x) => x.id === "bl46");
+    for (let i = 0; i < 40 && (await gravado()).registroId !== reg.id; i++) await pg.waitForTimeout(250);
+    afirmar((await gravado()).registroId === reg.id && (await gravado()).feito === true, "o bloco devia guardar o registro em que virou");
+    // de novo não repete: o formulário diz que já virou
+    await pg.locator("[data-slot=bloco]", { hasText: "Testar a integração (3.46)" }).first().click();
+    const f = pg.locator("[data-slot=bloco-form]");
+    await f.waitFor();
+    await f.locator("[data-slot=bloco-registrado]").waitFor();
+    afirmar((await f.locator("[data-slot=bloco-vira-registro]").count()) === 0, "bloco que já virou registro não devia oferecer de novo");
+    await pg.keyboard.press("Escape");
+    await f.waitFor({ state: "detached" });
+    // o registro está na linha do tempo, e a observação hostil é só texto
+    await pg.goto(`${B}/tarefas/${A}`);
+    await pg.locator(`#reg-${reg.id}`).waitFor();
+    afirmar((await pg.locator(`#reg-${reg.id} img`).count()) === 0 && !(await pg.evaluate(() => window.__xss46)), "a observação do bloco virou HTML na linha do tempo");
+  });
+
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {
     const t = (await dados()).tarefas[0];
     await pg.goto(`${B}/tarefas/${t.id}`);

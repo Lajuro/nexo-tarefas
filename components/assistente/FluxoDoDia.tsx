@@ -21,7 +21,7 @@ import { PassosDoCopilot, PreviaDoAssistente, useAplicarEmTarefas, useMarcadas }
 import { BotaoMenuTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { useNexo } from "@/components/Provider";
 import { abrirFecharDia, abrirPlanejarDia } from "@/components/Shell";
-import { PontoCor, PrazoTag, StatusBadge } from "@/components/comum";
+import { PontoCor, PrazoTag, SinaisCalmos, StatusBadge } from "@/components/comum";
 import { tarefasParaEscolher } from "@/components/links/SeletorDeTarefas";
 import { SeloCopilot } from "@/components/tarefa/Copilot";
 import { useHoje } from "@/components/useHoje";
@@ -34,7 +34,7 @@ import { itemRemovivel } from "@/lib/animacoes";
 import { enumerar, plural } from "@/lib/assistente";
 import {
   type ItemParaConferir, type MomentoDoDia, type PlanoDoDia, type PromptDoDia, type Replanejamento, comAtualizacaoDoDia, comFocoDoPlano, lerDia, oQuePerguntar, passosQueJaEstao,
-  planoAplicado, planoRefeito, promptDia, replanejamento, semFocoDeHoje,
+  planoAplicado, planoRefeito, promptDia, replanejamento, semFocoDeHoje, sinaisDeConferir,
 } from "@/lib/dia";
 import { fechamentoAplicado, fechamentoDeAntes, itensDeixados, planoDoFechamento } from "@/lib/fechar-dia";
 import { proximoDiaDeTrabalho } from "@/lib/fechamento";
@@ -53,7 +53,6 @@ import { type PedidoDeMomento, useFechamentoDoDia, usePlanoDoDia, useRascunhoDoD
 /** Quantas tarefas a lista de conferir mostra de início; o resto abre com "Mostrar mais". */
 const MAX_LINHAS = 6;
 
-const PONTO: Record<Gravidade, string> = { critico: "bg-destructive", atencao: "bg-alerta", info: "bg-muted-foreground/50" };
 const SEM_REPLANO: Replanejamento = { feitas: [], saem: [] };
 
 /** Como o fluxo terminou: com um plano de hoje (novo ou refeito), com o dia fechado, ou só com as atualizações guardadas. */
@@ -387,7 +386,7 @@ export function FluxoDoDia({
         ) : (
           <ul data-slot="conferir" className="flex flex-col">
             <AnimatePresence initial={false}>
-              {visiveis.map(({ tarefa: t, gravidade, motivos, emDia }) => (
+              {visiveis.map(({ tarefa: t, gravidade, motivos, gravidades, emDia }) => (
                 <motion.li key={t.id} {...itemRemovivel} data-slot="conferir-item" data-tarefa={t.id} data-respondida={textoDe(t.id).trim() ? "" : undefined} className="overflow-hidden">
                   <div className="border-b py-3">
                     <div className="flex items-center gap-2">
@@ -397,10 +396,8 @@ export function FluxoDoDia({
                       <PrazoTag prazo={t.prazo} className="hidden @2xl:inline-flex" />
                       <BotaoMenuTarefa tarefa={t} className="ml-auto" />
                     </div>
-                    <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground">
-                      <span aria-hidden className={cn("mt-[5px] size-1.5 shrink-0 rounded-full", PONTO[gravidade])} />
-                      <span className="min-w-0">{motivos.join(" · ")}</span>
-                    </p>
+                    {/* só o motivo mais grave é selo; os outros são texto calmo (3.46) */}
+                    <SinaisCalmos sinais={sinaisDeConferir({ gravidade, motivos, gravidades })} className="mt-1" />
                     <div className="mt-2 flex flex-wrap items-start gap-2">
                       <Textarea rows={1} value={textoDe(t.id)} placeholder="O que aconteceu? Uma frase basta." aria-label={`O que aconteceu em ${t.titulo}`}
                         data-slot="conferir-texto" className="min-w-56 flex-1" onChange={(e) => escrever(t.id, e.target.value)} />

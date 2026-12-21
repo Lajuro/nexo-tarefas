@@ -96,9 +96,14 @@ function CartaoFrente({ f, aoCopiar }: { f: Frente; aoCopiar: () => void }) {
       <div className="flex flex-1 flex-col gap-2.5 px-3.5 pt-2 pb-3">
         {f.motivos.length > 0 ? (
           <ul className="flex flex-col gap-0.5">
-            {f.motivos.slice(0, 3).map((m) => (
-              <li key={m} className="flex items-start gap-1.5 text-xs leading-snug">
-                <CircleAlert className={cn("mt-px size-3 shrink-0", VISUAL[f.saude].texto)} />
+            {/* só o primeiro motivo (o mais grave) leva a cor da saúde; os outros são texto calmo (3.46) */}
+            {f.motivos.slice(0, 3).map((m, i) => (
+              <li key={m} data-slot="motivo-da-frente" data-principal={i === 0 ? "" : undefined} className={cn("flex items-start gap-1.5 text-xs leading-snug", i > 0 && "text-muted-foreground")}>
+                {i === 0 ? (
+                  <CircleAlert className={cn("mt-px size-3 shrink-0", VISUAL[f.saude].texto)} />
+                ) : (
+                  <span aria-hidden className="mx-[3px] mt-[5px] size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+                )}
                 <span className="min-w-0">{m}</span>
               </li>
             ))}

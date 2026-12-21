@@ -18,7 +18,7 @@
 import { aplicarStatus, comConferida, comFixada, comFocoEm, comLembrete, comListaDeEsperas, comPassoAlternado, comPrazoDoPasso } from "./acoes";
 import { assuntoNovo, assuntosCom } from "./assuntos";
 import { MAX_PENDENTES_DA_CAIXA, comoPedido, pendentesDaCaixa, resolvidosDaCaixa } from "./caixa";
-import { checklistDe, comItemAlternado, comItensNoChecklist, textoDoItem } from "./checklist";
+import { checklistDe, comItemAlternado, comItemViradoPasso, comItensNoChecklist, textoDoItem } from "./checklist";
 import {
   type PlanoDoDia, comFocoDoPlano, emDia, normalizarPlanoDoDia, oQueConferir, planoAplicado, planoDoDiaVale, planoRefeito, replanejamento, semFocoDeHoje, situacaoNoPlano,
 } from "./dia";
@@ -34,7 +34,7 @@ import {
 import { aberta, gerarLembretes, passosAbertosDe, ultimaAtividade } from "./lembretes";
 import { referenciasDaTarefa } from "./links";
 import { apelidosDosPassos, comPanorama, panoramaDaResposta, refDosPassos } from "./panorama";
-import { chaveDoPasso, comPassoAvulso, comPassoDescartado, comPassoEditado, nomeDoResponsavel, separarPassosNovos, textoDePasso } from "./passos";
+import { chaveDoPasso, comPassoAvulso, comPassoDescartado, comPassoEditado, moverPasso, nomeDoResponsavel, separarPassosNovos, textoDePasso } from "./passos";
 import { acharEntrada, acharPessoa, montarDiretorio, nomeParaCadastro } from "./pessoas";
 import { resumoDoPeriodo, textoDoResumo } from "./resumo-periodo";
 import { normalizarRevisaoDaSemana, paginasComARevisao, periodoDaRevisao, revisaoVale, tituloDaRevisao } from "./revisao-semana";
@@ -947,6 +947,27 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
     },
   }),
   escrita({
+    nome: "mover_passo",
+    descricao: "Leva um passo em aberto para OUTRA tarefa aberta, quando ele foi anotado no lugar errado. Ele sai das pendências da tarefa de origem (fica guardado lá, com o destino) e entra em aberto na outra, com o mesmo responsável e prazo. Se a outra tarefa já tem o mesmo passo em aberto, nada é criado: o daqui é juntado com ele.",
+    parametros: { tarefa: P.tarefa, passo: P.passo, para: { tipo: "texto", descricao: "Id (ou o título exato) da tarefa que recebe o passo. Tem que estar aberta e ser outra tarefa.", obrigatorio: true, max: 200 } },
+    executar: (ctx, a) => {
+      const origem = acharTarefa(ctx, txt(a.tarefa));
+      const destino = acharTarefa(ctx, txt(a.para));
+      const { registro, passo } = acharPasso(origem, txt(a.passo));
+      if (passo.feito) erro("Este passo já foi concluído: não há o que mover.");
+      if (destino.id === origem.id) erro("O passo já está nesta tarefa. Mande em \"para\" outra tarefa.");
+      if (!aberta(destino)) erro(`"${destino.titulo}" não está aberta. Mande em \"para\" uma tarefa aberta (listar_tarefas).`);
+      const mudanca = moverPasso(origem, destino, registro.id, passo.id, ctx.dados.pessoas?.items ?? [], ctx.hoje) ?? erro("Não deu para mover este passo.");
+      const nova = assinar(destino, mudanca.noDestino(destino), ctx.agente);
+      return {
+        resumo: `Moveu o passo "${cortar(passo.texto, 80)}" de "${origem.titulo}" para "${destino.titulo}"`,
+        tarefas: mudanca.juntou ? [mudanca.naOrigem(origem)] : [mudanca.naOrigem(origem), nova],
+        alvo: { tarefaId: destino.id },
+        resposta: { movido: true, juntou_com_um_que_ja_existia: mudanca.juntou, para: { tarefa: destino.id, passo: mudanca.para.passoId }, passos_abertos_na_origem: passosEmAberto(mudanca.naOrigem(origem)) },
+      };
+    },
+  }),
+  escrita({
     nome: "focar",
     descricao: "Põe a tarefa no foco de um dia (padrão: hoje) ou tira do foco (dia: \"nenhum\"). O foco de hoje é o que o dono escolheu fazer hoje: mantenha curto, 3 tarefas é o costume.",
     parametros: { tarefa: P.tarefa, dia: { tipo: "data", descricao: "hoje (padrão), amanha, uma data, ou \"nenhum\" para tirar.", limpa: true } },
@@ -978,6 +999,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
       adicionar: { tipo: "lista", descricao: "Etapas novas, na ordem.", max: 50 },
       marcar: { tipo: "lista", descricao: "Ids (ou o texto exato) das etapas feitas.", max: 50 },
       desmarcar: { tipo: "lista", descricao: "Ids (ou o texto exato) das etapas a reabrir.", max: 50 },
+      virar_passo: { tipo: "lista", descricao: "Ids (ou o texto exato) de etapas NÃO feitas que passam a ser passo da tarefa (saem do checklist e entram nas pendências, para ganhar responsável e prazo com editar_passo).", max: 20 },
     },
     executar: (ctx, a) => {
       const antes = acharTarefa(ctx, txt(a.tarefa));
@@ -987,6 +1009,11 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
       if (novas.length) t = comItensNoChecklist(t, novas.join("\n"));
       for (const ref of lst(a.marcar)) t = comItemAlternado(t, item(ref).id, true);
       for (const ref of lst(a.desmarcar)) t = comItemAlternado(t, item(ref).id, false);
+      for (const ref of lst(a.virar_passo)) {
+        const i = item(ref);
+        if (i.feito) erro(`A etapa "${cortar(i.texto, 80)}" já está feita: só etapa em aberto vira passo.`);
+        t = assinar(antes, comItemViradoPasso(t, i.id, ctx.hoje), ctx.agente);
+      }
       if (t === antes) return { resposta: { mudou: false, motivo: "Nada para mudar no checklist.", checklist: checklistDe(t).map((i) => ({ id: i.id, texto: i.texto, feito: i.feito })) } };
       return { resumo: `Mexeu no checklist de "${t.titulo}"`, tarefas: [t], alvo: { tarefaId: t.id }, resposta: { mudou: true, checklist: checklistDe(t).map((i) => ({ id: i.id, texto: i.texto, feito: i.feito })) } };
     },

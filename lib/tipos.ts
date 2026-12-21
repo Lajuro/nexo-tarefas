@@ -846,6 +846,11 @@ export interface BlocoDaJornada {
   /** O usuário marcou que cumpriu o bloco. */
   feito?: boolean;
   /**
+   * O registro da tarefa em que este bloco cumprido virou (3.46). Só existe em bloco de tarefa. O bloco só
+   * conta como registrado enquanto a tarefa tiver esse registro (`blocoRegistrado()` de lib/acoes.ts).
+   */
+  registroId?: string;
+  /**
    * O bloco é uma reunião (3.21): quem participa e a tarefa a que ela serve. É um campo opcional, e não um
    * tipo novo de bloco, de propósito: uma versão antiga trocaria um tipo que não conhece por "atividade" na
    * primeira gravação da rotina, em todos os dias de uma vez. Um campo a mais ela preserva (faz spread).
@@ -1436,6 +1441,9 @@ export function normalizarBloco(b: Partial<BlocoDaJornada>): BlocoDaJornada {
       .slice(0, MAX_PARTICIPANTES_DO_BLOCO);
     bloco.reuniao = { ...r, participantes, tarefaId: typeof r.tarefaId === "string" && ID_VALIDO.test(r.tarefaId) ? r.tarefaId : null };
   } else delete bloco.reuniao;
+  // o registro em que o bloco virou (3.46): só num bloco de tarefa, e só vai para o arquivo quando existe
+  if (bloco.tarefaId && typeof b.registroId === "string" && ID_VALIDO.test(b.registroId)) bloco.registroId = b.registroId;
+  else delete bloco.registroId;
   return bloco;
 }
 

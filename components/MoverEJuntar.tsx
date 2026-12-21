@@ -3,35 +3,40 @@
 // Consertar o que foi registrado no lugar errado, sem redigitar:
 //   pedirMoverRegistro(tarefaId, registroId)  → leva um registro para outra tarefa
 //   pedirJuntarTarefa(tarefaId)               → junta uma tarefa inteira dentro de outra
-// As duas janelas ficam montadas uma vez só (no Shell) e são abertas por evento, como a de nova tarefa.
+//   pedirMoverPasso(tarefaId, registroId, passoId) → leva um passo em aberto para outra tarefa (3.46)
+// As janelas ficam montadas uma vez só (no Shell) e são abertas por evento, como a de nova tarefa.
 //
 // Ordem das gravações: primeiro o destino recebe, depois a origem perde. Se algo falhar no meio,
 // sobra uma cópia repetida (fácil de ver e remover), nunca um buraco.
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, Merge } from "lucide-react";
+import { ArrowRightLeft, CornerUpRight, Merge } from "lucide-react";
 import { useNexo } from "./Provider";
 import { oferecerDesfazer } from "./desfazer";
 import { Campo, Modal } from "./comum";
+import { useAplicarEmTarefas } from "./assistentes/Janela";
 import { useCriarTarefa } from "./tarefas/criar";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/command";
 import { comRegistroRecebido, comTarefaJuntada, semRegistroMovido } from "@/lib/acoes";
 import { aberta } from "@/lib/lembretes";
 import { comTarefaTrocada, linkEhDaTarefa } from "@/lib/links";
+import { moverPasso } from "@/lib/passos";
 import { dataCurta, nomeStatus, tipoInfo } from "@/lib/tipos";
 
-type Pedido = { tipo: "mover"; tarefaId: string; registroId: string } | { tipo: "juntar"; tarefaId: string };
+type Pedido = { tipo: "mover"; tarefaId: string; registroId: string } | { tipo: "juntar"; tarefaId: string } | { tipo: "passo"; tarefaId: string; registroId: string; passoId: string };
 
 const EVENTO = "nexo:mover-ou-juntar";
 const pedir = (p: Pedido) => window.dispatchEvent(new CustomEvent(EVENTO, { detail: p }));
 export const pedirMoverRegistro = (tarefaId: string, registroId: string) => pedir({ tipo: "mover", tarefaId, registroId });
 export const pedirJuntarTarefa = (tarefaId: string) => pedir({ tipo: "juntar", tarefaId });
+export const pedirMoverPasso = (tarefaId: string, registroId: string, passoId: string) => pedir({ tipo: "passo", tarefaId, registroId, passoId });
 
 export function MoverEJuntar() {
   const { dados, dadosAtuais, atualizarTarefa, excluirTarefa, salvarLinks, salvarNotas, salvarPaginas, toast } = useNexo();
   const criarTarefa = useCriarTarefa();
+  const aplicarEmTarefas = useAplicarEmTarefas();
   const router = useRouter();
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [destinoId, setDestinoId] = useState("");
@@ -50,17 +55,19 @@ export function MoverEJuntar() {
   const tarefas = dados?.tarefas;
   const origem = pedido ? tarefas?.find((t) => t.id === pedido.tarefaId) : undefined;
   const registro = pedido?.tipo === "mover" ? origem?.registros.find((r) => r.id === pedido.registroId) : undefined;
+  const passo = pedido?.tipo === "passo" ? origem?.registros.find((r) => r.id === pedido.registroId)?.proximosPassos.find((p) => p.id === pedido.passoId && !p.feito) : undefined;
   const opcoes = useMemo(() => {
     const cats = dados?.categorias.items ?? [];
     return (tarefas ?? [])
-      .filter((t) => t.id !== pedido?.tarefaId)
+      // um passo em aberto só vai para uma tarefa aberta
+      .filter((t) => t.id !== pedido?.tarefaId && (pedido?.tipo !== "passo" || aberta(t)))
       .sort((a, b) => Number(aberta(b)) - Number(aberta(a)) || b.prioridade - a.prioridade)
       .map((t) => ({
         valor: t.id,
         rotulo: t.titulo,
         detalhe: [cats.find((c) => c.id === t.categoriaId)?.nome, aberta(t) ? "" : nomeStatus(t.status)].filter(Boolean).join(" · ") || undefined,
       }));
-  }, [tarefas, dados?.categorias.items, pedido?.tarefaId]);
+  }, [tarefas, dados?.categorias.items, pedido?.tarefaId, pedido?.tipo]);
 
   const fechar = () => setPedido(null);
   const destino = tarefas?.find((t) => t.id === destinoId);
@@ -89,6 +96,20 @@ export function MoverEJuntar() {
       router.push(`/tarefas/${destino.id}`);
     }
     setFazendo(false);
+  }
+
+  async function moverOPasso() {
+    if (pedido?.tipo !== "passo" || !origem || !passo || !destino || fazendo) return;
+    const m = moverPasso(origem, destino, pedido.registroId, pedido.passoId, dados?.pessoas?.items ?? []);
+    if (!m) return;
+    setFazendo(true);
+    // a ordem segura de sempre: o destino recebe, depois a origem perde. Um desfazer só devolve as duas
+    const r = await aplicarEmTarefas(
+      [{ id: destino.id, fn: m.noDestino }, { id: origem.id, fn: m.naOrigem }],
+      m.juntou ? `“${destino.titulo}” já tinha este passo em aberto: o daqui foi juntado com ele.` : `Passo movido para “${destino.titulo}”.`,
+    );
+    setFazendo(false);
+    if (!r.falhas) fechar();
   }
 
   async function juntar() {
@@ -135,10 +156,10 @@ export function MoverEJuntar() {
         opcoes={opcoes}
         permitirLimpar={false}
         placeholder="Escolha a tarefa..."
-        buscaPlaceholder={pedido?.tipo === "mover" ? "Buscar tarefa ou digitar o nome de uma nova..." : "Buscar tarefa..."}
+        buscaPlaceholder={pedido?.tipo !== "juntar" ? "Buscar tarefa ou digitar o nome de uma nova..." : "Buscar tarefa..."}
         vazio="Nenhuma tarefa com esse nome."
         // mover um registro para uma tarefa que ainda não existe: ela nasce aqui, na mesma categoria da origem
-        criar={pedido?.tipo === "mover" ? (titulo) => void criarTarefa(titulo, { categoriaId: origem?.categoriaId }).then((id) => { if (id) setDestinoId(id); }) : undefined}
+        criar={pedido?.tipo !== "juntar" ? (titulo) => void criarTarefa(titulo, { categoriaId: origem?.categoriaId }).then((id) => { if (id) setDestinoId(id); }) : undefined}
       />
     </Campo>
   );
@@ -163,6 +184,26 @@ export function MoverEJuntar() {
         <div className="flex flex-col gap-3">
           <p className="text-[13px] leading-snug text-muted-foreground">
             O registro sai de “{origem?.titulo}” e entra na linha do tempo da tarefa escolhida, na data dele, com os passos que tiver.
+          </p>
+          {seletor}
+        </div>
+      </Modal>
+
+      <Modal
+        titulo="Mover passo para outra tarefa"
+        descricao={passo?.texto}
+        aberto={pedido?.tipo === "passo" && !!passo}
+        fechar={fechar}
+        rodape={
+          <>
+            <Button variant="outline" onClick={fechar}>Cancelar</Button>
+            <Button data-slot="confirmar-mover-passo" disabled={!destino || fazendo} onClick={moverOPasso}><CornerUpRight /> {fazendo ? "Movendo..." : "Mover passo"}</Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-[13px] leading-snug text-muted-foreground">
+            O passo sai das pendências de “{origem?.titulo}” e entra em aberto na tarefa escolhida, com o mesmo responsável e prazo. Aqui ele fica guardado no registro, como “foi para”.
           </p>
           {seletor}
         </div>

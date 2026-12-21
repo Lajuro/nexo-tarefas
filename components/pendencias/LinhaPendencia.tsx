@@ -111,6 +111,7 @@ export function LinhaPendencia({
             texto={passo.texto}
             aoEditar={acoes.editar}
             aoDescartar={acoes.descartar}
+            aoMover={acoes.mover}
             aoVer={() => router.push(`/tarefas/${tarefa.id}?r=${registro.id}`)}
             disabled={parado}
             className="size-7"

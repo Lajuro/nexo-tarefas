@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { ArrowRight, Copy, Plus, Presentation, Timer, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Copy, NotebookPen, Plus, Presentation, Timer, Trash2 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { useCriarTarefa } from "@/components/tarefas/criar";
 import { useFecharComCuidado } from "@/components/Raiz";
@@ -29,6 +29,7 @@ import { MAX_PARTICIPANTES_DO_BLOCO, agoraISO, normalizarBloco, normalizarPonto 
 import type { BlocoDaJornada, PausaDoPonto, TipoDeBloco } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { CampoHora, VISUAL_DO_BLOCO, useJornada } from "./pecas";
+import { useRegistrarBloco } from "./useRegistrarBloco";
 
 const OPCOES_TIPO = (comTarefa: boolean) =>
   (["tarefa", "atividade", "pausa"] as TipoDeBloco[])
@@ -78,6 +79,7 @@ export function BlocoForm({
   const [tarefaDaReuniao, setTarefaDaReuniao] = useState(base.reuniao?.tarefaId ?? "");
   const salvarRef = useRef<() => void>(() => {});
   const hoje = data ?? "";
+  const { registrar, jaRegistrado } = useRegistrarBloco(hoje);
 
   const tarefas = useMemo(
     () => (dados?.tarefas ?? []).filter((t) => aberta(t) || t.id === base.tarefaId || t.id === base.reuniao?.tarefaId),
@@ -106,17 +108,29 @@ export function BlocoForm({
     ehReuniao !== !!base.reuniao || participantes.join("|") !== (base.reuniao?.participantes ?? []).join("|") || tarefaDaReuniao !== (base.reuniao?.tarefaId ?? "");
   const fecharComCuidado = useFecharComCuidado(!!original && sujo, fechar);
 
-  const salvar = () => {
-    if (erro) return toast(erro, "erro");
+  /** O bloco como está no formulário, ou null (com o aviso do que falta). */
+  const montar = (): BlocoDaJornada | null => {
+    if (erro) return toast(erro, "erro"), null;
     const tarefa = tipo === "tarefa" ? tarefas.find((t) => t.id === tarefaId) : undefined;
     const nome = titulo.trim() || tarefa?.titulo || (tipo === "pausa" ? "Pausa" : "");
-    if (!nome) return toast("Dê um nome ao bloco.", "erro");
+    if (!nome) return toast("Dê um nome ao bloco.", "erro"), null;
     // num bloco de tarefa, a tarefa da reunião é a do próprio bloco; pausa não é reunião
     const reuniao = ehReuniao && tipo !== "pausa" ? { ...base.reuniao, participantes, tarefaId: tipo === "tarefa" ? null : tarefaDaReuniao || null } : undefined;
     const dadosDoBloco = { tipo, tarefaId: tipo === "tarefa" ? tarefaId : null, titulo: nome, inicio, fim, nota: nota.trim(), reuniao };
-    aoSalvar(original ? normalizarBloco({ ...original, ...dadosDoBloco }) : novoBloco(dadosDoBloco));
+    return original ? normalizarBloco({ ...original, ...dadosDoBloco }) : novoBloco(dadosDoBloco);
+  };
+  const salvar = () => {
+    const bloco = montar();
+    if (!bloco) return;
+    aoSalvar(bloco);
     fechar();
   };
+  // o bloco cumprido vira registro da tarefa (3.46): vale o que está no formulário, e o bloco é gravado junto
+  const virarRegistro = async () => {
+    const bloco = montar();
+    if (bloco && (await registrar(bloco))) fechar();
+  };
+  const registrado = !!original && jaRegistrado(original);
   salvarRef.current = salvar;
 
   const mudarTarefa = (id: string) => {
@@ -250,6 +264,17 @@ export function BlocoForm({
                 <Timer /> Sessão de foco
               </Button>
             </Dica>
+            {registrado ? (
+              <span data-slot="bloco-registrado" className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <Check className="size-3.5 text-sucesso" /> Já virou registro da tarefa
+              </span>
+            ) : (
+              <Dica texto="O que foi feito neste horário entra na linha do tempo da tarefa: o dia, a hora, a duração e a observação do bloco.">
+                <Button size="sm" variant="outline" data-slot="bloco-vira-registro" disabled={tipo !== "tarefa" || tarefaId !== original.tarefaId} onClick={() => void virarRegistro()}>
+                  <NotebookPen /> Virar registro
+                </Button>
+              </Dica>
+            )}
           </div>
         )}
       </div>

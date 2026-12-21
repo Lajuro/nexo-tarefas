@@ -56,8 +56,34 @@ export interface ItemParaConferir {
   gravidade: Gravidade;
   /** Por que o app pergunta por ela, do mais grave para o menos. */
   motivos: string[];
+  /** A gravidade de cada motivo, na mesma ordem (3.46). Sem ela, o primeiro leva a da tarefa e os outros são informação. */
+  gravidades?: Gravidade[];
   /** O app não acha que ela está desatualizada (está no plano de hoje): "Nada mudou" não tem o que dizer. */
   emDia?: boolean;
+}
+
+/** Um motivo pronto para a tela (3.46): o rótulo curto, o resto da frase e a gravidade dele. */
+export interface SinalDeConferir {
+  rotulo: string;
+  detalhe: string;
+  gravidade: Gravidade;
+  /** O motivo como o app o escreveu, inteiro. */
+  texto: string;
+}
+
+/**
+ * Os motivos de um item como sinais, o mais grave primeiro (3.46). É o que a tela desenha: só o primeiro
+ * ganha selo colorido, os outros são texto calmo. "Passo atrasado: revisar a doc" vira o rótulo e o detalhe;
+ * "Foi seu foco ontem e não tem registro desde então" também, para o selo não levar a frase inteira.
+ */
+export function sinaisDeConferir(item: Pick<ItemParaConferir, "gravidade" | "motivos" | "gravidades">): SinalDeConferir[] {
+  const sinais = item.motivos.map((texto, i) => {
+    const gravidade = item.gravidades?.[i] ?? (i === 0 ? item.gravidade : "info");
+    const dois = /^(.{3,40}?): (.+)$/.exec(texto) ?? /^(.{3,40}?) e (não tem registro.*)$/.exec(texto);
+    return dois ? { rotulo: dois[1], detalhe: dois[2], gravidade, texto } : { rotulo: texto, detalhe: "", gravidade, texto };
+  });
+  // ordenação estável: entre dois da mesma gravidade, vale a ordem em que o app os achou
+  return sinais.map((x, i) => ({ x, i })).sort((a, b) => PESO[a.x.gravidade] - PESO[b.x.gravidade] || a.i - b.i).map(({ x }) => x);
 }
 
 const PESO: Record<Gravidade, number> = { critico: 0, atencao: 1, info: 2 };
@@ -73,11 +99,16 @@ export function oQueConferir(tarefas: Tarefa[], lembretes: readonly Lembrete[], 
   const abertas = new Map(tarefas.filter((t) => STATUS_ABERTOS.includes(t.status)).map((t) => [t.id, t]));
   const jaOlhada = (t: Tarefa) => t.conferidaEm === hoje || ultimaAtividade(t) >= hoje;
   const por = (t: Tarefa, gravidade: Gravidade, motivo: string, naFrente = false) => {
-    const item = porId.get(t.id) ?? { tarefa: t, gravidade, motivos: [] };
+    const item: ItemParaConferir = porId.get(t.id) ?? { tarefa: t, gravidade, motivos: [], gravidades: [] };
     if (PESO[gravidade] < PESO[item.gravidade]) item.gravidade = gravidade;
     if (!item.motivos.includes(motivo)) {
-      if (naFrente) item.motivos.unshift(motivo);
-      else item.motivos.push(motivo);
+      if (naFrente) {
+        item.motivos.unshift(motivo);
+        item.gravidades?.unshift(gravidade);
+      } else {
+        item.motivos.push(motivo);
+        item.gravidades?.push(gravidade);
+      }
     }
     porId.set(t.id, item);
   };

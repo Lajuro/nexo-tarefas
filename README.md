@@ -82,6 +82,16 @@ O Nexo lembra você do que fazer:
 - **Revisão semanal**: a barra lateral avisa quando faz 7 dias da última. A tela Revisão passa por todas as tarefas abertas, das mais esquecidas para as mais recentes.
 - Os lembretes são calculados dos próprios dados: prazo vencido ou chegando, passo com prazo vencido, aguardando retorno há 5 dias, parada há 7 dias e outros.
 
+## 3.46: pontas soltas amarradas
+
+Quatro pedidos antigos de uma vez.
+
+- **Mover um passo para outra tarefa.** Anotou o passo na tarefa errada? No menu "..." do passo (na tarefa ou em Pendências), **Mover para outra tarefa**. Ele chega lá com o responsável e o prazo, e a tarefa de origem guarda para onde foi. Se a outra tarefa já tinha o mesmo passo, o Nexo junta em vez de repetir. Tem Desfazer.
+- **Etapa do checklist que vira passo.** O checklist é o seu "como fazer"; quando uma etapa passa a depender de alguém, o menu dela tem **Virar passo**: ela sai do checklist e vai para Pendências, onde ganha responsável e prazo.
+- **Bloco cumprido da Rotina que vira registro.** Ao marcar um bloco de tarefa como cumprido, o aviso oferece **Virar registro**: entra na linha do tempo da tarefa uma atividade com o dia, a hora, a duração e a observação do bloco. O mesmo botão está no formulário do bloco. Marcar o bloco não cria registro sozinho, de propósito: você escolhe o que vale contar.
+- **Avisos mais calmos no Assistente e no Radar.** Em cada item, só o motivo mais grave tem cor; os outros viram texto calmo, como já era em "Precisa de você". A tela chama a atenção para o que importa, não para tudo ao mesmo tempo.
+- **Para o agente de IA**: ele também move passo (`mover_passo`) e transforma etapa em passo (`checklist` com `virar_passo`).
+
 ## 3.45: você no comando do agente
 
 O agente já mexe nas tarefas e toca o dia. Esta versão é sobre **quem decide**: o que ele não sabe, ele pergunta; e, se você preferir, ele só prepara e você aprova.

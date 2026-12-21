@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ESPERA_DO_CONCLUIDO, movimentoCompleto, suave } from "@/lib/animacoes";
 import { Categoria, STATUS, Status, TipoRegistro, dataComRelativo, dataCurta, diasAte, nomeStatus, tipoInfo } from "@/lib/tipos";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/diversos";
 import { Checkbox, Label } from "@/components/ui/controles";
 import { CampoChips } from "@/components/ui/chips";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -546,6 +547,46 @@ export function ChipPessoa({ nome, href, extra, className }: { nome: string; hre
     </>
   );
   return href ? <Link href={href} data-slot="chip-pessoa" className={classe}>{dentro}</Link> : <span data-slot="chip-pessoa" className={classe}>{dentro}</span>;
+}
+
+// ---------- avisos calmos (3.39 na tela Hoje, 3.46 no Assistente e no Radar) ----------
+
+type GravidadeDoSinal = "critico" | "atencao" | "info";
+export interface Sinal {
+  rotulo: string;
+  /** O resto da frase, em texto calmo ao lado do rótulo. */
+  detalhe?: string;
+  /** A frase inteira, para quando o sinal não é o selo. Sem ela, vale "rótulo: detalhe". */
+  texto?: string;
+  gravidade: GravidadeDoSinal;
+}
+export const SELO_DO_SINAL: Record<GravidadeDoSinal, "perigo" | "alerta" | "secondary"> = { critico: "perigo", atencao: "alerta", info: "secondary" };
+export const PONTO_DO_SINAL: Record<GravidadeDoSinal, string> = { critico: "bg-destructive", atencao: "bg-alerta", info: "bg-muted-foreground/50" };
+
+/**
+ * Os motivos de um item, numa linha que quebra: só o primeiro (o mais grave, quem chama já manda em ordem)
+ * é selo colorido; os outros são texto calmo com um ponto da cor da gravidade. Vários selos em fila gritam
+ * mais que o título do item.
+ */
+export function SinaisCalmos({ sinais, className }: { sinais: readonly Sinal[]; className?: string }) {
+  if (!sinais.length) return null;
+  return (
+    <ul data-slot="sinais" className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", className)}>
+      {sinais.map((s, i) => (
+        <li key={`${s.rotulo}|${s.detalhe ?? ""}`} data-slot="sinal" data-gravidade={s.gravidade} data-principal={i === 0 ? "" : undefined} className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          {i === 0 ? (
+            <Badge variant={SELO_DO_SINAL[s.gravidade]} className="max-w-full shrink-0"><span className="truncate">{s.rotulo}</span></Badge>
+          ) : (
+            <>
+              <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", PONTO_DO_SINAL[s.gravidade])} />
+              <span className="min-w-0 leading-snug">{s.texto ?? (s.detalhe ? `${s.rotulo}: ${s.detalhe}` : s.rotulo)}</span>
+            </>
+          )}
+          {i === 0 && s.detalhe && <span className="min-w-0 leading-snug">{s.detalhe}</span>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Etiqueta simples só de leitura (tags). */

@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { Bot, ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Inbox, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow } from "lucide-react";
+import { Bot, ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Inbox, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow, CornerUpRight } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.45";
+export const VERSAO_NOVIDADES = "3.46";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "3.46", icone: CornerUpRight, titulo: "Pontas soltas amarradas", texto: "Quatro pedidos antigos de uma vez: mover um passo para outra tarefa, transformar uma etapa do checklist em passo, levar um bloco cumprido da Rotina para a linha do tempo da tarefa, e avisos mais calmos no Assistente e no Radar.", href: "/pendencias", rotulo: "Abrir Pendências",
+    pontos: [
+      "Passo anotado na tarefa errada? No menu \"...\" do passo, Mover para outra tarefa. Ele chega com o responsável e o prazo, e a tarefa de origem guarda para onde foi.",
+      "Etapa do checklist que passou a depender de alguém: no menu dela, Virar passo. Ela sai do checklist e vai para Pendências, para ganhar responsável e prazo.",
+      "Na Rotina, ao marcar um bloco de tarefa como cumprido, o aviso oferece Virar registro: o que foi feito naquele horário entra na linha do tempo da tarefa, com a duração e a observação do bloco.",
+      "No Assistente e no Radar, só o motivo mais grave de cada item tem cor. Os outros viram texto calmo, como já era em Precisa de você.",
+      "O agente de IA também sabe mover um passo e transformar etapa em passo.",
+    ] },
   { versao: "3.45", icone: Inbox, titulo: "Você no comando do agente", texto: "O agente de IA agora tem uma caixa onde deixa o que não soube encaixar, para você resolver com um clique, e um segundo modo em que ele só propõe: prepara cada mudança e nada é gravado até você aprovar. A tela Hoje ganhou um bloco com o que espera você e o que o agente fez no dia.", href: "/configuracoes?aba=agente", rotulo: "Abrir Configurações > Agente",
     pontos: [
       "Quando não sabe onde encaixar uma coisa, o agente pergunta em vez de chutar. A pergunta aparece na tela Hoje, com botões de resposta; um clique resolve, e dá para escrever outra resposta ou dispensar.",
@@ -430,7 +438,7 @@ export function Novidades() {
     if (temDados)
       setTimeout(() => {
         sonner(`O Nexo chegou à versão ${VERSAO_NOVIDADES}`, {
-          description: "O agente de IA agora pergunta quando não sabe e, se você quiser, só propõe: você aprova.",
+          description: "Mover um passo para outra tarefa, etapa do checklist que vira passo e bloco cumprido da Rotina que vira registro.",
           duration: 15000,
           action: { label: "Ver novidades", onClick: abrirNovidades },
         });

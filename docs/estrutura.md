@@ -75,7 +75,7 @@ components/
   Raiz.tsx                provedores de interface: tema, confirmação, dicas, toasts, MotionConfig
   Shell.tsx               moldura: barra lateral, barra superior, barra de status, atalhos
   MenuTarefa.tsx          menu de ações da tarefa (botão direito e "...") e useAcoesTarefa()
-  MoverEJuntar.tsx        janelas de mover registro para outra tarefa e de juntar duas tarefas
+  MoverEJuntar.tsx        janelas de mover registro para outra tarefa, de mover um passo para outra tarefa (3.46, pedirMoverPasso) e de juntar duas tarefas
   Esperando.tsx           "Esperando quem?": janela, faixa de cobrança (FaixaEspera) e useCobranca()
   Modelos.tsx             modelos de tarefa: janela (ModeloForm), painel de Configurações e pedirModelo()
   Citacoes.tsx            "quem aponta para cá": useCitacoes() e PainelCitacoes
@@ -99,7 +99,7 @@ components/
   paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
   jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (CartaoConquista, Confete; o Anel foi para ui/graficos.tsx na 3.40)
   jornada/                rotina e ponto: LinhaDoDia (linha do tempo com arrastar), Paineis (ponto, plano, semana, banco de horas), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
-                          Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje) e pecas (useJornada, usePonto, useMinuto, CampoHora)
+                          Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje), pecas (useJornada, usePonto, useMinuto, CampoHora) e, desde a 3.46, useRegistrarBloco.ts (o bloco cumprido vira registro da tarefa)
   editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança, prévia do diagrama);
                           JanelaSvg (a janela "Desenho SVG": colar o código, ver antes, pedir ao Copilot) e svg.ts (medirDesenho e desenhoParaEnviar, no navegador; 3.31)
   mermaid.ts              desenhar um diagrama Mermaid no navegador (import dinâmico, um de cada vez, guardado por código e tema; 3.29)
@@ -110,7 +110,7 @@ components/
                           Campos (PainelDeCampos: tipo, nomes, opções e o resto de cada campo; os que saíram do texto),
                           Galeria (GaleriaDeModelos com a prévia, CriarComCopilot), Importar (ImportarPrompts) e
                           pecas (IconeDoTipo, SeloDoTipo, TextoComCampos, retanguloDoCursor)
-  comum.tsx               peças de domínio: Pagina, Secao, StatusBadge, PrioBadge, Modal etc.
+  comum.tsx               peças de domínio: Pagina, Secao, StatusBadge, PrioBadge, Modal etc.; desde a 3.46, SinaisCalmos (os motivos de um item: um selo e o resto em texto calmo)
   useLembretes.ts         lembretes ativos e adiar()
   useHoje.ts              dia de hoje que se atualiza sozinho na virada do dia
   TarefaForm.tsx          criar e editar tarefa, aplicarStatus() na tela
@@ -176,7 +176,7 @@ lib/
   tipos.ts                tipos, normalização e helpers (servidor e cliente)
   armazenamento.ts        TODO acesso a disco (só servidor)
   migracoes.ts            SCHEMA_APP e MIGRACOES
-  acoes.ts                transformações puras da tarefa (aplicarStatus, comFoco, comLembrete...)
+  acoes.ts                transformações puras da tarefa (aplicarStatus, comFoco, comLembrete...); desde a 3.46, comRegistroDoBloco e blocoRegistrado (o bloco cumprido da rotina que vira registro)
   lembretes.ts            motor de lembretes (função pura sobre os dados)
   preferencias.ts         usePref() e useRotina() (localStorage com prefixo nexo:)
   aparencia.ts            aparência escolhida (cor de destaque da lista ou livre, tons neutros, escuro profundo, cantos, letra, movimento, lateral, fundo), temas prontos e o script do <head>
@@ -210,7 +210,7 @@ lib/
   copilot.ts              o limite do Copilot: partesDoPrompt (prompt em partes dentro do teto), tamanhoDaParte (transcrições) e os limites oferecidos (funções puras)
   posicao-da-lista.ts     onde uma lista presa a um campo abre: embaixo ou em cima, com a altura que cabe na janela (posicaoDaLista, função pura)
   panorama.ts             panorama da tarefa: promptPanorama, lerPanorama (JSON, títulos, livre), panoramaEmMarkdown, textoDoPanorama, comPanorama, comPassoDoPanorama; desde a 3.34, os códigos dos passos no prompt (apelidosDosPassos, refDosPassos), ligarPassos, passoDaRef, oQueFalta e sugestoesNaTela (funções puras)
-  passos.ts               passos da tarefa: sem repetição (3.19: passosRepetidos, separarPassosNovos, comPassoJuntado, comPassoSeparado), mexidos no lugar (3.34: comPassoEditado, comPassoDescartado, comPassoRestaurado, comPassoAvulso) e levados para outra tarefa (3.35: comPassoMovido); funções puras
+  passos.ts               passos da tarefa: sem repetição (3.19: passosRepetidos, separarPassosNovos, comPassoJuntado, comPassoSeparado), mexidos no lugar (3.34: comPassoEditado, comPassoDescartado, comPassoRestaurado, comPassoAvulso) e levados para outra tarefa (3.35: comPassoMovido); funções puras; desde a 3.46, moverPasso (o passo vai para outra tarefa)
   agente.ts               porta do agente (3.43), só regras: FERRAMENTAS (o catálogo: nome, descrição, parâmetros e a função pura de cada uma), lerArgumentos (o que o agente
                           manda é entrada não confiável), executarFerramenta (devolve o Efeito: a resposta e o que gravar), esquemaDosParametros (JSON Schema),
                           manifestoDasFerramentas, GUIA_DO_AGENTE, ErroDoAgente, dataDoAgente, COLECOES_DO_AGENTE, VERSAO_DA_PORTA
@@ -238,7 +238,7 @@ lib/
   realce.ts               cores do bloco de código na leitura (realce próprio, sem biblioteca)
   ligacoes.ts             quem cita quem: índice de citações a partir dos links internos (função pura)
   tags.ts                 tags: inventário das cinco coleções, troca em lote (planoDaTroca, comPlano), tags parecidas (funções puras)
-  checklist.ts            checklist próprio da tarefa: itensDoTexto, comItensNoChecklist, comItemAlternado, comItemEditado, comItemMovido, semItemDoChecklist, progresso e os textos para fora (funções puras)
+  checklist.ts            checklist próprio da tarefa: itensDoTexto, comItensNoChecklist, comItemAlternado, comItemEditado, comItemMovido, semItemDoChecklist, progresso e os textos para fora (funções puras); desde a 3.46, comItemViradoPasso
   email.ts                colar um e-mail num registro ou numa tarefa nova: lerEmail (cabeçalho do Outlook), dataDoEmail, pessoasDoCampo, textoComoMarkdown, comEmailNoRegistro, registroDoEmail, resumoDoEmail (funções puras)
   importar-dados.ts       importar um arquivo exportado: lerExportacao, previaDaImportacao, planoDaImportacao, colecaoComPlano, os três modos de conflito (funções puras)
   links.ts                links e documentos como material de trabalho: um link em várias tarefas, status, trava, páginas e folhas ligadas (funções puras)
@@ -316,6 +316,8 @@ testes/classes.test.mjs  testes de cn() com as sombras de cartão (3.39): elevad
 testes/nomes-de-arquivo.test.mjs testes dos nomes de arquivo (3.38.1): nenhum caminho se repete quando maiúsculas não contam, e na mesma pasta dois arquivos de código não têm o mesmo nome sem a extensão, porque no Windows o import acharia o errado (node testes/nomes-de-arquivo.test.mjs)
 testes/guardado.test.mjs  testes do que o Assistente guarda na pasta (3.44): comGuardado, guardadoDe, maisNovo (pasta contra o espelho do navegador, empate, o que foi tirado),
                           o normalizador do item e a coleção no export (node testes/guardado.test.mjs)
+testes/pontas-do-backlog.test.mjs  testes da 3.46: moverPasso (mover, juntar no destino, recusas), comItemViradoPasso, comRegistroDoBloco e blocoRegistrado, o registroId do bloco,
+                          sinaisDeConferir e as ferramentas mover_passo e checklist com virar_passo (node testes/pontas-do-backlog.test.mjs)
 testes/caixa.test.mjs     testes da caixa do agente (3.45): o normalizador do item, pendentes e resolvidos, a poda, comoPedido, os detalhes da proposta, os ids combinados (comIdsCombinados),
                           perguntar_ao_dono (opções, chamada pronta conferida a seco, pergunta repetida), caixa_de_entrada e aplicarEfeito (node testes/caixa.test.mjs)
 testes/agente.test.mjs    testes da porta do agente (3.43): o catálogo (nomes, descrições, nada de apagar), o esquema, a leitura dos argumentos (tipos, tetos, listas fechadas,
