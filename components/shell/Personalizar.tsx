@@ -18,7 +18,7 @@ import { Dica } from "@/components/ui/popover";
 import { normalizarPerfis, perfisParaLevar } from "@/lib/perfis";
 import { TAMANHO_MAXIMO, lerPersonalizacao, textoDaPersonalizacao } from "@/lib/personalizacao";
 import { gravarPref, lerPref } from "@/lib/preferencias";
-import { BLOCOS_HOJE, LateralHoje, NOME_BLOCO_HOJE, PrimeiroHoje, TAMANHO_DO_NOME, useTelaHoje } from "@/lib/tela-hoje";
+import { BLOCOS_HOJE, LATERAIS_HOJE, LINHAS_HOJE, type LateralHoje, NOME_BLOCO_HOJE, TAMANHO_DO_NOME, useTelaHoje } from "@/lib/tela-hoje";
 import {
   AbaPersonalizar, FERRAMENTAS, IdSecao, LARGURA_LATERAL, NOME_FERRAMENTA, NOME_SECAO, alternarNa, naOrdem, useMoldura,
 } from "@/lib/moldura";
@@ -204,6 +204,21 @@ function AbaHoje() {
     <ItemFixo key={id} nome={NOME_BLOCO_HOJE[id].nome} descricao={NOME_BLOCO_HOJE[id].descricao} ligado={ligado(id)} aoLigar={ligar(id)} />
   );
 
+  const ehLinha = (l: LateralHoje) => (LINHAS_HOJE as readonly string[]).includes(l);
+  /** Um grupo que se arrasta: mexe na ordem dele sem mexer na dos outros. */
+  const ordenaveis = (grupo: readonly LateralHoje[]) => {
+    const itens = telaHoje.laterais.filter((l) => grupo.includes(l));
+    const mudar = (novos: LateralHoje[]) => { const fila = [...novos]; mudarTelaHoje((t) => ({ laterais: t.laterais.map((l) => (grupo.includes(l) ? fila.shift()! : l)) })); };
+    return (
+      <Reorder.Group axis="y" values={itens} onReorder={(novo) => mudar(novo as LateralHoje[])} className="flex flex-col gap-1">
+        {itens.map((id, i) => (
+          <ItemOrdenavel key={id} valor={id} nome={NOME_BLOCO_HOJE[id].nome} descricao={NOME_BLOCO_HOJE[id].descricao}
+            ligado={ligado(id)} aoLigar={ligar(id)} mover={(d) => mudar(trocar(itens, i, d))} />
+        ))}
+      </Reorder.Group>
+    );
+  };
+
   return (
     <div data-slot="aba-hoje" className="flex flex-col gap-6">
       <Bloco titulo="Saudação" ajuda="Como o Nexo te chama no topo da tela Hoje. Fica só neste navegador.">
@@ -212,35 +227,16 @@ function AbaHoje() {
           onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} />
       </Bloco>
 
-      <Bloco titulo="Topo da tela" ajuda="O que orienta o dia, acima de tudo.">
-        <div className="flex flex-col gap-1">{(["horizonte", "proxima", "agente", "reunioes"] as const).map(fixo)}</div>
+      <Bloco titulo="A lista do dia" ajuda="Vem nesta ordem, e cada tarefa aparece uma vez só. Esconder uma parte passa o que é dela para a de baixo.">
+        <div className="flex flex-col gap-1">{(["horizonte", "proxima", "agente", "foco", "captura", "precisa"] as const).map(fixo)}</div>
       </Bloco>
 
-      <Bloco titulo="Coluna principal" ajuda="No automático, o que pede atenção vem primeiro; com tudo em dia, o foco sobe.">
-        <Segmentado<PrimeiroHoje>
-          aria-label="O que vem primeiro na tela Hoje"
-          valor={telaHoje.primeiro}
-          aoMudar={(primeiro) => mudarTelaHoje({ primeiro })}
-          className="self-start"
-          opcoes={[
-            { valor: "auto", rotulo: "Automático" },
-            { valor: "precisa", rotulo: "Precisa de você" },
-            { valor: "foco", rotulo: "Foco" },
-          ]}
-        />
-        <div className="flex flex-col gap-1">{(["captura", "precisa", "foco"] as const).map(fixo)}</div>
-      </Bloco>
+      <Bloco titulo="Coluna da direita" ajuda="Arraste para mudar a ordem e desligue o que você não usa.">{ordenaveis(LATERAIS_HOJE.filter((l) => !ehLinha(l)))}</Bloco>
 
-      <Bloco titulo="Coluna da direita" ajuda="Arraste para mudar a ordem e desligue o que você não usa.">
-        <Reorder.Group axis="y" values={telaHoje.laterais} onReorder={(novo) => mudarTelaHoje({ laterais: novo as LateralHoje[] })} className="flex flex-col gap-1">
-          {telaHoje.laterais.map((id, i) => (
-            <ItemOrdenavel key={id} valor={id} nome={NOME_BLOCO_HOJE[id].nome} descricao={NOME_BLOCO_HOJE[id].descricao}
-              ligado={ligado(id)} aoLigar={ligar(id)} mover={(d) => mudarTelaHoje({ laterais: trocar(telaHoje.laterais, i, d) })} />
-          ))}
-        </Reorder.Group>
+      <Bloco titulo="Recolhido no fim da tela" ajuda="Só o nome e o número ficam à vista; um clique abre.">
+        {ordenaveis(LINHAS_HOJE)}
+        <div className="mt-1">{fixo("semana")}</div>
       </Bloco>
-
-      <Bloco titulo="Rodapé da tela">{fixo("semana")}</Bloco>
     </div>
   );
 }

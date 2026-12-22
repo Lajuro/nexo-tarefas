@@ -31,7 +31,7 @@ import {
   normalizarPerfis, perfilModificado, perfisIniciais, redefinirPerfil, renomearPerfil, salvarComoPerfil, textoDoPerfil, trocarPerfil,
 } from "@/lib/perfis";
 import { gravarPref, lerPref, usePref } from "@/lib/preferencias";
-import { normalizarTelaHoje, useTelaHoje } from "@/lib/tela-hoje";
+import { LINHAS_HOJE, normalizarTelaHoje, useTelaHoje } from "@/lib/tela-hoje";
 import { cn } from "@/lib/utils";
 import { GRUPO_ACOMPANHAR, ITEM_ACOMPANHAR, NAV, TODOS_NAV, gruposDoMenu } from "./navegacao";
 
@@ -207,8 +207,8 @@ export function MiniaturaDoArranjo({ arranjo, className }: { arranjo: Arranjo; c
   const itens = gruposDoMenu(arranjo.moldura.acompanharSeparado).flatMap((g) => g.itens).filter((i) => !arranjo.moldura.ocultos.includes(i.href)).length;
   const ferramentas = FERRAMENTAS.filter((f) => !["telaCheia", "ajuda", "busca"].includes(f) && !arranjo.moldura.ferramentasOcultas.includes(f)).length;
   const fora = arranjo.hoje.ocultos;
-  const principais = (arranjo.hoje.primeiro === "foco" ? (["foco", "precisa"] as const) : (["precisa", "foco"] as const)).filter((b) => !fora.includes(b));
-  const laterais = arranjo.hoje.laterais.filter((l) => !fora.includes(l)).length;
+  const laterais = arranjo.hoje.laterais.filter((l) => !(LINHAS_HOJE as readonly string[]).includes(l) && !fora.includes(l)).length;
+  const recolhidas = [...LINHAS_HOJE, "semana" as const].filter((l) => !fora.includes(l)).length;
   return (
     <div aria-hidden data-slot="miniatura-perfil" className={cn("flex h-[58px] w-[92px] shrink-0 overflow-hidden rounded-md border bg-background", className)}>
       <div className={cn("flex shrink-0 flex-col gap-[3px] border-r bg-sidebar py-1.5", arranjo.lateralRecolhida ? "w-[9px] px-[2px]" : "w-[26px] px-1")}>
@@ -221,9 +221,10 @@ export function MiniaturaDoArranjo({ arranjo, className }: { arranjo: Arranjo; c
         <div className="flex min-h-0 flex-1 gap-[3px] p-[3px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
             {!fora.includes("proxima") && <span className="h-[5px] shrink-0 rounded-[2px] bg-primary/25 ring-1 ring-primary/35" />}
+            {!fora.includes("foco") && <span className="min-h-0 flex-[2] rounded-[2px] bg-primary/40" />}
             {!fora.includes("captura") && <span className="h-[4px] shrink-0 rounded-[2px] bg-muted" />}
-            {principais.map((b) => <span key={b} className={cn("min-h-0 flex-1 rounded-[2px]", b === "foco" ? "bg-primary/40" : "bg-alerta/40")} />)}
-            {!fora.includes("semana") && <span className="h-[5px] shrink-0 rounded-[2px] bg-muted" />}
+            {!fora.includes("precisa") && <span className="min-h-0 flex-1 rounded-[2px] bg-alerta/40" />}
+            {recolhidas > 0 && <span className="flex h-[4px] shrink-0 gap-[2px]">{Array.from({ length: recolhidas }, (_, i) => <span key={i} className="flex-1 rounded-[2px] bg-muted" />)}</span>}
           </div>
           {laterais > 0 && (
             <div className="flex w-[17px] shrink-0 flex-col gap-[3px]">

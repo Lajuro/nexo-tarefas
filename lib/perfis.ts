@@ -118,7 +118,6 @@ export function mesmoArranjo(a: Arranjo, b: Arranjo, hrefs: readonly string[] = 
     ma.acompanharSeparado === mb.acompanharSeparado &&
     conjunto(ha.ocultos) === conjunto(hb.ocultos) &&
     ha.laterais.join("|") === hb.laterais.join("|") &&
-    ha.primeiro === hb.primeiro &&
     a.inicio === b.inicio &&
     a.lateralRecolhida === b.lateralRecolhida
   );
@@ -159,7 +158,7 @@ export const PERFIS_PRONTOS: readonly PerfilPronto[] = [
         ocultos: ["/perguntar", "/categorias", "/pessoas", "/links", ACOMPANHAR], titulosDeGrupo: false, contadores: false, secoesOcultas: ["assuntos"],
         ferramentasOcultas: ["agenda", "telaCheia", "ajuda"], barraStatus: false,
       },
-      hoje: { primeiro: "foco", ocultos: ["aguardando", "bloqueadas", "semana"] },
+      hoje: { ocultos: ["aguardando", "bloqueadas", "semana"] },
       lateralRecolhida: true,
       telas: { visaoTarefas: "lista", agrupamentoPendencias: "prazo", soMeus: true },
     }),
@@ -171,7 +170,7 @@ export const PERFIS_PRONTOS: readonly PerfilPronto[] = [
         ordem: ["/", "/rotina", "/pendencias", "/notas", "/tarefas"], ocultos: ["/perguntar", "/links", "/categorias"], secoesOcultas: ["assuntos"],
         ferramentasOcultas: ["foco"],
       },
-      hoje: { primeiro: "precisa", laterais: ["rotina", "aguardando", "progresso", "bloqueadas"] },
+      hoje: { laterais: ["rotina", "aguardando", "progresso", "bloqueadas"] },
       telas: { agrupamentoPendencias: "pessoa", soMeus: false },
     }),
   },
@@ -179,7 +178,7 @@ export const PERFIS_PRONTOS: readonly PerfilPronto[] = [
     id: "gestao", nome: "Gestão", descricao: "Planejamento e status: Radar, Decisões, Relatórios e o que está esperando alguém.",
     arranjo: arranjo({
       moldura: { ocultos: ["/conquistas", "/perguntar", "/notas", "/rotina"], secoesOcultas: ["foco"], ferramentasOcultas: ["foco"], acompanharSeparado: true },
-      hoje: { primeiro: "precisa", ocultos: ["captura"], laterais: ["aguardando", "bloqueadas", "rotina", "progresso"] },
+      hoje: { ocultos: ["captura"], laterais: ["aguardando", "bloqueadas", "rotina", "progresso"] },
       inicio: "/radar",
       telas: { visaoTarefas: "quadro", agrupamentoPendencias: "pessoa", soMeus: false },
     }),
@@ -191,7 +190,7 @@ export const PERFIS_PRONTOS: readonly PerfilPronto[] = [
         ordem: ["/", "/tarefas", "/notas", "/paginas", "/perguntar", "/prompts", "/links", "/categorias"], ocultos: ["/pendencias", "/rotina", "/pessoas", ACOMPANHAR],
         secoesOcultas: ["foco"], ferramentasOcultas: ["rotina", "agenda", "foco"],
       },
-      hoje: { primeiro: "foco", ocultos: ["reunioes", "aguardando", "bloqueadas", "rotina"] },
+      hoje: { ocultos: ["aguardando", "bloqueadas", "rotina"] },
       inicio: "/paginas",
     }),
   },

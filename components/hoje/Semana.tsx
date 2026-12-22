@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { CalendarDays, CircleDashed, Sparkles, Target } from "lucide-react";
+import { CircleDashed, Sparkles, Target } from "lucide-react";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
 import { usePlanoDaSemana } from "@/components/assistentes/Semana";
 import { pedirAssistente } from "@/components/assistentes/evento";
-import { PontoCor, Secao } from "@/components/comum";
+import { PontoCor } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { deISO, somarDias } from "@/components/ui/data";
 import { Dica } from "@/components/ui/popover";
@@ -16,6 +16,14 @@ import { cn } from "@/lib/utils";
 
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const MAX_POR_DIA = 4;
+
+/** Quantos prazos (de tarefa e de passo) e focos planejados há de hoje a daqui a seis dias. */
+export function quantosNaSemana(tarefas: readonly Tarefa[], hoje: string): number {
+  const ate = somarDias(hoje, 6);
+  const naSemana = (d: string | null | undefined) => !!d && d >= hoje && d <= ate;
+  return tarefas.filter(aberta).reduce((n, t) =>
+    n + Number(naSemana(t.prazo)) + Number(naSemana(t.focoEm) && t.focoEm !== hoje) + t.registros.reduce((m, r) => m + r.proximosPassos.filter((p) => !p.feito && naSemana(p.prazo)).length, 0), 0);
+}
 
 interface ItemDoDia {
   chave: string;
@@ -49,18 +57,13 @@ export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: T
     });
   }, [hoje, tarefas, plano]);
 
-  const total = dias.reduce((n, d) => n + d.itens.length, 0);
   const cor = (t: Tarefa) => categorias.find((c) => c.id === t.categoriaId)?.cor;
   const temAbertas = tarefas.some(aberta);
 
   return (
-    <Secao
-      titulo="Próximos 7 dias"
-      icone={<CalendarDays />}
-      contagem={total || undefined}
-      acoes={
-        <>
-          <span className="mr-1 text-xs text-muted-foreground tabular-nums">
+    <div>
+        <div className="mb-2 flex items-center gap-1.5">
+          <span className="mr-auto pl-1 text-xs text-muted-foreground tabular-nums">
             {dataCurta(hoje)} a {dataCurta(dias[6].data)}
           </span>
           {plano && (
@@ -75,9 +78,7 @@ export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: T
               </Button>
             </Dica>
           )}
-        </>
-      }
-    >
+        </div>
       <div data-slot="semana" className="overflow-x-auto rounded-xl border bg-card elevado">
         <div className="grid min-w-[620px] grid-cols-7 divide-x">
           {dias.map(({ data, itens }, i) => {
@@ -118,7 +119,7 @@ export function Semana({ hoje, tarefas, categorias }: { hoje: string; tarefas: T
           })}
         </div>
       </div>
-    </Secao>
+    </div>
   );
 }
 

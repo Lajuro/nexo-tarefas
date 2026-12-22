@@ -74,7 +74,11 @@ Na página da tarefa, categoria, status, prioridade, prazo, lembrete de voltar e
 
 O Nexo lembra você do que fazer:
 
-- **Tela Hoje**: abre com o que precisa de você (uma linha por tarefa, com os motivos dentro), depois o foco do dia, a semana e as tarefas paradas.
+- **Tela Hoje**: o seu dia numa lista só, e cada tarefa aparece uma vez (4.4).
+  - **Agora**: uma coisa a fazer, com o motivo e os passos da tarefa para marcar ali mesmo. **Agora não** passa para a seguinte.
+  - **Depois**: seus focos, reuniões e blocos da rotina, na ordem da hora. Foco sem horário mostra onde caberia, com um "~" na frente: clique na hora para reservar.
+  - **Se sobrar tempo**: o que pede atenção e não está no seu dia. O botão do alvo traz para hoje; o do relógio adia.
+  - No fim, numa linha: de olho, aguardando, bloqueadas e paradas, os próximos 7 dias e o que já foi feito hoje. Um clique abre.
 - **Planejar o dia**: abre sozinho na primeira visita do dia (dá para desligar) e pela tecla `D`. Mostra o que ficou para trás e você escolhe os focos.
 - **Foco de hoje**: marca as tarefas em que você vai trabalhar no dia. No dia seguinte, elas deixam de ser foco sozinhas.
 - **Lembrar de voltar em**: uma data para a tarefa voltar a aparecer. Dá para definir no formulário, na página da tarefa ou no menu da tarefa.
@@ -276,7 +280,7 @@ Os quatro funcionam do mesmo jeito, sem API: o Nexo monta o prompt, você cola n
   - as **perguntas** com destinatário vão para "para falar com" a pessoa;
   - e tudo fica num registro da linha do tempo ("Destravar: ..."), com o que você escreveu.
 - **Limpar com o Copilot** (em **Pendências**, no painel Pendências da tarefa e no botão Copilot). Ele lê os passos em aberto com o histórico de cada tarefa e propõe: **juntar** os que são o mesmo, **reescrever** os vagos (você ajusta o texto na prévia), o que **parece já feito** e o que dá para **descartar**. Juntar e reescrever vêm marcados; concluir e descartar, você decide. Um Desfazer volta tudo.
-- **Planejar a semana** (na tela Hoje, bloco **Semana**). O prompt leva os dias de trabalho com os compromissos da rotina e as tarefas abertas com prazo e prioridade. A resposta é um foco por dia: em que tarefa mexer, o que fazer nela e por quê. Na prévia dá para trocar o dia de cada uma. Ao aplicar, cada tarefa vira o foco do dia dela, e a tela Hoje mostra o plano nos dias seguintes. **Ver o plano** tem o texto para copiar.
+- **Planejar a semana** (na tela Hoje, em **7 dias**). O prompt leva os dias de trabalho com os compromissos da rotina e as tarefas abertas com prazo e prioridade. A resposta é um foco por dia: em que tarefa mexer, o que fazer nela e por quê. Na prévia dá para trocar o dia de cada uma. Ao aplicar, cada tarefa vira o foco do dia dela, e a tela Hoje mostra o plano nos dias seguintes. **Ver o plano** tem o texto para copiar.
 - **Quebrar em tarefas menores** (na tarefa, botão **Copilot**). Para a tarefa que ficou grande demais: o Copilot propõe de 2 a 8 tarefas, a ordem entre elas e o "como fazer" de cada uma. Ao criar, os passos em aberto que pertencem a cada parte **mudam de tarefa** (não ficam repetidos), e a original continua existindo, esperando as menores, com os links para elas na linha do tempo.
 - **Passo ou checklist, de novo.** Passo é o que foi combinado com alguém: tem dono e prazo, aparece em Pendências. Checklist são as etapas que você mesmo segue para fazer a tarefa. O Destravar preenche os dois, cada coisa no seu lugar.
 - A paleta (`Ctrl K`) abre os quatro: procure por "semana", "limpar", "seguir" ou "quebrar".
@@ -581,7 +585,7 @@ Abra **Personalizar** (o botão ao lado de Configurações, no pé do menu, ou o
 - **Tons neutros**: os fundos, as bordas e o texto podem ser frios (como sempre foram), cinza, quentes ou puxados de leve para a sua cor.
 - **Escuro profundo**: fundos quase pretos, com mais contraste, para ambiente escuro.
 - **Fundo em grade**, além de liso, aurora e pontilhado.
-- **Tela Hoje sob medida**: o botão ao lado de "Planejar o dia" abre as opções. Ponha seu nome na saudação, esconda os blocos que você não usa, mude a ordem dos painéis da direita e escolha se o foco ou "Precisa de você" vem primeiro.
+- **Tela Hoje sob medida**: o botão ao lado de "Planejar o dia" abre as opções. Ponha seu nome na saudação, esconda os blocos que você não usa e mude a ordem dos painéis da direita e das listas do fim.
 - **Levar para outro computador**: no fim da aba Aparência, "Copiar código" guarda a personalização inteira num texto. No outro computador (ou em outro navegador), "Colar código..." aplica tudo.
 
 ## 3.12: mais fácil de bater o olho
@@ -674,7 +678,7 @@ Além das tarefas, o dia tem uma rotina. Na tela **Rotina** (`G` depois `O`), re
 **O dia cabe?** (4.3)
 
 - **Diga quanto tempo leva**: em cada passo seu há um cronômetro. Clique e escolha 15 min, 30 min, 1h, 2h, 4h ou digite outro. É opcional.
-- **Quanto dar a cada foco hoje**: no Foco de hoje e no Planejar o dia, cada tarefa mostra o tempo que ela vai tomar. Sem você dizer, o Nexo soma os passos com tamanho ou supõe 1h, sempre com "~" na frente.
+- **Quanto dar a cada foco hoje**: na tela Hoje e no Planejar o dia, cada tarefa mostra o tempo que ela vai tomar. Sem você dizer, o Nexo soma os passos com tamanho ou supõe 1h, sempre com "~" na frente.
 - **A barra do dia** compara isso com o que resta do expediente, já sem a pausa e os compromissos: **Cabe**, **Cabe justo** ou **Não cabe**. Quando não cabe, ela diz qual tarefa deixar para depois resolve.
 - **Reservar horários** põe os focos nos horários vagos da Rotina de uma vez. Dá para desfazer.
 

@@ -225,15 +225,20 @@ export function AvisosDaJornada() {
 // Cartão da tela Hoje
 // =====================================================================
 
-export function CartaoDaRotina() {
+/** `soPonto`: a tela já mostra os blocos do dia (a lista da tela Hoje, 4.4), e o cartão fica com a jornada. */
+export function CartaoDaRotina({ soPonto }: { soPonto?: boolean }) {
   const r = useRotinaDeHoje();
   const { atual, restante, proximo, emQuanto } = r;
   return (
-    <Painel titulo="Rotina de hoje" icone={<CalendarClock />} acoes={<Button asChild variant="ghost" size="sm"><Link href="/rotina">Abrir <ArrowRight /></Link></Button>}>
+    <Painel titulo={soPonto ? "Ponto de hoje" : "Rotina de hoje"} icone={<CalendarClock />} acoes={<Button asChild variant="ghost" size="sm"><Link href="/rotina">{soPonto ? "Rotina" : "Abrir"} <ArrowRight /></Link></Button>}>
       <div data-slot="cartao-da-rotina" className="flex flex-col gap-2">
-        {atual && <LinhaDoBloco rotulo="Agora" bloco={atual} detalhe={`faltam ${duracao(restante)}`} />}
-        {proximo && <LinhaDoBloco rotulo={atual ? "Depois" : "Próximo bloco"} bloco={proximo} detalhe={`às ${proximo.inicio}${atual ? "" : ` · em ${duracao(emQuanto)}`}`} />}
-        {!atual && !proximo && <p className="px-0.5 text-xs leading-snug text-muted-foreground">{r.blocos.length ? "O plano de hoje acabou." : "Nenhum bloco planejado para hoje."}</p>}
+        {!soPonto && (
+          <>
+            {atual && <LinhaDoBloco rotulo="Agora" bloco={atual} detalhe={`faltam ${duracao(restante)}`} />}
+            {proximo && <LinhaDoBloco rotulo={atual ? "Depois" : "Próximo bloco"} bloco={proximo} detalhe={`às ${proximo.inicio}${atual ? "" : ` · em ${duracao(emQuanto)}`}`} />}
+            {!atual && !proximo && <p className="px-0.5 text-xs leading-snug text-muted-foreground">{r.blocos.length ? "O plano de hoje acabou." : "Nenhum bloco planejado para hoje."}</p>}
+          </>
+        )}
         <p data-slot="cartao-da-rotina-ponto" className="px-0.5 text-xs text-muted-foreground tabular-nums">{textoDoPonto(r)}</p>
         <div className="flex flex-wrap gap-2 empty:hidden"><AcoesDoPonto compacto /></div>
         <FaltaLancar dias={r.semLancar} />

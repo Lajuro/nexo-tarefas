@@ -1,36 +1,39 @@
 "use client";
 
-// Tela "Hoje": o lugar onde o dia começa. Mostra o foco escolhido, o que precisa de atenção,
-// a semana que vem pela frente e o que já andou, sem precisar abrir tarefa por tarefa.
+// Tela "Hoje": o dia numa lista só (4.4). Agora, Depois e Se sobrar tempo são uma sequência (lib/lista-do-dia.ts), e cada
+// tarefa aparece uma vez, no primeiro lugar que a pede. O resto fica recolhido numa linha, no fim.
 
-import { type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 import { motion } from "motion/react";
-import { Ban, ClipboardCopy, Hourglass, MoonStar, Plus, SlidersHorizontal, Sunrise } from "lucide-react";
+import { Ban, CalendarDays, CircleCheckBig, ClipboardCopy, Eye, Hourglass, ListOrdered, MoonStar, Plus, SlidersHorizontal, Sunrise } from "lucide-react";
 import { CartaoDaRotina } from "@/components/jornada/Ferramenta";
 import { useNexo } from "@/components/Provider";
 import { abrirFecharDia, abrirNovaTarefa, abrirPlanejarDia } from "@/components/Shell";
-import { useLembretes } from "@/components/useLembretes";
-import { Pagina, Vazio, copiarTexto } from "@/components/comum";
+import { Pagina, Secao, Vazio, copiarTexto } from "@/components/comum";
 import { Dica } from "@/components/ui/popover";
 import { dailyDaManha } from "@/lib/fechamento";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/diversos";
 import { CapturaRapida } from "@/components/hoje/CapturaRapida";
-import { FocoHoje } from "@/components/hoje/FocoHoje";
+import { Depois } from "@/components/hoje/Depois";
+import { AdicionarFoco, DetalheDeAgora, SemFoco, useFocar } from "@/components/hoje/FocoHoje";
 import { AguardandoRetorno, BloqueadasEParadas, ProgressoDoDia } from "@/components/hoje/Laterais";
-import { PrecisaDeVoce } from "@/components/hoje/PrecisaDeVoce";
+import { ParaFicarDeOlho, SeSobrarTempo } from "@/components/hoje/SeSobrarTempo";
+import { FeitoHoje, type ParteDoResto, Resto } from "@/components/hoje/Resto";
 import { PrimeirosPassos, usePrimeirosPassos } from "@/components/hoje/PrimeirosPassos";
 import { BlocoDoAgente, temOQueMostrar, useCaixaDoAgente } from "@/components/agente/CaixaDoAgente";
 import { FAIXA_DO_HORIZONTE, Horizonte } from "@/components/hoje/Horizonte";
 import { useCeu } from "@/components/hoje/ceu";
 import { ProximaAcao } from "@/components/hoje/ProximaAcao";
-import { ReunioesDeHoje, useReunioesDeHoje } from "@/components/hoje/ReunioesDeHoje";
-import { Semana } from "@/components/hoje/Semana";
+import { Participantes, Pauta } from "@/components/hoje/ReunioesDeHoje";
+import { Semana, quantosNaSemana } from "@/components/hoje/Semana";
+import { useListaDoDia } from "@/components/hoje/useListaDoDia";
 import { dataLonga, useAgora } from "@/components/hoje/apoio";
-import { itemLista, lista } from "@/lib/animacoes";
-import { resumoDoDia, saudacao } from "@/lib/lembretes";
+import { itemLista, lista as cascata } from "@/lib/animacoes";
+import { emHora, tarefaDaReuniao } from "@/lib/jornada";
+import { resumoDoDia, saudacao, sugestoesDeFoco } from "@/lib/lembretes";
 import { abrirPersonalizar } from "@/lib/moldura";
-import { type BlocoHoje, type LateralHoje, useTelaHoje } from "@/lib/tela-hoje";
+import { type BlocoHoje, LINHAS_HOJE, useTelaHoje } from "@/lib/tela-hoje";
 import { hojeISO } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
@@ -42,15 +45,15 @@ export default function Hoje() {
   const { dados, toast } = useNexo();
   const agora = useAgora();
   const hoje = hojeISO();
-  const lembretesDoDia = useLembretes();
   // A tela do jeito do usuário (Personalizar > Hoje): o que aparece, em que ordem e o nome na saudação.
   const { telaHoje } = useTelaHoje();
   const mostra = (id: BlocoHoje) => !telaHoje.ocultos.includes(id);
-  // As reuniões marcadas na rotina de hoje (3.21): o bloco só existe em dia que tem reunião.
-  const reunioes = useReunioesDeHoje();
+  // esconder um bloco nunca esconde uma tarefa: o que estaria nele volta para a lista de baixo
+  const lista = useListaDoDia({ semTopo: !mostra("proxima"), semDepois: !mostra("foco") });
+  const { agora: acao, carga } = lista;
+  const { focar } = useFocar();
   // Primeiros passos (3.22): só para quem passou pelas boas-vindas, e só enquanto falta algum.
   const primeiros = usePrimeirosPassos();
-  const temReunioes = mostra("reunioes") && reunioes.length > 0;
   // A caixa do agente e o que ele fez hoje (3.45): o bloco só existe quando há algo.
   const agente = useCaixaDoAgente();
   const temAgente = mostra("agente") && temOQueMostrar(agente.caixa);
@@ -65,13 +68,13 @@ export default function Hoje() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const resumo = useMemo(() => resumoDoDia(tarefas), [tarefas, hoje]);
 
-  // Conta por tarefa (uma tarefa atrasada, com passo vencido e sem retorno é uma coisa só): é o mesmo
-  // número do sino e do menu.
-  const { pedemAtencao } = lembretesDoDia;
-  const aVistaEmPrecisa = useMemo(() => lembretesDoDia.grupos.filter((g) => g.gravidade !== "info" && g.tarefaId).map((g) => g.tarefaId), [lembretesDoDia.grupos]);
-  const temCritico = lembretesDoDia.criticos > 0;
-  const fraseDoDia =
-    pedemAtencao === 0 ? "Tudo em dia" : pedemAtencao === 1 ? "1 tarefa pede sua atenção hoje" : `${pedemAtencao} tarefas pedem sua atenção hoje`;
+  // A frase do topo fala do dia (4.4): quantas coisas há pela frente e até quando. O que pede atenção tem o número no
+  // menu e no sino.
+  const ate = carga.janela && carga.janela.ate <= 1440 ? `, até as ${emHora(carga.janela.ate % 1440)}` : "";
+  const andou = lista.feito.length > 0;
+  const fraseDoDia = lista.pelaFrente > 0
+    ? `${lista.pelaFrente === 1 ? "1 coisa" : `${lista.pelaFrente} coisas`} pela frente${ate}`
+    : andou ? "Nada mais marcado para hoje" : "O dia ainda está em aberto";
 
   const copiarDaily = async () => {
     if (await copiarTexto(dailyDaManha({ tarefas }, hoje))) toast("Daily copiada: o que você fez no último dia, o que vai fazer hoje e os impedimentos.");
@@ -124,21 +127,40 @@ export default function Hoje() {
     );
   }
 
-  // Coluna principal: no automático, o que está estourando vem antes do que foi escolhido; com tudo em dia, o foco sobe.
-  const precisaPrimeiro = telaHoje.primeiro === "auto" ? pedemAtencao > 0 : telaHoje.primeiro === "precisa";
-  const principais = (precisaPrimeiro ? (["precisa", "foco"] as const) : (["foco", "precisa"] as const)).filter(mostra);
-  const paineis: Record<LateralHoje, { largo: boolean; conteudo: ReactNode }> = {
-    rotina: { largo: true, conteudo: <CartaoDaRotina /> },
-    progresso: { largo: true, conteudo: <ProgressoDoDia resumo={resumo} /> },
-    aguardando: { largo: false, conteudo: <AguardandoRetorno tarefas={resumo.aguardando} icone={<Hourglass />} /> },
-    bloqueadas: { largo: false, conteudo: <BloqueadasEParadas bloqueadas={resumo.bloqueadas} paradas={resumo.paradas} icone={<Ban />} /> },
+  const sugestoes = sugestoesDeFoco(tarefas, 8).filter((x) => !carga.focos.some((f) => f.tarefa.id === x.tarefa.id) && x.tarefa.id !== acao?.tarefaId);
+  const convidar = carga.focos.length === 0 && acao?.tipo !== "planejar";
+
+  // embaixo da próxima ação: a tarefa de que ela fala (se é foco ou bloco de agora) ou a reunião, com o que dá para fazer ali
+  const tarefaDeAgora = acao?.tarefaId ? tarefas.find((t) => t.id === acao.tarefaId) : undefined;
+  const blocoDeAgora = acao?.blocoId ? lista.blocos.find((b) => b.id === acao.blocoId) : undefined;
+  const focoDeAgora = carga.focos.find((f) => f.tarefa.id === acao?.tarefaId);
+  const passoDito = [acao?.comando, acao?.outro?.comando].find((c) => c?.tipo === "concluir_passo");
+  const detalhe = blocoDeAgora?.reuniao ? (
+    (blocoDeAgora.reuniao.participantes.length > 0 || tarefaDaReuniao(blocoDeAgora)) && (
+      <div className="flex flex-wrap items-center gap-2">
+        <Participantes gente={blocoDeAgora.reuniao.participantes} className="mr-auto" />
+        {tarefaDeAgora && <Pauta tarefa={tarefaDeAgora} participantes={blocoDeAgora.reuniao.participantes} />}
+      </div>
+    )
+  ) : tarefaDeAgora && acao && acao.tipo !== "cobrar" && acao.tipo !== "sugestao" ? (
+    <DetalheDeAgora key={tarefaDeAgora.id} tarefa={tarefaDeAgora} foco={focoDeAgora} grupo={lista.grupos.find((g) => g.tarefaId === tarefaDeAgora.id)} jaDito={passoDito?.tipo === "concluir_passo" ? passoDito.passoId : undefined} />
+  ) : null;
+
+  // O resto, numa linha. As duas listas seguem a ordem que o usuário deu; "de olho" e "feito hoje" só existem com algo dentro.
+  const doResto: Record<(typeof LINHAS_HOJE)[number], ParteDoResto> = {
+    aguardando: { id: "aguardando", nome: "Aguardando", icone: Hourglass, contagem: resumo.aguardando.length, conteudo: () => <AguardandoRetorno tarefas={resumo.aguardando} /> },
+    bloqueadas: { id: "bloqueadas", nome: "Bloqueadas e paradas", icone: Ban, contagem: resumo.bloqueadas.length + resumo.paradas.length, conteudo: () => <BloqueadasEParadas bloqueadas={resumo.bloqueadas} paradas={resumo.paradas} /> },
   };
-  const laterais = telaHoje.laterais.filter(mostra);
-  // As reuniões de hoje abrem a coluna da direita, acima dos painéis que o usuário ordena: ficam à vista sem
-  // empurrar "Precisa de você" para baixo.
-  const temColunaDireita = laterais.length > 0 || temReunioes;
-  const duasColunas = principais.length > 0 && temColunaDireita;
-  const nadaAVista = principais.length === 0 && !temColunaDireita && !mostra("captura") && !mostra("semana") && !mostra("proxima") && !temAgente;
+  const resto: ParteDoResto[] = [
+    ...(mostra("precisa") && lista.deOlho.length ? [{ id: "de-olho", nome: "De olho", icone: Eye, contagem: lista.deOlho.length, conteudo: () => <ParaFicarDeOlho grupos={lista.deOlho} /> }] : []),
+    ...telaHoje.laterais.filter((l): l is (typeof LINHAS_HOJE)[number] => (LINHAS_HOJE as readonly string[]).includes(l) && mostra(l)).map((l) => doResto[l]),
+    ...(mostra("semana") ? [{ id: "semana", nome: "7 dias", icone: CalendarDays, contagem: quantosNaSemana(tarefas, hoje), conteudo: () => <Semana hoje={hoje} tarefas={tarefas} categorias={categorias} /> }] : []),
+    ...(lista.feito.length ? [{ id: "feito", nome: "Feito hoje", icone: CircleCheckBig, contagem: lista.feito.length, conteudo: () => <FeitoHoje itens={lista.feito} /> }] : []),
+  ];
+
+  const laterais = telaHoje.laterais.filter((l): l is "rotina" | "progresso" => (l === "rotina" || l === "progresso") && mostra(l));
+  const temPrincipal = mostra("proxima") || mostra("foco") || mostra("precisa") || mostra("captura") || resto.length > 0 || temAgente || primeiros.visivel;
+  const duasColunas = temPrincipal && laterais.length > 0;
 
   return (
     <Pagina
@@ -147,11 +169,8 @@ export default function Hoje() {
         <span className="inline-flex max-w-full items-center gap-2">
           <span className="truncate">{dataLonga(hoje)}</span>
           <span aria-hidden className="text-muted-foreground/80">·</span>
-          <span data-slot="frase-do-dia" className={cn("inline-flex shrink-0 items-center gap-1.5 font-medium", pedemAtencao ? "text-foreground" : "text-sucesso")}>
-            <span
-              aria-hidden
-              className={cn("size-1.5 rounded-full", pedemAtencao === 0 ? "bg-sucesso" : temCritico ? "animate-pulso-suave bg-destructive" : "bg-alerta")}
-            />
+          <span data-slot="frase-do-dia" data-pela-frente={lista.pelaFrente} className="inline-flex shrink-0 items-center gap-1.5 font-medium tabular-nums">
+            <span aria-hidden className={cn("size-1.5 rounded-full", lista.pelaFrente > 0 ? "bg-primary" : andou ? "bg-sucesso" : "bg-muted-foreground/50")} />
             {fraseDoDia}
           </span>
         </span>
@@ -159,76 +178,49 @@ export default function Hoje() {
       acoes={acoes}
       ceu={ceu}
     >
-      <motion.div data-slot="hoje" variants={lista} initial="escondido" animate="visivel" className="@container flex flex-col gap-4">
-        {/* uma coisa a fazer agora, com o motivo: é por onde o dia anda (3.21) */}
-        {mostra("proxima") && (
-          <motion.div variants={itemLista} data-bloco="proxima">
-            {/* o lembrete do que "Precisa de você" já mostra logo abaixo não se repete em "Depois disso" (3.28) */}
-            <ProximaAcao jaAVista={mostra("precisa") ? aVistaEmPrecisa : undefined} />
-          </motion.div>
-        )}
-
-        {temAgente && agente.caixa && (
-          <motion.div variants={itemLista} data-bloco="agente">
-            <BlocoDoAgente caixa={agente.caixa} ocupado={agente.ocupado} resolver={agente.resolver} desfazer={(id) => void agente.desfazer(id)} />
-          </motion.div>
-        )}
-
-        {primeiros.visivel && (
-          <motion.div variants={itemLista} data-bloco="primeiros-passos">
-            <PrimeirosPassos />
-          </motion.div>
-        )}
-
-        {mostra("captura") && (
-          <motion.div variants={itemLista} data-bloco="captura">
-            <CapturaRapida />
-          </motion.div>
-        )}
-
-        {nadaAVista && (
+      <motion.div data-slot="hoje" variants={cascata} initial="escondido" animate="visivel" className="@container">
+        {!temPrincipal && !laterais.length && (
           <Vazio titulo="Você escondeu todos os blocos desta tela" icone={<SlidersHorizontal />}>
             <p>Escolha o que quer ver aqui em Personalizar. Nada foi apagado: são só os blocos da tela.</p>
             <Button variant="outline" onClick={() => abrirPersonalizar("hoje")}>Escolher o que aparece</Button>
           </Vazio>
         )}
-
-        {(principais.length > 0 || temColunaDireita) && (
-          <div className={cn("mt-2 grid gap-x-6 gap-y-8", duasColunas && "@5xl:grid-cols-[minmax(0,1fr)_20rem]")}>
-            {principais.length > 0 && (
-              <div className="flex min-w-0 flex-col gap-8">
-                {principais.map((id) => (
-                  <motion.div key={id} variants={itemLista} data-bloco={id}>
-                    {id === "precisa" ? <PrecisaDeVoce {...lembretesDoDia} /> : <FocoHoje focos={resumo.focos} tarefas={tarefas} categorias={categorias} />}
-                  </motion.div>
-                ))}
-              </div>
-            )}
-
-            {temColunaDireita && (
-              // Sem a coluna principal, os painéis ocupam a largura toda, lado a lado.
-              <aside className={cn("grid min-w-0 content-start items-start gap-4 @xl:grid-cols-2", duasColunas ? "@5xl:grid-cols-1" : "@5xl:grid-cols-3")}>
-                {temReunioes && (
-                  <motion.div variants={itemLista} data-bloco="reunioes" className={cn("min-w-0", duasColunas && "@xl:col-span-2 @5xl:col-span-1")}>
-                    <ReunioesDeHoje reunioes={reunioes} />
-                  </motion.div>
-                )}
-                {laterais.map((id) => (
-                  <motion.div key={id} variants={itemLista} data-bloco={id}
-                    className={cn("min-w-0", paineis[id].largo && duasColunas && "@xl:col-span-2 @5xl:col-span-1")}>
-                    {paineis[id].conteudo}
-                  </motion.div>
-                ))}
-              </aside>
-            )}
-          </div>
-        )}
-
-        {mostra("semana") && (
-          <motion.div variants={itemLista} className="mt-4" data-bloco="semana">
-            <Semana hoje={hoje} tarefas={tarefas} categorias={categorias} />
-          </motion.div>
-        )}
+        <div className={cn("grid items-start gap-x-6 gap-y-6", duasColunas && "@5xl:grid-cols-[minmax(0,1fr)_19rem]")}>
+          {temPrincipal && (
+            <div className="@container/lista flex min-w-0 flex-col gap-6">
+              {/* uma coisa a fazer agora, com o motivo: é por onde o dia anda (3.21) */}
+              {mostra("proxima") && (
+                <motion.div variants={itemLista} data-bloco="proxima"><ProximaAcao naLista>{detalhe}</ProximaAcao></motion.div>
+              )}
+              {temAgente && agente.caixa && (
+                <motion.div variants={itemLista} data-bloco="agente">
+                  <BlocoDoAgente caixa={agente.caixa} ocupado={agente.ocupado} resolver={agente.resolver} desfazer={(id) => void agente.desfazer(id)} />
+                </motion.div>
+              )}
+              {primeiros.visivel && <motion.div variants={itemLista} data-bloco="primeiros-passos"><PrimeirosPassos /></motion.div>}
+              {mostra("foco") && (
+                <motion.div variants={itemLista} data-bloco="foco">
+                  <Secao titulo={mostra("proxima") ? "Depois" : "Hoje"} icone={<ListOrdered />}
+                    acoes={!convidar && sugestoes.length > 0 ? <AdicionarFoco sugestoes={sugestoes.slice(0, 5)} focar={focar} /> : undefined}>
+                    <Depois linhas={lista.depois} carga={carga} semFoco={convidar ? <SemFoco sugestoes={sugestoes.slice(0, 5)} focar={focar} semAbertas={resumo.totalAbertas === 0} /> : undefined} />
+                  </Secao>
+                </motion.div>
+              )}
+              {mostra("captura") && <motion.div variants={itemLista} data-bloco="captura" className={mostra("foco") ? "-mt-3" : undefined}><CapturaRapida /></motion.div>}
+              {mostra("precisa") && <motion.div variants={itemLista} data-bloco="precisa"><SeSobrarTempo lista={lista} carga={carga} /></motion.div>}
+              {resto.length > 0 && <motion.div variants={itemLista}><Resto partes={resto} /></motion.div>}
+            </div>
+          )}
+          {laterais.length > 0 && (
+            <aside className="grid min-w-0 content-start items-start gap-4 @2xl:grid-cols-2 @5xl:grid-cols-1">
+              {laterais.map((id) => (
+                <motion.div key={id} variants={itemLista} data-bloco={id} className="min-w-0">
+                  {id === "rotina" ? <CartaoDaRotina soPonto={mostra("foco")} /> : <ProgressoDoDia resumo={resumo} />}
+                </motion.div>
+              ))}
+            </aside>
+          )}
+        </div>
       </motion.div>
     </Pagina>
   );

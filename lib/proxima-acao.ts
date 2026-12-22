@@ -64,6 +64,10 @@ export interface Acao {
   motivo: string;
   tarefaId?: string;
   tarefaTitulo?: string;
+  /** O bloco da rotina de que a ação fala (reunião ou bloco de agora): a lista do dia não o repete (4.4). */
+  blocoId?: string;
+  /** O trecho do motivo que diz com quem é a reunião: a tela que mostra as fichas das pessoas o tira. */
+  gente?: string;
   comando: Comando;
   /** O texto do botão principal. */
   rotulo: string;
@@ -87,12 +91,6 @@ export interface EntradaDaProximaAcao {
   planejouHoje: boolean;
   /** Chaves das ações que o usuário dispensou hoje com "Agora não". */
   dispensadas?: readonly string[];
-  /**
-   * Tarefas que a tela já mostra logo abaixo (a lista "Precisa de você" da tela Hoje, 3.28): o lembrete delas
-   * (crítico ou atenção) fica fora de "depois", para o mesmo aviso não aparecer duas vezes seguidas. A próxima
-   * ação em si continua valendo, e um passo ou uma sugestão da mesma tarefa também.
-   */
-  jaAVista?: readonly string[];
 }
 
 export const MAX_DEPOIS = 3;
@@ -126,20 +124,21 @@ const haDias = (n: number) => (n === 1 ? "há 1 dia" : `há ${n} dias`);
 /**
  * Quem vale cobrar nesta tarefa agora: o passo mais atrasado de outra pessoa ou a espera há mais tempo sem retorno.
  * null quando não há ninguém devendo, ou quando todos foram cobrados há pouco.
+ * `venceHoje`: vale também o passo que vence hoje (a linha da tarefa na tela Hoje; a próxima ação só cobra o atrasado).
  */
-export function cobrancaDaTarefa(t: Tarefa): Acao | null {
+export function cobrancaDaTarefa(t: Tarefa, { venceHoje = false }: { venceHoje?: boolean } = {}): Acao | null {
   const montar = (chave: string, quem: string, motivo: string, alvo: AlvoDaCobranca): Acao => ({
     chave: `cobrar:${chave}`, tipo: "cobrar", titulo: quem ? `Cobrar ${quem}` : "Cobrar o retorno", motivo, tarefaId: t.id, tarefaTitulo: t.titulo,
     comando: { tipo: "cobrar", tarefaId: t.id, ...alvo }, rotulo: "Copiar mensagem", outro: { comando: { tipo: "cobrei", tarefaId: t.id, ...alvo }, rotulo: "Já cobrei" },
   });
   const atraso = (p: Passo) => -(diasAte(p.prazo) ?? 0);
   const passo = t.registros
-    .flatMap((registro) => registro.proximosPassos.filter((p) => !p.feito && !passoEhMeu(p) && atraso(p) > 0).map((p) => ({ registro, p })))
+    .flatMap((registro) => registro.proximosPassos.filter((p) => !p.feito && !passoEhMeu(p) && !!p.prazo && atraso(p) >= (venceHoje ? 0 : 1)).map((p) => ({ registro, p })))
     .filter(({ p }) => !p.cobradoEm || -(diasAte(p.cobradoEm) ?? 0) >= DIAS_ENTRE_COBRANCAS)
     .sort((a, b) => atraso(b.p) - atraso(a.p))[0];
   if (passo) {
     const texto = passo.p.texto.trim().replace(/[.!?;:]+$/, "");
-    return montar(passo.p.id, passo.p.responsavel!.trim(), `“${texto}” está atrasado ${haDias(atraso(passo.p))}, em “${t.titulo}”.`, { registroId: passo.registro.id, passoId: passo.p.id });
+    return montar(passo.p.id, passo.p.responsavel!.trim(), `“${texto}” ${atraso(passo.p) ? `está atrasado ${haDias(atraso(passo.p))}` : "vence hoje"}, em “${t.titulo}”.`, { registroId: passo.registro.id, passoId: passo.p.id });
   }
   const espera = esperasAtivas(t).filter((x) => diasDaEspera(x) >= DIAS_ENTRE_COBRANCAS).sort((a, b) => diasDaEspera(b) - diasDaEspera(a))[0];
   if (!espera) return null;
@@ -181,6 +180,8 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
       motivo: agora ? `Começou às ${r.bloco.inicio} e vai até as ${r.bloco.fim}${gente}.` : `Começa em ${r.emQuanto} min, às ${r.bloco.inicio}${gente}.`,
       tarefaId: t?.id,
       tarefaTitulo: t?.titulo,
+      blocoId: r.bloco.id,
+      gente,
       comando: t ? { tipo: "reuniao", tarefaId: t.id, blocoId: r.bloco.id } : { tipo: "rotina" },
       rotulo: t ? (agora ? "Entrar no modo reunião" : "Ver a pauta") : "Abrir a rotina",
       outro: t ? { comando: abrir(t.id), rotulo: "Abrir a tarefa" } : undefined,
@@ -207,7 +208,7 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
       candidatas.push({
         chave: `bloco:${blocoAgora.id}`, tipo: "bloco", titulo: blocoAgora.titulo || t?.titulo || "Bloco da rotina",
         motivo: `É o bloco de agora na sua rotina, até as ${blocoAgora.fim} (faltam ${resta}).${passo ? ` Próximo passo: ${passo.passo.texto.trim().replace(/[.!?;:]+$/, "")}.` : ""}${esperam}`,
-        tarefaId: t?.id, tarefaTitulo: t?.titulo,
+        tarefaId: t?.id, tarefaTitulo: t?.titulo, blocoId: blocoAgora.id,
         // atividade (chamados, e-mails) não tem tela para abrir: o que dá para fazer com ela é dizer que foi feita (4.2)
         comando: t ? abrir(t.id) : { tipo: "desfecho", blocoId: blocoAgora.id, desfecho: "fiz" }, rotulo: t ? "Abrir a tarefa" : "Fiz",
         // o passo citado no motivo se conclui daqui, e por isso não volta em "Depois disso" (3.28)
@@ -330,12 +331,7 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
   // só dados de verdade: campo sem valor não vai (o resultado pode ir para uma preferência ou para um teste sem surpresa)
   const limpa = (a: Acao) => Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) as unknown as Acao;
   const validas = candidatas.filter((a) => !fora.has(a.chave)).map(limpa);
-  const aVista = new Set(e.jaAVista ?? []);
-  // só o lembrete repetido sai (crítico, atenção ou cobrança da mesma tarefa que está logo abaixo); um passo, uma sugestão
-  // ou o planejar dizem outra coisa e ficam
-  const repetida = (a: Acao) => (a.tipo === "critico" || a.tipo === "atencao" || a.tipo === "cobrar") && !!a.tarefaId && aVista.has(a.tarefaId);
-  const depois = validas.slice(1).filter((a) => !repetida(a)).slice(0, MAX_DEPOIS);
-  return { agora: validas[0] ?? null, depois, pausa };
+  return { agora: validas[0] ?? null, depois: validas.slice(1, 1 + MAX_DEPOIS), pausa };
 }
 
 /** A janela, em minutos, em que uma reunião conta como "em breve" (para a tela explicar o que vê). */

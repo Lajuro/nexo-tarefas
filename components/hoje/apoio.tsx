@@ -51,6 +51,8 @@ export const TOM_GRAVIDADE: Record<Gravidade, string> = {
   info: "bg-info/14 text-info",
 };
 
+export const PONTO_DA_GRAVIDADE: Record<Gravidade, string> = { critico: "bg-destructive", atencao: "bg-alerta", info: "bg-muted-foreground/50" };
+
 type TomMotivo = "perigo" | "alerta" | "info" | "default" | "secondary";
 
 /** Cor da etiqueta de cada motivo devolvido por sugestoesDeFoco(). */

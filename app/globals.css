@@ -1416,7 +1416,7 @@ body:has([data-slot="lateral"][data-arrastando]) {
   --tw-shadow: var(--sombra-cartao-alta);
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
-/* O bloco mais importante da tela (a Próxima ação): o cartão tingido da cor de destaque, que esmaece até o
+/* O bloco mais importante da tela (o "Agora" da tela Hoje): o cartão tingido da cor de destaque, que esmaece até o
    cartão comum antes da metade (o que fica à direita, como o selo de saúde do Panorama, está sobre o cartão puro).
    O texto continua nos tokens de sempre; o contraste foi medido no ponto mais tingido, com as dez cores. */
 @utility superficie-destaque {

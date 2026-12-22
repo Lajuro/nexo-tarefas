@@ -86,8 +86,10 @@ teste("mesmoArranjo: compara pelo que se vê (ordem efetiva e escondidos como co
   // a ordem das seções e dos painéis da Hoje importa
   assert.equal(P.mesmoArranjo(padrao, com({ moldura: { secoes: ["fixadas", "foco", "recentes", "assuntos"] } }), HREFS), false);
   assert.equal(P.mesmoArranjo(padrao, com({ hoje: { laterais: ["progresso", "rotina", "aguardando", "bloqueadas"] } }), HREFS), false);
-  for (const parte of [{ inicio: "/radar" }, { lateralRecolhida: true }, { moldura: { barraStatus: false } }, { moldura: { acompanharSeparado: true } }, { hoje: { primeiro: "foco" } }, { moldura: { titulosDeGrupo: false } }])
+  for (const parte of [{ inicio: "/radar" }, { lateralRecolhida: true }, { moldura: { barraStatus: false } }, { moldura: { acompanharSeparado: true } }, { hoje: { ocultos: ["semana"] } }, { moldura: { titulosDeGrupo: false } }])
     assert.equal(P.mesmoArranjo(padrao, com(parte), HREFS), false, JSON.stringify(parte));
+  // "o que vem primeiro" não muda mais nada na tela desde a 4.4, então não conta como diferença
+  assert.equal(P.mesmoArranjo(padrao, com({ hoje: { primeiro: "foco" } }), HREFS), true);
   // as visões por tela ficam de fora: trocar a lista para quadro não é mexer no perfil
   assert.equal(P.mesmoArranjo(padrao, com({ telas: { visaoTarefas: "quadro", soMeus: true } }), HREFS), true);
 });

@@ -55,7 +55,7 @@ export function primeirosPassos(
     },
     {
       id: "foco", titulo: "Escolher o foco de hoje", porque: "Poucas tarefas por dia: é assim que o app sabe o que vem primeiro.", feito: tarefas.some((t) => !!t.focoEm),
-      onde: { rota: "/", seletor: "[data-slot=foco-hoje]", titulo: "Foco de hoje", texto: "Escolha as tarefas em que vai trabalhar hoje. Amanhã elas deixam de ser foco sozinhas." },
+      onde: { rota: "/", seletor: "[data-slot=foco-hoje]", titulo: "Foco de hoje", texto: "O foco entra nesta lista, na hora em que cabe. Escolha as tarefas em que vai trabalhar hoje. Amanhã elas deixam de ser foco sozinhas." },
     },
     {
       id: "planejar", titulo: "Planejar o dia", porque: "Um ritual de um minuto: o que ficou para trás, o foco e pronto.", feito: extra.planejou,

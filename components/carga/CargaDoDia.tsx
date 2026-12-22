@@ -17,7 +17,7 @@ import { comFocoEm } from "@/lib/acoes";
 import { type CargaDoDia, cargaDoDia, encaixarFocos, fraseDaCarga } from "@/lib/carga-do-dia";
 import { comBloco, duracao } from "@/lib/jornada";
 import { proximoDiaComExpediente } from "@/lib/lancamentos";
-import { type Tarefa, dataRelativa } from "@/lib/tipos";
+import { type BlocoDaJornada, type Tarefa, dataRelativa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 /** A carga de um dia (hoje, sem dizer qual), recalculada a cada minuto. `focos`: a escolha ainda não gravada. */
@@ -35,13 +35,13 @@ export function useCargaDoDia(data?: string, focos?: readonly string[]): CargaDo
   );
 }
 
-/** Põe os focos (ou um só) nos horários vagos do dia, com um Desfazer para tudo. */
+/** Põe os focos (ou um só, ou horários já escolhidos) nos horários vagos do dia, com um Desfazer para tudo. */
 export function useReservarFocos() {
   const { jornada, salvarDias } = useJornada();
   const { toast } = useNexo();
   return useCallback(
-    async (carga: CargaDoDia, so?: string) => {
-      const { blocos, ficou } = encaixarFocos(carga, jornada, so);
+    async (carga: CargaDoDia, so?: string, prontos?: BlocoDaJornada[]) => {
+      const { blocos, ficou } = prontos ? { blocos: prontos, ficou: [] } : encaixarFocos(carga, jornada, so);
       if (!blocos.length) {
         toast("Não achei horário vago de pelo menos 15 minutos até o fim do dia.", "erro");
         return false;
@@ -94,9 +94,9 @@ function fatias(c: CargaDoDia) {
  * `aoDeixar` troca o que o botão "Deixar para amanhã" faz (no Planejar o dia, ele só desmarca).
  */
 export function BarraDaCarga({
-  carga: c, nomeDoDia, aoDeixar, reservar = true, moldura = true, className, children,
+  carga: c, nomeDoDia, aoDeixar, reservar = true, moldura = true, legenda = true, className, children,
 }: {
-  carga: CargaDoDia; /** Para um dia que não é hoje: "quarta-feira". */ nomeDoDia?: string; aoDeixar?: (t: Tarefa) => void; reservar?: boolean; moldura?: boolean; className?: string; children?: ReactNode;
+  carga: CargaDoDia; /** Para um dia que não é hoje: "quarta-feira". */ nomeDoDia?: string; aoDeixar?: (t: Tarefa) => void; reservar?: boolean; moldura?: boolean; /** Sem ela, os números ficam na frase e na dica de cada fatia. */ legenda?: boolean; className?: string; children?: ReactNode;
 }) {
   const reservarFocos = useReservarFocos();
   const deixarParaDepois = useDeixarParaDepois();
@@ -124,14 +124,14 @@ export function BarraDaCarga({
       </div>
       <BarraEmPartes rotulo="Como o dia está ocupado" partes={partes} className="mt-2.5 h-2" />
       {/* dentro de uma janela em tela baixa, a legenda cede o lugar para a lista: os números já estão na frase */}
-      <ul aria-hidden className={cn("mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground tabular-nums sem-selecao", !moldura && "[@media(max-height:820px)]:hidden")}>
+      {legenda && <ul aria-hidden className={cn("mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground tabular-nums sem-selecao", !moldura && "[@media(max-height:820px)]:hidden")}>
         {partes.map((p) => (
           <li key={p.chave} data-fatia={p.chave} className="inline-flex items-center gap-1.5">
             <span className={cn("size-2 shrink-0 rounded-full", p.classe)} />
             {p.nome} <span className={cn("font-medium", p.chave === "passa" ? "text-alerta" : "text-foreground")}>{duracao(p.valor)}</span>
           </li>
         ))}
-      </ul>
+      </ul>}
       {c.estado === "nao-cabe" && (
         <div data-slot="carga-saida" className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg bg-alerta/12 px-2.5 py-1.5 text-xs leading-snug">
           {deixar ? (

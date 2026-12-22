@@ -1,12 +1,12 @@
 "use client";
 
-// Próxima ação (3.21): o bloco do topo da tela Hoje, com UMA coisa a fazer, o motivo e um botão.
+// Próxima ação (3.21): UMA coisa a fazer, o motivo e um botão. É o "Agora" da tela Hoje (4.4) e o topo do Assistente.
 // A conta é de lib/proxima-acao.ts (pura). Aqui ficam o gancho que junta os dados vivos (tarefas, lembretes,
 // rotina de hoje), a execução do comando com o clique do usuário e o "Agora não".
 // O app nunca age sozinho: nada aqui muda dado sem um clique, e toda mudança tem Desfazer.
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo } from "react";
 import { motion } from "motion/react";
 import {
   AlarmClock, BellRing, CalendarClock, CircleCheck, Coffee, Footprints, Lightbulb, type LucideIcon, MessageSquareReply, MoonStar, Presentation, Sunrise, Target,
@@ -36,7 +36,7 @@ function dispensadasDe(x: unknown, hoje: string): string[] {
 }
 
 /** A próxima ação e o que vem depois, com os dados de agora. É a mesma conta na tela Hoje e no balão do Foco. */
-export function useProximaAcao(opcoes?: { jaAVista?: readonly string[] }) {
+export function useProximaAcao() {
   const { dados } = useNexo();
   const { grupos } = useLembretes();
   const r = useRotinaDeHoje();
@@ -46,9 +46,8 @@ export function useProximaAcao(opcoes?: { jaAVista?: readonly string[] }) {
   const tarefas = dados?.tarefas;
   const jornadaCumprida = r.conta.estado === "aberto" && r.conta.esperado > 0 && r.conta.falta === 0 && !r.conta.emPausa;
   const resultado = useMemo(
-    () => proximaAcao({ hoje: r.hoje, agoraMin: r.agora, tarefas: tarefas ?? [], blocos: r.blocos, grupos, jornadaCumprida, planejouHoje: rotina.ultimoPlanejamento === r.hoje, dispensadas, jaAVista: opcoes?.jaAVista }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [r.hoje, r.agora, tarefas, r.blocos, grupos, jornadaCumprida, rotina.ultimoPlanejamento, dispensadas, (opcoes?.jaAVista ?? []).join("|")],
+    () => proximaAcao({ hoje: r.hoje, agoraMin: r.agora, tarefas: tarefas ?? [], blocos: r.blocos, grupos, jornadaCumprida, planejouHoje: rotina.ultimoPlanejamento === r.hoje, dispensadas }),
+    [r.hoje, r.agora, tarefas, r.blocos, grupos, jornadaCumprida, rotina.ultimoPlanejamento, dispensadas],
   );
   const dispensar = useCallback((chave: string) => setBruto({ data: r.hoje, chaves: [...dispensadas, chave].slice(-MAX_DISPENSADAS) } satisfies Dispensadas), [setBruto, r.hoje, dispensadas]);
   const mostrarDeNovo = useCallback(() => setBruto(null), [setBruto]);
@@ -127,11 +126,11 @@ function FaixaDaPausa({ pausa, solta }: { pausa: PausaDeAgora; solta?: boolean }
 }
 
 /**
- * O bloco "Próxima ação" da tela Hoje. `jaAVista`: as tarefas que "Precisa de você" mostra logo abaixo, para o
- * lembrete delas não se repetir em "Depois disso".
+ * O bloco da próxima ação. Na tela Hoje ele é o "Agora" da lista do dia (`naLista`, 4.4): não traz o que vem depois,
+ * porque a lista vem logo abaixo, e recebe em `children` o que dá para fazer com a tarefa sem sair dali.
  */
-export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
-  const { agora, depois, pausa, dispensar, mostrarDeNovo, quantasDispensadas } = useProximaAcao({ jaAVista });
+export function ProximaAcao({ naLista, children }: { naLista?: boolean; children?: ReactNode }) {
+  const { agora, depois, pausa, dispensar, mostrarDeNovo, quantasDispensadas } = useProximaAcao();
   const executar = useExecutarComando();
   // os blocos que terminaram sem resposta (4.2): uma linha à parte, porque "como foi?" não é a próxima coisa a fazer
   const { hoje, semResposta } = useRotinaDeHoje();
@@ -152,7 +151,7 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
       <section data-slot="proxima-acao" data-vazio className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
         <CircleCheck className="size-4 shrink-0 text-sucesso" />
         <span className="min-w-0 flex-1">
-          {quantasDispensadas > 0 ? "Você dispensou as sugestões de agora. Nada foi alterado nas tarefas." : "Nada pedindo você agora. Escolha um foco ou anote o que surgir."}
+          {quantasDispensadas > 0 ? "Você dispensou as sugestões de agora. Nada foi alterado nas tarefas." : naLista ? "Nada pedindo você agora." : "Nada pedindo você agora. Escolha um foco ou anote o que surgir."}
         </span>
         {quantasDispensadas > 0 && <Button variant="outline" size="sm" data-slot="mostrar-sugestoes" onClick={mostrarDeNovo}>Mostrar de novo</Button>}
         <FaixaComoFoi data={hoje} blocos={semResposta} className="w-full border-t border-dashed pt-2.5 text-foreground" />
@@ -162,7 +161,7 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
 
   const v = VISUAL[agora.tipo];
   return (
-    <section data-slot="proxima-acao" data-tipo={agora.tipo} data-chave={agora.chave} data-pausa={pausa ? "sim" : undefined} aria-label="Próxima ação" className="rounded-xl border bg-card superficie-destaque">
+    <section data-slot="proxima-acao" data-tipo={agora.tipo} data-chave={agora.chave} data-pausa={pausa ? "sim" : undefined} aria-label={naLista ? "Agora" : "Próxima ação"} className="rounded-xl border bg-card superficie-destaque">
       {pausa && <FaixaDaPausa pausa={pausa} />}
       <FaixaComoFoi data={hoje} blocos={semResposta} className="border-b border-borda-cartao py-2 pr-3 pl-5" />
       {/* A ação nova entra com um deslize curto, mas a antiga sai NA HORA: com animação de saída, o botão velho
@@ -171,9 +170,9 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <span className={cn("inline-flex size-12 shrink-0 items-center justify-center self-start rounded-2xl [&_svg]:size-[22px]", v.tom)}><v.icone /></span>
             <div className="min-w-0 flex-1 basis-64">
-              <span className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase sem-selecao">{pausa ? "Quando voltar" : "Próxima ação"}</span>
+              <span className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase sem-selecao">{pausa ? "Quando voltar" : naLista ? "Agora" : "Próxima ação"}</span>
               <h2 data-slot="proxima-acao-titulo" className="mt-0.5 text-xl leading-tight titulo [overflow-wrap:anywhere]">{agora.titulo}</h2>
-              <p data-slot="proxima-acao-motivo" className="mt-1 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{agora.motivo}</p>
+              <p data-slot="proxima-acao-motivo" className="mt-1 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{naLista && agora.gente ? agora.motivo.replace(agora.gente, "") : agora.motivo}</p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button variant="ghost" data-slot="agora-nao" onClick={() => dispensar(agora.chave)}>Agora não</Button>
@@ -181,8 +180,9 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
               <Button size="lg" data-slot="proxima-acao-botao" data-comando={agora.comando.tipo} disabled={somenteLeitura && grava(agora.comando)} onClick={() => executar(agora.comando)}>{agora.rotulo}</Button>
             </div>
           </div>
+          {children && <div data-slot="detalhe-de-agora" className="mt-3 border-t border-borda-cartao pt-2.5 @lg/acao:ml-16">{children}</div>}
         </motion.div>
-      {depois.length > 0 && (
+      {!naLista && depois.length > 0 && (
         <div className="mx-2.5 border-t border-borda-cartao px-1 py-1.5">
           <p className="sr-only">Depois disso</p>
           <ul className="flex flex-col">

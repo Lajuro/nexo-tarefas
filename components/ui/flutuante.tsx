@@ -144,7 +144,8 @@ function Flutuante({
           data-slot="flutuante"
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.98 }}
+          // sumindo, a lista já não pega o clique: ele é de quem está embaixo dela
+          exit={{ opacity: 0, scale: 0.98, pointerEvents: "none", transition: { duration: 0.12, pointerEvents: { duration: 0 } } }}
           transition={{ duration: 0.12 }}
           // o Radix tira os cliques do resto da página enquanto uma janela está aberta (pointer-events: none no body)
           style={{ position: "fixed", pointerEvents: "auto" }}

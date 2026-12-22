@@ -500,6 +500,8 @@ async function main() {
     afirmar(!!t.esperando.cobradoEm, "a cobrança não ficou marcada");
     // na tela Hoje a linha mostra de quem se espera
     await pg.goto(B + "/");
+    // recolhida na linha do fim (4.4); o que se abre fica aberto nas próximas visitas
+    await pg.locator("[data-bloco=aguardando]").click();
     await pg.locator("[data-slot=linha-espera]", { hasText: "Marina" }).first().waitFor();
     await pg.goto(B + "/tarefas/" + idTarefa);
     await faixa.waitFor();
@@ -633,9 +635,10 @@ async function main() {
     await pg.locator("[data-slot=anotada]", { hasText: CAPTURA }).waitFor();
     afirmar((await dados()).tarefas.some((t) => t.titulo === CAPTURA), "captura não gravou");
   });
-  await etapa("focar tarefa aparece em Foco de hoje", async () => {
+  await etapa("focar tarefa põe a tarefa na lista do dia", async () => {
     await pg.locator("[data-slot=anotada]", { hasText: CAPTURA }).getByRole("button", { name: "Focar hoje" }).click();
-    await pg.locator("#foco-hoje", { hasText: CAPTURA }).waitFor();
+    // está na lista do dia (4.4): em Agora, se for a próxima ação, ou em Depois; uma vez só
+    await pg.locator("[data-slot=proxima-acao], #foco-hoje").filter({ hasText: CAPTURA }).first().waitFor();
     // 4.0: título de página em 28px (era 24px desde a 3.41) e o da seção em 17px, um degrau acima do painel (14px)
     afirmar((await pg.locator("[data-slot=pagina] h1").evaluate((h) => getComputedStyle(h).fontSize)) === "28px", "o título da tela não está em 28px");
     afirmar((await pg.locator("[data-slot=secao] h2").first().evaluate((h) => getComputedStyle(h).fontSize)) === "17px", "o título da seção não está em 17px");
@@ -2270,20 +2273,23 @@ async function main() {
     await painel.getByLabel("Seu nome na saudação").fill("  Ana  ");
     await pg.keyboard.press("Enter");
     await pg.locator("[data-slot=pagina] h1", { hasText: /, Ana$/ }).waitFor();
-    // esconder um bloco, mudar a ordem da coluna da direita e pôr o foco primeiro
+    // esconder um bloco e mudar a ordem da coluna da direita e das listas recolhidas
     afirmar((await blocos()).includes("semana"), "a semana devia aparecer por padrão");
-    await painel.getByRole("switch", { name: "Mostrar Próximos 7 dias" }).click();
+    await painel.getByRole("switch", { name: "Mostrar 7 dias" }).click();
     await pg.locator("[data-bloco=semana]").waitFor({ state: "detached" });
     await painel.getByRole("button", { name: /^Mover Progresso de hoje/ }).press("ArrowUp");
     await raiz(() => {
       const b = [...document.querySelectorAll("[data-slot=hoje] aside [data-bloco]")].map((e) => e.dataset.bloco);
       return b.indexOf("progresso") >= 0 && b.indexOf("progresso") < b.indexOf("rotina");
     });
-    await painel.getByRole("radio", { name: "Foco", exact: true }).click();
+    await painel.getByRole("button", { name: /^Mover Bloqueadas e paradas/ }).press("ArrowUp");
     await raiz(() => {
-      const b = [...document.querySelectorAll("[data-slot=hoje] [data-bloco]")].map((e) => e.dataset.bloco);
-      return b.indexOf("foco") >= 0 && b.indexOf("foco") < b.indexOf("precisa");
+      const b = [...document.querySelectorAll("[data-slot=resto-do-dia] [data-bloco]")].map((e) => e.dataset.bloco);
+      return b.indexOf("bloqueadas") >= 0 && b.indexOf("bloqueadas") < b.indexOf("aguardando");
     });
+    // a sequência da coluna principal é fixa
+    const ordemDoDia = (await blocos()).filter((b) => ["proxima", "foco", "captura", "precisa"].includes(b)).join();
+    afirmar(ordemDoDia === "proxima,foco,captura,precisa", "a lista do dia está fora de ordem: " + ordemDoDia);
     // tema pronto: troca cor, fundo, escuro profundo e o próprio tema de uma vez
     await painel.getByRole("radio", { name: "Aparência" }).click();
     afirmar((await painel.locator("[data-tema-pronto]").count()) >= 8, "faltam temas prontos");
@@ -3467,19 +3473,18 @@ async function main() {
       em("reunião em andamento como próxima ação");
       await p.locator("[data-slot=proxima-acao][data-tipo=reuniao_agora]").waitFor();
       afirmar((await titulo()) === "Reunião: Reunião 321", "a próxima ação não é a reunião em andamento: " + (await titulo()));
-      afirmar((await p.locator("[data-slot=proxima-acao-motivo]").innerText()).includes("Começou às 09:30 e vai até as 10:30, com Otto Teste e Zuleica Prado"), "o motivo da próxima ação não diz quando e com quem");
+      afirmar((await p.locator("[data-slot=proxima-acao-motivo]").innerText()).includes("Começou às 09:30 e vai até as 10:30.") && (await p.locator("[data-slot=proxima-acao] [data-slot=participantes-da-reuniao]").innerText()).includes("Zuleica Prado"), "a próxima ação não diz quando é a reunião e com quem");
       afirmar((await p.locator("[data-slot=proxima-acao-botao]").innerText()) === "Entrar no modo reunião", "o botão da reunião em andamento não é o de entrar");
       // o bloco fica no topo da tela, antes da captura
       const ordem = await p.evaluate(() => [...document.querySelectorAll("[data-slot=hoje] [data-bloco]")].map((e) => e.dataset.bloco));
-      afirmar(ordem[0] === "proxima" && ordem.includes("reunioes"), "a próxima ação não é o primeiro bloco da tela Hoje (ou faltaram as reuniões): " + ordem.join(","));
+      afirmar(ordem[0] === "proxima", "a próxima ação não é o primeiro bloco da tela Hoje: " + ordem.join(","));
 
-      // ---- reuniões de hoje: as duas, a pauta da que tem tarefa e o aviso da que não tem ----
+      // ---- reuniões de hoje: a de agora no topo, com a pauta; a outra na lista, com o aviso de que falta a tarefa ----
       em("reuniões de hoje e pauta");
-      const reunioes = p.locator("[data-bloco=reunioes] [data-slot=reuniao-de-hoje]");
-      afirmar((await reunioes.count()) === 2, "o bloco Reuniões de hoje não mostrou as duas reuniões");
-      afirmar((await reunioes.nth(0).getAttribute("data-momento")) === "agora" && (await reunioes.nth(1).getAttribute("data-momento")) === "depois", "o momento de cada reunião veio errado");
-      afirmar((await reunioes.nth(1).innerText()).includes("Sem tarefa"), "a reunião sem tarefa não avisou que falta ligar uma");
-      await reunioes.nth(0).locator("[data-slot=pauta-da-reuniao]").click();
+      const reunioes = p.locator("[data-bloco=foco] [data-slot=reuniao-de-hoje]");
+      afirmar((await reunioes.count()) === 1 && (await reunioes.first().getAttribute("data-momento")) === "depois", "a lista do dia devia ter só a reunião que ainda vem (a de agora está no topo)");
+      afirmar((await reunioes.first().innerText()).includes("Sem tarefa"), "a reunião sem tarefa não avisou que falta ligar uma");
+      await p.locator("[data-slot=proxima-acao] [data-slot=pauta-da-reuniao]").click();
       const pauta = p.locator("[data-slot=texto-da-pauta]");
       await pauta.getByText("Pauta: Tarefa da próxima ação 321").waitFor();
       afirmar((await pauta.innerText()).includes("- Passo 321 do foco"), "a pauta não trouxe o passo em aberto da tarefa");
@@ -3550,14 +3555,13 @@ async function main() {
       em("esconder os blocos em Personalizar");
       await p.locator("[data-acao=personalizar-hoje]").click();
       const painel = p.locator("[data-slot=personalizar]");
-      await painel.getByRole("switch", { name: "Mostrar Próxima ação" }).click();
+      await painel.getByRole("switch", { name: "Mostrar Agora" }).click();
       await p.locator("[data-bloco=proxima]").waitFor({ state: "detached" });
-      await painel.getByRole("switch", { name: "Mostrar Reuniões de hoje" }).click();
-      await p.locator("[data-bloco=reunioes]").waitFor({ state: "detached" });
-      await painel.getByRole("switch", { name: "Mostrar Próxima ação" }).click();
-      await painel.getByRole("switch", { name: "Mostrar Reuniões de hoje" }).click();
+      // esconder o topo não esconde a reunião: ela volta para a lista
+      await reunioes.nth(1).waitFor();
+      await painel.getByRole("switch", { name: "Mostrar Agora" }).click();
       await p.locator("[data-bloco=proxima]").waitFor();
-      await p.locator("[data-bloco=reunioes]").waitFor();
+      await reunioes.nth(1).waitFor({ state: "detached" });
       await painel.getByRole("button", { name: "Pronto" }).click();
       await painel.waitFor({ state: "detached" });
 
@@ -4797,6 +4801,7 @@ async function main() {
 
     // ---------- planejar a semana ----------
     await pg.goto(B + "/");
+    await pg.locator("[data-bloco=semana]").click();
     await pg.locator("[data-slot=planejar-semana-botao]").click();
     const js = janela("planejar-semana");
     // a semana que vem tem sempre os cinco dias de trabalho pela frente
@@ -5981,11 +5986,11 @@ async function main() {
       await faixa.waitFor({ state: "detached" });
 
       // ---- cobrar: o passo do Bruno não é "concluir" ----
-      const todas = r.getByRole("button", { name: /^Mostrar mais \d+ tarefa/ });
-      if (await todas.count()) await todas.click();
-      const linha = r.locator("[data-slot=passo-do-motivo]", { hasText: "Liberar a porta no firewall (4.2)" });
-      afirmar((await linha.locator("[data-acao=concluir-passo]").count()) === 0, "passo de outra pessoa não devia oferecer Concluir");
-      await linha.locator("[data-acao=cobrar-passo]").click();
+      // a tarefa é foco de hoje, então o pedido está na linha dela, em Depois ou em Agora (4.4), não em Se sobrar tempo
+      const linha = r.locator(`main [data-tarefa=${T}]`, { has: r.locator("[data-slot=meta-da-tarefa]") }).first();
+      await linha.locator("[data-acao=cobrar-da-linha]").waitFor();
+      afirmar((await r.locator("[data-slot=se-sobrar]", { hasText: "Tarefa do dia que se corrige (4.2)" }).count()) === 0, "a tarefa que está no dia não devia aparecer também em Se sobrar tempo");
+      await linha.locator("[data-acao=cobrar-da-linha]").click();
       const copiado = r.locator("[data-sonner-toast]", { hasText: "Mensagem para Bruno copiada" });
       await copiado.waitFor();
       afirmar((await r.evaluate(() => navigator.clipboard.readText())).includes("Liberar a porta no firewall (4.2)"), "a mensagem de cobrança devia dizer do que se trata");
@@ -6124,6 +6129,101 @@ async function main() {
       const j = (await bruto()).jornada;
       await pg.request.put(B + "/api/jornada", { headers: J, data: { items: antes.items, revEsperada: j.rev } });
       for (const id of ["te2e43a", "te2e43b"]) await pg.request.delete(`${B}/api/tarefas/${id}`);
+    }
+  });
+
+  // ---------- Hoje como uma lista só (4.4) ----------
+  await etapa("4.4: Hoje é uma lista só (Agora, Depois e Se sobrar tempo, cada tarefa uma vez, a hora sugerida que reserva e o resto recolhido)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const p2 = (n) => String(n).padStart(2, "0");
+    const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const base = new Date();
+    base.setDate(base.getDate() + 42);
+    while (base.getDay() !== 3) base.setDate(base.getDate() + 1);
+    const H = iso(base);
+    const as = (h, m) => { const d = new Date(base); d.setHours(h, m, 0, 0); return d; };
+    const bruto = async () => (await pg.request.get(B + "/api/dados")).json();
+    const antes = (await bruto()).jornada ?? { rev: 0, items: [] };
+    const agora = new Date().toISOString();
+    const passo = (id, texto, mais = {}) => ({ id, texto, feito: false, responsavel: "Eu", prazo: null, ...mais });
+    const criar = async (id, titulo, prioridade, passos, mais = {}) => {
+      const tarefa = { rev: 0, id, titulo, descricao: "", categoriaId: null, status: "em_andamento", prioridade, prazo: null, tags: [], focoEm: H, criadaEm: agora, atualizadaEm: agora, ...mais,
+        registros: [{ id: `r${id}`, tipo: "nota", data: "2026-01-05", titulo: "Combinado", participantes: [], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", criadoEm: agora, atualizadoEm: agora, proximosPassos: passos }] };
+      afirmar((await pg.request.put(`${B}/api/tarefas/${id}`, { headers: J, data: { tarefa, revEsperada: null } })).ok(), "não consegui criar a tarefa " + id);
+    };
+    await criar("te2e44a", 'Guia da lista (4.4) <img src=x onerror="window.__xss44=1">', 9, [passo("p44a", "Escrever o guia (4.4)", { tamanhoMin: 60 }), passo("p44b", "Revisar o guia (4.4)")]);
+    await criar("te2e44b", "Painel da lista (4.4)", 5, [passo("p44c", "Desenhar o painel (4.4)")]);
+    await criar("te2e44c", "Atrasada fora do dia (4.4)", 10, [passo("p44d", "Responder a atrasada (4.4)")], { focoEm: null, prazo: iso(new Date(base.getTime() - 2 * 86400000)) });
+    const bl = (id, inicio, fim, titulo, mais = {}) => ({ id, inicio, fim, titulo, tipo: "atividade", ...mais });
+    const dia = { id: H, data: H, tipo: "dia", planejado: true, folga: false, obs: "", ponto: { entrada: "08:00", saida: "", pausas: [] }, jornadaMin: 480, pausaMin: 60, criadoEm: agora, atualizadoEm: agora,
+      blocos: [bl("b44r", "09:45", "10:30", "Conversa do guia (4.4)", { reuniao: { participantes: ["Bruno"], tarefaId: "te2e44a" } }), bl("b44p", "12:00", "13:00", "Almoço", { tipo: "pausa" }),
+        bl("b44b", "14:00", "15:00", "", { tipo: "tarefa", tarefaId: "te2e44b" }), bl("b44c", "16:00", "16:30", "", { tipo: "tarefa", tarefaId: "te2e44b" })] };
+    const config = { ...(antes.items.find((x) => x.id === "config") ?? { id: "config", tipo: "config" }), feriados: false, lancarDesde: H, padrao: {} };
+    afirmar((await pg.request.put(B + "/api/jornada", { headers: J, data: { items: [config, dia, ...antes.items.filter((x) => !["config", H].includes(x.id))], revEsperada: antes.rev } })).ok(), "não consegui preparar a rotina da etapa");
+    const ate = async (fn, msg) => { for (let i = 0; i < 40; i++) { if (await fn()) return; await pg.waitForTimeout(150); } afirmar(false, msg); };
+    const versaoVista = require("fs").readFileSync(require("path").join(__dirname, "../components/shell/Novidades.tsx"), "utf8").match(/VERSAO_NOVIDADES = "([^"]+)"/)[1];
+    const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
+    await ctx.addInitScript((v) => { try {
+      localStorage.setItem("nexo:rotina", v[0]);
+      localStorage.setItem("nexo:boasVindas", JSON.stringify("feito"));
+      localStorage.setItem("nexo:novidadesVistas", JSON.stringify(v[1]));
+      localStorage.setItem("nexo:jornadaAvisos", "false");
+    } catch {} }, [ROTINA_DESLIGADA, versaoVista]);
+    const r = await ctx.newPage();
+    const erros = [];
+    r.on("pageerror", (e) => erros.push(String(e)));
+    try {
+      await r.clock.setFixedTime(as(10, 0));
+      await r.goto(B + "/");
+      // ---- Agora é a reunião; a tarefa dela tem a própria linha, com a hora em que caberia ----
+      await r.locator("[data-slot=proxima-acao][data-tipo=reuniao_agora]", { hasText: "Conversa do guia (4.4)" }).waitFor();
+      const lista = r.locator("[data-slot=lista-do-dia]");
+      const linhaA = lista.locator("li[data-tarefa=te2e44a]");
+      await linhaA.waitFor();
+      afirmar((await linhaA.getAttribute("data-hora")) === "10:30" && (await linhaA.getAttribute("data-sugerido")) !== null, "o foco sem hora devia ser sugerido às 10:30, depois da reunião: " + (await linhaA.getAttribute("data-hora")));
+      const ordem = await lista.locator("> li").evaluateAll((els) => els.filter((e) => e.dataset.hora).map((e) => `${e.dataset.hora} ${e.dataset.tipo}`));
+      afirmar(ordem.join() === "10:30 tarefa,12:00 pausa,14:00 tarefa,16:00 repete", "a lista não está na ordem da hora: " + ordem.join());
+      afirmar((await r.locator("[data-slot=frase-do-dia]").innerText()).includes("pela frente, até as 17:00"), "a frase do topo devia dizer o que há pela frente e até quando");
+      // ---- a hora sugerida reserva onde diz ----
+      await linhaA.locator("[data-slot=hora-sugerida]").click();
+      await ate(async () => (await bruto()).jornada.items.find((x) => x.id === H).blocos.some((b) => b.tarefaId === "te2e44a" && b.inicio === "10:30" && b.fim === "11:30"), "clicar na hora sugerida devia reservar das 10:30 às 11:30");
+      await lista.locator("li[data-tarefa=te2e44a]:not([data-sugerido])").waitFor();
+      // ---- os passos: um à vista, o resto num clique; marcar ali grava ----
+      afirmar((await linhaA.locator("[data-slot=passo]").count()) === 1, "só o próximo passo devia estar à vista");
+      await linhaA.locator("[data-slot=mais-passos]").click();
+      await linhaA.locator("[data-slot=passo]", { hasText: "Revisar o guia (4.4)" }).getByRole("checkbox").click();
+      await ate(async () => (await bruto()).tarefas.find((t) => t.id === "te2e44a").registros[0].proximosPassos.find((x) => x.id === "p44b").feito, "marcar o passo na lista não gravou");
+      // ---- a atrasada que não é foco está em Se sobrar tempo e vem para hoje com um clique ----
+      const mais = r.getByRole("button", { name: /^Mostrar mais \d+ tarefa/ });
+      if (await mais.count()) await mais.click();
+      const fora = r.locator("[data-slot=se-sobrar] [data-slot=lembrete]", { hasText: "Atrasada fora do dia (4.4)" });
+      await fora.waitFor();
+      // cada tarefa tem uma linha só na tela
+      const linhas = await r.locator("[data-slot=hoje] [data-tarefa]").evaluateAll((els) => els.map((e) => e.dataset.tarefa).filter(Boolean));
+      afirmar(new Set(linhas).size === linhas.length, "há tarefa em mais de um lugar da tela Hoje: " + linhas.join());
+      await fora.locator("[data-acao=trazer-para-hoje]").click();
+      await ate(async () => (await bruto()).tarefas.find((t) => t.id === "te2e44c").focoEm === H, "trazer para hoje devia pôr a tarefa no foco");
+      await lista.locator("li[data-tarefa=te2e44c]").waitFor();
+      await fora.waitFor({ state: "detached" });
+      // ---- o resto, numa linha: abre embaixo, um por vez, e fica como estava depois do F5 ----
+      afirmar((await r.locator("[data-slot=resto-aberto]").count()) === 0, "o resto do dia devia nascer recolhido");
+      await r.locator("[data-bloco=feito]").click();
+      await r.locator("[data-slot=feito-hoje]", { hasText: "Guia da lista (4.4)" }).waitFor();
+      await r.locator("[data-bloco=semana]").click();
+      await r.locator("[data-slot=resto-aberto][data-parte=semana]").waitFor();
+      await r.locator("[data-slot=feito-hoje]").waitFor({ state: "detached" });
+      await r.reload();
+      await r.locator("[data-slot=resto-aberto][data-parte=semana]").waitFor();
+      // ---- a folha não ganha rolagem escondida (texto só para leitor de tela solto na lista já fez isso) ----
+      const folha = await r.locator("[data-slot=folha]").evaluate((e) => e.scrollHeight - e.clientHeight);
+      afirmar(folha <= 1, `a folha tem ${folha}px de rolagem escondida`);
+      afirmar(!(await r.evaluate(() => window.__xss44)), "HTML no título da tarefa foi interpretado");
+      afirmar(erros.length === 0, "erro na página: " + erros.join(" | "));
+    } finally {
+      await ctx.close();
+      const j = (await bruto()).jornada;
+      await pg.request.put(B + "/api/jornada", { headers: J, data: { items: antes.items, revEsperada: j.rev } });
+      for (const id of ["te2e44a", "te2e44b", "te2e44c"]) await pg.request.delete(`${B}/api/tarefas/${id}`);
     }
   });
 

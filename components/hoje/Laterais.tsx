@@ -261,51 +261,24 @@ function LinhaTarefa({ tarefa: t, limite }: { tarefa: Tarefa; limite: number }) 
   );
 }
 
-function ListaCompacta({
-  titulo, icone, tarefas, vazio, limiteDe,
-}: {
-  titulo: string; icone: ReactNode; tarefas: Tarefa[]; vazio: string; limiteDe: (t: Tarefa) => number;
-}) {
+function ListaCompacta({ tarefas, vazio, limiteDe }: { tarefas: Tarefa[]; vazio: string; limiteDe: (t: Tarefa) => number }) {
   return (
-    <Painel titulo={titulo} icone={icone} contagem={tarefas.length || undefined} corpoClassName="p-1.5">
-      {tarefas.length === 0 ? (
-        <p className="px-2 py-2.5 text-xs text-muted-foreground">{vazio}</p>
-      ) : (
-        <div className="flex flex-col">
-          {tarefas.slice(0, 6).map((t) => (
-            <LinhaTarefa key={t.id} tarefa={t} limite={limiteDe(t)} />
-          ))}
-          {tarefas.length > 6 && (
-            <Link href="/tarefas" className="mx-2 mt-1 mb-1 w-fit rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
-              Ver todas as {tarefas.length}
-            </Link>
-          )}
-        </div>
+    <div className="flex flex-col rounded-xl border bg-card p-1.5 elevado">
+      {!tarefas.length && <p className="px-2 py-2 text-[13px] text-muted-foreground">{vazio}</p>}
+      {tarefas.slice(0, 6).map((t) => <LinhaTarefa key={t.id} tarefa={t} limite={limiteDe(t)} />)}
+      {tarefas.length > 6 && (
+        <Link href="/tarefas" className="mx-2 mt-1 mb-1 w-fit rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
+          Ver todas as {tarefas.length}
+        </Link>
       )}
-    </Painel>
+    </div>
   );
 }
 
-export function AguardandoRetorno({ tarefas, icone }: { tarefas: Tarefa[]; icone: ReactNode }) {
-  return (
-    <ListaCompacta
-      titulo="Aguardando retorno"
-      icone={icone}
-      tarefas={tarefas}
-      vazio="Ninguém ficou de responder nada para você."
-      limiteDe={() => LIMITES.aguardando}
-    />
-  );
+export function AguardandoRetorno({ tarefas }: { tarefas: Tarefa[] }) {
+  return <ListaCompacta tarefas={tarefas} vazio="Ninguém ficou de responder nada para você." limiteDe={() => LIMITES.aguardando} />;
 }
 
-export function BloqueadasEParadas({ bloqueadas, paradas, icone }: { bloqueadas: Tarefa[]; paradas: Tarefa[]; icone: ReactNode }) {
-  return (
-    <ListaCompacta
-      titulo="Bloqueadas e paradas"
-      icone={icone}
-      tarefas={[...bloqueadas, ...paradas]}
-      vazio="Nada travado. Tudo em movimento."
-      limiteDe={(t) => (t.status === "bloqueada" ? LIMITES.bloqueada : LIMITES.parada)}
-    />
-  );
+export function BloqueadasEParadas({ bloqueadas, paradas }: { bloqueadas: Tarefa[]; paradas: Tarefa[] }) {
+  return <ListaCompacta tarefas={[...bloqueadas, ...paradas]} vazio="Nada travado. Tudo em movimento." limiteDe={(t) => (t.status === "bloqueada" ? LIMITES.bloqueada : LIMITES.parada)} />;
 }

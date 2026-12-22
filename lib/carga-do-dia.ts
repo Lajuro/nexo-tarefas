@@ -294,9 +294,10 @@ const arredonda5 = (n: number) => Math.ceil(n / 5) * 5;
 
 /**
  * Põe o que os focos ainda pedem nos horários vagos do dia, do mais urgente para o menos. Um foco pode ser dividido
- * em pedaços de pelo menos 30 min. Se a pausa ainda não tem bloco, o horário dela (ao meio-dia) é respeitado.
+ * em pedaços de pelo menos 30 min. `emCurso` é o foco que já está sendo feito: ocupa o tempo desde agora, sem esperar um
+ * horário em que caiba inteiro. Se a pausa ainda não tem bloco, o horário dela (ao meio-dia) é respeitado.
  */
-export function encaixarFocos(c: CargaDoDia, j: Jornada, so?: string): Encaixe {
+export function encaixarFocos(c: CargaDoDia, j: Jornada, so?: string, emCurso?: string): Encaixe {
   const { janela } = c;
   const pedem = c.focos.filter((f) => f.semHorario > 0 && (!so || f.tarefa.id === so));
   if (!janela) return { blocos: [], ficou: pedem.map((f) => ({ tarefa: f.tarefa, minutos: f.semHorario })) };
@@ -311,7 +312,7 @@ export function encaixarFocos(c: CargaDoDia, j: Jornada, so?: string): Encaixe {
   for (const f of pedem) {
     let falta = f.semHorario;
     // se cabe inteiro num horário só, melhor do que dividir
-    const inteiro = vagos.find((v) => v.fim - v.inicio >= falta);
+    const inteiro = f.tarefa.id === emCurso ? undefined : vagos.find((v) => v.fim - v.inicio >= falta);
     for (const v of inteiro ? [inteiro] : vagos) {
       const cabe = v.fim - v.inicio;
       if (falta <= 0) break;

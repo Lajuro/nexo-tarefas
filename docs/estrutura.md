@@ -128,7 +128,9 @@ components/
                           Acompanhar (abas das telas de acompanhar, última aba, revisão atrasada),
                           SessaoFoco (cronômetro e registro), Personalizar (painel), Aparencia (controles de tema, cor, cantos...),
                           Paleta, Sino, Logo, Telas, navegacao
-  hoje/                   tela Hoje: horizonte do dia (Horizonte.tsx e ceu.ts, 4.0), captura rápida, foco de hoje, precisa de você, semana
+  hoje/                   tela Hoje: horizonte do dia (Horizonte.tsx e ceu.ts, 4.0) e o dia numa lista só (4.4): ProximaAcao (Agora), Depois (o trilho),
+                          FocoHoje (a linha de uma tarefa e o convite), SeSobrarTempo, Resto (as listas recolhidas e FeitoHoje), useListaDoDia,
+                          CapturaRapida, Laterais (progresso, aguardando, bloqueadas), Semana, ReunioesDeHoje (Pauta e Participantes; o painel é do Assistente)
   rotina/                 ritual "Planejar o dia" em 3 etapas e FecharDia (o que saiu, o que fica, daily; useEncerrarDia)
   tarefas/                lista de tarefas: filtros (e visões salvas), grade, lista, quadro (Kanban), ComboCategoria (campo e ListaDeCategorias, com "Criar"), criar (useCriarTarefa), Lote (seleção e ações em lote, com tags), Visoes
   tarefa/                 página da tarefa: propriedades, timeline, passos, Copilot, lateral, Dependencias, Referencias (painel "Links e documentos", useTrava e FaixaTravas),
@@ -180,10 +182,11 @@ lib/
   armazenamento.ts        TODO acesso a disco (só servidor)
   migracoes.ts            SCHEMA_APP e MIGRACOES
   acoes.ts                transformações puras da tarefa (aplicarStatus, comFoco, comLembrete...); desde a 3.46, comRegistroDoBloco e blocoRegistrado (o bloco cumprido da rotina que vira registro)
+  lista-do-dia.ts         o dia numa lista só (4.4): listaDoDia (Agora sai, Depois na ordem da hora, Se sobrar tempo, de olho) e feitoNoDia
   lembretes.ts            motor de lembretes (função pura sobre os dados)
   preferencias.ts         usePref() e useRotina() (localStorage com prefixo nexo:)
   aparencia.ts            aparência escolhida (cor de destaque da lista ou livre, tons neutros, escuro profundo, cantos, letra, movimento, lateral, fundo), temas prontos e o script do <head>
-  tela-hoje.ts            a tela Hoje sob medida: blocos escondidos, ordem dos painéis, o que vem primeiro e o nome da saudação (useTelaHoje)
+  tela-hoje.ts            a tela Hoje sob medida: blocos escondidos, ordem dos painéis e das listas recolhidas e o nome da saudação (useTelaHoje)
   personalizacao.ts       levar a personalização para outro computador: textoDaPersonalizacao e lerPersonalizacao (funções puras)
   moldura.ts              barra lateral e barra superior do jeito do usuário: useMoldura(), useRecentes(), abrirPersonalizar()
   prompts.ts              prompts do Copilot e parser da resposta
@@ -310,6 +313,7 @@ testes/lembretes.test.mjs testes do motor de lembretes e do agrupamento por tare
 testes/fechamento.test.mjs testes do fechamento do dia, da daily e da transcrição no modo reunião
 testes/dependencias.test.mjs testes de dependências, repetição de modelos e "falar com"
 testes/versoes.test.mjs   testes da comparação de versões, do vídeo no Perguntar e das preferências novas
+testes/lista-do-dia.test.mjs  testes da lista do dia (4.4): cada tarefa uma vez, a ordem da hora, a hora sugerida, o que vence hoje, o que sobra e o feito
 testes/links.test.mjs     testes dos links em várias tarefas (e do campo antigo), do status, da trava, dos lembretes de chamado, do link interno para folhas e da lista do "#"
 testes/visor.test.mjs     testes do visor de imagem (node testes/visor.test.mjs)
 testes/tags.test.mjs      testes das tags: inventário, renomear, juntar e tirar com a volta, parecidas (node testes/tags.test.mjs)

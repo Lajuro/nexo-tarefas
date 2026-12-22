@@ -1,43 +1,45 @@
 "use client";
 
-// A tela Hoje do jeito do usuário (3.13): quais blocos aparecem, a ordem dos painéis da coluna da direita,
-// qual dos dois blocos principais vem primeiro e o nome na saudação.
+// A tela Hoje do jeito do usuário (3.13): quais blocos aparecem, a ordem do que não faz parte da lista do dia e o nome na
+// saudação. Desde a 4.4 a coluna principal é uma sequência (Agora, Depois, Se sobrar tempo) e a ordem dela é fixa; os ids
+// dos blocos continuam os de antes, para o que já estava escondido continuar escondido.
 // É preferência (localStorage "nexo:telaHoje"), não dado: pode ser perdida sem prejuízo.
 
 import { useCallback, useMemo } from "react";
 import { usePref } from "./preferencias";
 
 /** Todos os blocos da tela Hoje, na ordem em que aparecem por padrão. */
-export const BLOCOS_HOJE = ["horizonte", "proxima", "agente", "reunioes", "captura", "precisa", "foco", "rotina", "progresso", "aguardando", "bloqueadas", "semana"] as const;
+export const BLOCOS_HOJE = ["horizonte", "proxima", "agente", "foco", "captura", "precisa", "rotina", "progresso", "aguardando", "bloqueadas", "semana"] as const;
 export type BlocoHoje = (typeof BLOCOS_HOJE)[number];
-/** Os painéis da coluna da direita: são os que o usuário pode reordenar. */
+/** O que o usuário pode reordenar: os painéis da direita e as listas recolhidas no fim (LINHAS_HOJE). */
 export const LATERAIS_HOJE = ["rotina", "progresso", "aguardando", "bloqueadas"] as const;
 export type LateralHoje = (typeof LATERAIS_HOJE)[number];
+/** Destes, os que ficam recolhidos na linha do fim da tela (4.4); os outros são os painéis da direita. */
+export const LINHAS_HOJE = ["aguardando", "bloqueadas"] as const;
 export const PRIMEIROS_HOJE = ["auto", "precisa", "foco"] as const;
 export type PrimeiroHoje = (typeof PRIMEIROS_HOJE)[number];
 
 export const NOME_BLOCO_HOJE: Record<BlocoHoje, { nome: string; descricao: string }> = {
   horizonte: { nome: "Horizonte do dia", descricao: "O céu da hora no topo da tela, com a rotina de hoje correndo pelo fio. Desligado, fica só a saudação." },
-  proxima: { nome: "Próxima ação", descricao: "Uma coisa a fazer agora, com o motivo, e o que vem depois dela." },
+  proxima: { nome: "Agora", descricao: "Uma coisa a fazer agora, com o motivo, e os passos da tarefa para marcar ali." },
   agente: { nome: "Agente", descricao: "O que o agente de IA deixou esperando você (perguntas e propostas) e o que ele fez hoje. Só aparece quando há algo." },
-  reunioes: { nome: "Reuniões de hoje", descricao: "As reuniões marcadas na rotina, com a pauta e o botão de começar. Só aparece em dia que tem reunião." },
   captura: { nome: "Captura rápida", descricao: "O campo para anotar uma tarefa e apertar Enter." },
-  precisa: { nome: "Precisa de você", descricao: "As tarefas com prazo estourado, passo atrasado, retorno pendente e outros lembretes." },
-  foco: { nome: "Foco de hoje", descricao: "As tarefas que você escolheu para hoje, com os passos para marcar." },
-  rotina: { nome: "Rotina de hoje", descricao: "O bloco de agora, o próximo e os botões do ponto." },
+  precisa: { nome: "Se sobrar tempo", descricao: "O que pede atenção e não está no seu dia: prazo estourado, passo atrasado, retorno pendente. E o que dá para adiantar." },
+  foco: { nome: "Depois", descricao: "O resto do dia, na ordem da hora: focos, reuniões e blocos da rotina, com a conta de se cabe." },
+  rotina: { nome: "Ponto de hoje", descricao: "A entrada, a hora de sair e os botões do ponto." },
   progresso: { nome: "Progresso de hoje", descricao: "A meta do dia e o que já saiu: passos, registros e tarefas concluídas." },
-  aguardando: { nome: "Aguardando retorno", descricao: "De quem você espera resposta e há quantos dias." },
+  aguardando: { nome: "Aguardando", descricao: "De quem você espera resposta e há quantos dias." },
   bloqueadas: { nome: "Bloqueadas e paradas", descricao: "O que travou ou ficou sem novidade." },
-  semana: { nome: "Próximos 7 dias", descricao: "Os prazos da semana, dia a dia." },
+  semana: { nome: "7 dias", descricao: "Os prazos e os focos da semana, dia a dia, e o Planejar a semana." },
 };
 
 export const TAMANHO_DO_NOME = 24;
 
 export interface TelaHoje {
   ocultos: BlocoHoje[];
-  /** Ordem dos painéis da coluna da direita. */
+  /** Ordem dos painéis da direita e das listas recolhidas. */
   laterais: LateralHoje[];
-  /** auto: o que pede atenção vem primeiro quando há algo; com tudo em dia, o foco sobe. */
+  /** Até a 4.3, qual dos dois blocos principais vinha primeiro. Sem uso desde a 4.4: continua lido e gravado porque os perfis e códigos de personalização o trazem. */
   primeiro: PrimeiroHoje;
   /** Como chamar o usuário na saudação ("Boa tarde, Fulano"). Vazio: só a saudação. */
   nome: string;

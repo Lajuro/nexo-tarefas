@@ -1,233 +1,220 @@
 "use client";
 
+// O foco de hoje na lista do dia (4.4): uma tarefa numa linha, com o que dá para fazer nela ali mesmo (marcar o próximo
+// passo, mudar o status, dizer quanto tempo leva, tirar do foco), e o convite quando ainda não há foco. As mesmas peças
+// servem ao "Agora" (o detalhe embaixo da próxima ação) e ao "Depois" (a linha).
+
 import Link from "next/link";
-import { useMemo } from "react";
+import { type ReactNode, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CircleMinus, Info, Plus, Sparkles, Sunrise, Target } from "lucide-react";
+import { Check, ChevronDown, CircleMinus, MessageSquareReply, Plus, Sparkles, Sunrise, Target } from "lucide-react";
+import { useCobrar } from "@/components/Esperando";
 import { useNexo } from "@/components/Provider";
-import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
 import { TamanhoDoPasso, TempoDoFoco } from "@/components/carga/Tempo";
 import { usePlanoDaSemana } from "@/components/assistentes/Semana";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { abrirPlanejarDia } from "@/components/Shell";
-import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
-import { CatTag, ItemPasso, LinhaDePasso, PrazoTag, PrioBadge, Secao, SeletorStatus } from "@/components/comum";
+import { BotaoMenuTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
+import { CatTag, ItemPasso, LinhaDePasso, PrazoTag, PrioBadge, SeletorStatus } from "@/components/comum";
 import { Button } from "@/components/ui/button";
-import { AnelMini } from "@/components/ui/graficos";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/menu";
 import { Dica } from "@/components/ui/popover";
 import { comFoco, comPassoAlternado } from "@/lib/acoes";
-import { comPassoEditado } from "@/lib/passos";
+import { suave } from "@/lib/animacoes";
 import type { CargaDoFoco } from "@/lib/carga-do-dia";
-import { itemRemovivel } from "@/lib/animacoes";
-import { SugestaoFoco, dataLocal, dataRelativa, passoEhMeu, sugestoesDeFoco, ultimaAtividade } from "@/lib/lembretes";
+import { type GrupoDeLembretes, type SugestaoFoco, type TipoLembrete, dataLocal, passoEhMeu } from "@/lib/lembretes";
+import { comPassoEditado } from "@/lib/passos";
+import { cobrancaDaTarefa } from "@/lib/proxima-acao";
 import { doPlano } from "@/lib/semana";
-import { Categoria, Passo, Registro, Tarefa, hojeISO } from "@/lib/tipos";
-import { EtiquetasMotivo } from "./apoio";
+import { Passo, Registro, Tarefa, hojeISO } from "@/lib/tipos";
+import { cn } from "@/lib/utils";
+import { PONTO_DA_GRAVIDADE } from "./apoio";
 
 const MAX_FOCOS = 3;
-const MAX_PASSOS = 5;
 
-/** Foco de hoje: as poucas tarefas escolhidas para andar, com os próximos passos marcáveis ali mesmo. */
-export function FocoHoje({ focos, tarefas, categorias }: { focos: Tarefa[]; tarefas: Tarefa[]; categorias: Categoria[] }) {
+/** Pôr e tirar do foco de hoje, com o aviso. */
+export function useFocar() {
   const { atualizarTarefa, toast } = useNexo();
-  const cat = (id: string | null) => categorias.find((c) => c.id === id) ?? null;
-  const sugestoes = useMemo(
-    () => sugestoesDeFoco(tarefas, 8).filter((s) => !focos.some((f) => f.id === s.tarefa.id)),
-    [tarefas, focos],
-  );
-
-  const carga = useCargaDoDia();
-
-  const focar = async (t: Tarefa) => {
-    if (await atualizarTarefa(t.id, (x) => comFoco(x, true))) toast("Entrou no foco de hoje.", "info");
+  return {
+    focar: async (t: Tarefa) => { if (await atualizarTarefa(t.id, (x) => comFoco(x, true))) toast("Entrou no foco de hoje.", "info"); },
+    tirar: async (t: Tarefa) => { if (await atualizarTarefa(t.id, (x) => comFoco(x, false))) toast("Saiu do foco de hoje.", "info"); },
   };
+}
 
+// ---------- Os passos ----------
+
+interface PassoDaLinha { registro: Registro; passo: Passo }
+
+/** Os passos em aberto na ordem em que se faz (os meus primeiro, pelo prazo) e quantos já saíram hoje. */
+function passosDaLinha(t: Tarefa): { abertos: PassoDaLinha[]; feitosHoje: PassoDaLinha[] } {
+  const hoje = hojeISO();
+  const todos = t.registros.flatMap((registro) => registro.proximosPassos.map((passo) => ({ registro, passo })));
+  return {
+    abertos: todos.filter((x) => !x.passo.feito).sort((a, b) =>
+      Number(passoEhMeu(b.passo)) - Number(passoEhMeu(a.passo)) || (a.passo.prazo ?? "9999").localeCompare(b.passo.prazo ?? "9999") || a.registro.data.localeCompare(b.registro.data)),
+    feitosHoje: todos.filter((x) => x.passo.feito && dataLocal(x.passo.feitoEm) === hoje),
+  };
+}
+
+function PassoMarcavel({ tarefa: t, registro, passo }: PassoDaLinha & { tarefa: Tarefa }) {
+  const { atualizarTarefa } = useNexo();
+  const meu = passoEhMeu(passo);
   return (
-    <Secao
-      titulo="Foco de hoje"
-      icone={<Target />}
-      contagem={focos.length || undefined}
-      acoes={focos.length > 0 && sugestoes.length > 0 ? <AdicionarFoco sugestoes={sugestoes.slice(0, 5)} focar={focar} /> : undefined}
-    >
-      <div data-slot="foco-hoje" id="foco-hoje">
-        {focos.length === 0 ? (
-          <SemFoco sugestoes={sugestoes.slice(0, 3)} focar={focar} cat={cat} semAbertas={sugestoes.length === 0} />
-        ) : (
+    <ItemPasso
+      texto={passo.texto}
+      feito={passo.feito}
+      aoAlternar={(feito) => atualizarTarefa(t.id, (x) => comPassoAlternado(x, registro.id, passo.id, feito))}
+      meta={
+        passo.feito ? undefined : (
           <>
-            <BarraDaCarga carga={carga} className="mb-3" />
-            <div className="-mb-3">
-              <AnimatePresence initial={false}>
-                {focos.map((t) => (
-                  <motion.div key={t.id} {...itemRemovivel} className="overflow-hidden">
-                    <div className="pb-3">
-                      <CartaoFoco tarefa={t} categoria={cat(t.categoriaId)} carga={carga.focos.find((f) => f.tarefa.id === t.id)} />
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-            {focos.length > MAX_FOCOS && carga.estado !== "nao-cabe" && (
-              <p className="mt-5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Info className="size-3.5 shrink-0 text-alerta" />
-                São {focos.length} focos hoje. Com mais de {MAX_FOCOS} a atenção se divide: veja se algum pode ficar para amanhã.
-              </p>
+            {!meu && <span>com {passo.responsavel}</span>}
+            <PrazoTag prazo={passo.prazo} className="text-xs [&_svg]:size-3" />
+            {meu && (
+              <TamanhoDoPasso valor={passo.tamanhoMin} className="-mx-1 h-5 px-1 [&_svg:first-child]:size-3"
+                aoMudar={(tamanhoMin) => void atualizarTarefa(t.id, (x) => comPassoEditado(x, registro.id, passo.id, { tamanhoMin }))} />
             )}
           </>
-        )}
-      </div>
-    </Secao>
+        )
+      }
+    />
   );
 }
 
-// ---------- Cartão de uma tarefa em foco ----------
-
-interface PassoDoFoco {
-  registro: Registro;
-  passo: Passo;
+/**
+ * O próximo passo à vista e o resto atrás de um clique. `jaDito`: o passo que a tela já mostra logo acima (o título ou o
+ * segundo botão do "Agora"), para não aparecer de novo.
+ */
+export function PassosDaTarefa({ tarefa: t, jaDito, className }: { tarefa: Tarefa; jaDito?: string; className?: string }) {
+  const [tudo, setTudo] = useState(false);
+  const { abertos: todos, feitosHoje } = passosDaLinha(t);
+  const abertos = todos.filter((x) => x.passo.id !== jaDito);
+  const visiveis = tudo ? [...abertos, ...feitosHoje] : jaDito ? [] : abertos.slice(0, 1);
+  const resto = abertos.length - (jaDito ? 0 : Math.min(1, abertos.length));
+  const temMais = resto > 0 || feitosHoje.length > 0;
+  return (
+    <div data-slot="passos-da-tarefa" className={cn("min-w-0", className)}>
+      <AnimatePresence initial={false}>
+        {visiveis.map((x) => (
+          <LinhaDePasso key={x.passo.id}><PassoMarcavel tarefa={t} {...x} /></LinhaDePasso>
+        ))}
+      </AnimatePresence>
+      {!todos.length && (
+        <p className="py-1 text-[13px] leading-snug text-muted-foreground">
+          Nenhum próximo passo definido.{" "}
+          <Link href={`/tarefas/${t.id}`} className="font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline">Registrar o que vem agora</Link>
+        </p>
+      )}
+      {temMais && (
+        <button type="button" data-slot="mais-passos" aria-expanded={tudo} onClick={() => setTudo((v) => !v)}
+          className={cn("group/mais relative inline-flex h-6 items-center gap-1 rounded-md text-xs font-medium text-muted-foreground outline-none transition-colors sem-selecao after:absolute after:-inset-x-2 after:inset-y-0 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35", !jaDito && "ml-[1.875rem]")}>
+          {tudo ? "Mostrar menos" : (
+            <>
+              {resto > 0 && <span>{jaDito ? (resto === 1 ? "Mais 1 passo nesta tarefa" : `Mais ${resto} passos nesta tarefa`) : resto === 1 ? "mais 1 passo" : `mais ${resto} passos`}</span>}
+              {resto > 0 && feitosHoje.length > 0 && <span aria-hidden>·</span>}
+              {feitosHoje.length > 0 && <span className="text-sucesso">{feitosHoje.length === 1 ? "1 feito hoje" : `${feitosHoje.length} feitos hoje`}</span>}
+            </>
+          )}
+          <ChevronDown aria-hidden className={cn("size-3 opacity-60 transition-transform duration-200", tudo && "rotate-180")} />
+        </button>
+      )}
+    </div>
+  );
 }
 
-/** Passos em aberto e os concluídos hoje (para o risco ficar visível e dar para desfazer). Os meus primeiro. */
-function passosDoFoco(t: Tarefa): { visiveis: PassoDoFoco[]; abertos: number; feitosHoje: number } {
-  const hoje = hojeISO();
-  const meus: PassoDoFoco[] = [];
-  const deOutros: PassoDoFoco[] = [];
-  let abertos = 0;
-  let feitosHoje = 0;
-  for (const registro of t.registros)
-    for (const passo of registro.proximosPassos) {
-      const feitoHoje = passo.feito && dataLocal(passo.feitoEm) === hoje;
-      if (passo.feito && !feitoHoje) continue;
-      if (passo.feito) feitosHoje++;
-      else abertos++;
-      (passoEhMeu(passo) ? meus : deOutros).push({ registro, passo });
-    }
-  return { visiveis: [...meus, ...deOutros], abertos, feitosHoje };
-}
+// ---------- O que se sabe da tarefa, numa linha ----------
 
-function CartaoFoco({ tarefa: t, categoria, carga }: { tarefa: Tarefa; categoria: Categoria | null; carga?: CargaDoFoco }) {
-  const { atualizarTarefa, toast } = useNexo();
+/** Avisos que a linha já diz de outro jeito (o prazo, o passo), ou que perdem o sentido com a tarefa escolhida para hoje. */
+const JA_DITO: readonly TipoLembrete[] = ["prazo_vencido", "prazo_hoje", "prazo_proximo", "passo_hoje", "passo_vencido", "parada", "passos_antigos", "sem_proximo_passo"];
+
+/** Categoria, status, prazo, tempo para hoje, o que já andou e, se houver, o que pesa: um aviso só. */
+export function MetaDaTarefa({ tarefa: t, foco, grupo, naoCoube, className }: { tarefa: Tarefa; foco?: CargaDoFoco; grupo?: GrupoDeLembretes; naoCoube?: boolean; className?: string }) {
+  const { dados } = useNexo();
   const acoes = useAcoesTarefa();
-  const { visiveis, abertos, feitosHoje } = passosDoFoco(t);
-  const mostrados = visiveis.slice(0, MAX_PASSOS);
-  const escondidos = visiveis.length - mostrados.length;
-  // o que o plano da semana (3.35) diz para fazer nesta tarefa hoje
+  const { cobrar } = useCobrar();
+  const cat = dados?.categorias.items.find((c) => c.id === t.categoriaId);
+  const aviso = grupo?.lembretes.find((l) => l.gravidade !== "info" && !JA_DITO.includes(l.tipo));
+  const cobranca = cobrancaDaTarefa(t, { venceHoje: true });
+  const c = cobranca?.comando;
+  return (
+    <div data-slot="meta-da-tarefa" className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground", className)}>
+      <SeletorStatus status={t.status} aoMudar={(s) => acoes.mudarStatus(t, s)} className="h-5 px-2 [&_svg]:size-3" />
+      <PrazoTag prazo={t.prazo} />
+      {foco && <TempoDoFoco foco={foco} data={hojeISO()} className="-mx-1.5" />}
+      {foco?.andou && <span data-slot="foco-andou" className="inline-flex items-center gap-1 font-medium text-sucesso"><Check aria-hidden className="size-3.5" strokeWidth={2.6} /> andou hoje</span>}
+      {naoCoube && <span data-slot="nao-coube" className="font-medium text-alerta">sem lugar hoje</span>}
+      {cat && <CatTag cat={cat} className="max-w-44" />}
+      {aviso && (
+        <Dica texto={aviso.detalhe}>
+          <span data-slot="aviso-da-tarefa" className="inline-flex items-center gap-1.5">
+            <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", PONTO_DA_GRAVIDADE[aviso.gravidade])} /> {aviso.titulo}
+          </span>
+        </Dica>
+      )}
+      {cobranca && c?.tipo === "cobrar" && (
+        <Dica texto={cobranca.motivo}>
+          <Button variant="outline" size="sm" className="h-6" data-acao="cobrar-da-linha" onClick={() => void cobrar(t.id, c)}><MessageSquareReply /> {cobranca.titulo}</Button>
+        </Dica>
+      )}
+    </div>
+  );
+}
+
+/** Tirar do foco (ou pôr) e o menu "...": o fim da linha de uma tarefa. */
+export function AcoesDaTarefa({ tarefa: t, foco, children }: { tarefa: Tarefa; foco: boolean; children?: ReactNode }) {
+  const { focar, tirar } = useFocar();
+  const rotulo = foco ? "Tirar do foco de hoje" : "Pôr no foco de hoje";
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <PrioBadge p={t.prioridade} className="mr-1" />
+      {children}
+      <Dica texto={rotulo}>
+        <Button variant="ghost" size="icon-sm" aria-label={rotulo} onClick={() => void (foco ? tirar(t) : focar(t))}>{foco ? <CircleMinus /> : <Target />}</Button>
+      </Dica>
+      <BotaoMenuTarefa tarefa={t} />
+    </div>
+  );
+}
+
+/** O que o plano da semana (3.35) diz para fazer nesta tarefa hoje. */
+export function DoPlanoDaSemana({ tarefa: t }: { tarefa: Tarefa }) {
   const { plano } = usePlanoDaSemana();
   const doDia = doPlano(plano, t, hojeISO());
-
-  const tirar = async () => {
-    if (await atualizarTarefa(t.id, (x) => comFoco(x, false))) toast("Saiu do foco de hoje.", "info");
-  };
-
+  if (!doDia?.oQue) return null;
   return (
-    <MenuContextoTarefa tarefa={t}>
-      <article
-        data-slot="foco"
-        data-tarefa={t.id}
-        className="@container/foco relative overflow-hidden rounded-xl border bg-card elevado transition-[border-color,box-shadow] duration-150 hover:border-ring/30 hover:elevado-alto"
-      >
-        <div className="grid @2xl/foco:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-          <div className="flex min-w-0 flex-col gap-2 py-3.5 pr-3 pl-4">
-            <div className="flex items-center gap-1">
-              <CatTag cat={categoria} className="mr-auto" />
-              <PrioBadge p={t.prioridade} className="mr-1" />
-              <Dica texto="Tirar do foco de hoje">
-                <Button variant="ghost" size="icon-sm" aria-label="Tirar do foco de hoje" onClick={tirar}>
-                  <CircleMinus />
-                </Button>
-              </Dica>
-              <BotaoMenuTarefa tarefa={t} />
-            </div>
-            <Link
-              href={`/tarefas/${t.id}`}
-              className="line-clamp-2 w-fit rounded-sm text-[15px] leading-snug font-semibold tracking-tight outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/35"
-            >
-              {t.titulo}
-            </Link>
-            {doDia?.oQue ? (
-              <Dica texto={doDia.porQue ? `Do plano da semana. ${doDia.porQue}` : "Do plano da semana"}>
-                <button type="button" data-slot="foco-do-plano" onClick={() => pedirAssistente({ tipo: "plano" })}
-                  className="flex w-fit max-w-full items-start gap-1.5 rounded-md bg-primary/8 px-2 py-1 text-left text-xs leading-snug outline-none transition-colors hover:bg-primary/12 focus-visible:ring-[3px] focus-visible:ring-ring/35">
-                  <Sparkles className="mt-px size-3 shrink-0 text-primary" aria-hidden />
-                  <span className="line-clamp-2 min-w-0">{doDia.oQue}</span>
-                </button>
-              </Dica>
-            ) : (
-              t.descricao.trim() && <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{t.descricao.trim()}</p>
-            )}
-            <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1">
-              <SeletorStatus status={t.status} aoMudar={(s) => acoes.mudarStatus(t, s)} />
-              <PrazoTag prazo={t.prazo} />
-              {carga && <TempoDoFoco foco={carga} data={hojeISO()} className="-mx-1.5" />}
-              {carga?.andou && <span data-slot="foco-andou" className="inline-flex items-center gap-1 text-xs font-medium text-sucesso"><Check className="size-3.5" strokeWidth={2.6} /> andou hoje</span>}
-              <span className="text-xs text-muted-foreground">Última novidade {dataRelativa(ultimaAtividade(t))}</span>
-            </div>
-          </div>
+    <Dica texto={doDia.porQue ? `Do plano da semana. ${doDia.porQue}` : "Do plano da semana"}>
+      <button type="button" data-slot="foco-do-plano" onClick={() => pedirAssistente({ tipo: "plano" })}
+        className="flex w-fit max-w-full items-start gap-1.5 rounded-md bg-primary/8 px-2 py-1 text-left text-xs leading-snug outline-none transition-colors hover:bg-primary/12 focus-visible:ring-[3px] focus-visible:ring-ring/35">
+        <Sparkles className="mt-px size-3 shrink-0 text-primary" aria-hidden />
+        <span className="line-clamp-2 min-w-0">{doDia.oQue}</span>
+      </button>
+    </Dica>
+  );
+}
 
-          <div className="min-w-0 border-t bg-muted/35 px-4 py-3 @2xl/foco:border-t-0 @2xl/foco:border-l dark:bg-muted/25">
-            <div className="mb-1 flex items-center gap-2 text-xs font-medium text-muted-foreground sem-selecao">
-              {/* o anel conta o que já saiu hoje sobre o que está à vista (abertos mais os feitos de hoje); vazio, pareceria uma caixa de marcar */}
-              {feitosHoje > 0 && <AnelMini parte={feitosHoje / (abertos + feitosHoje)} className="size-3.5" />}
-              <span>Passos em aberto</span>
-              {feitosHoje > 0 && <span className="text-sucesso">{feitosHoje === 1 ? "1 feito hoje" : `${feitosHoje} feitos hoje`}</span>}
-              {abertos > 0 && <span className="ml-auto tabular-nums">{abertos}</span>}
-            </div>
-            {mostrados.length === 0 ? (
-              <p className="py-1.5 text-[13px] leading-snug text-muted-foreground">
-                Nenhum próximo passo definido.{" "}
-                <Link href={`/tarefas/${t.id}`} className="font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline">
-                  Registrar o que vem agora
-                </Link>
-              </p>
-            ) : (
-              <div className="flex flex-col">
-                <AnimatePresence initial={false}>
-                {mostrados.map(({ registro, passo }) => (
-                  <LinhaDePasso key={passo.id}>
-                  <ItemPasso
-                    texto={passo.texto}
-                    feito={passo.feito}
-                    aoAlternar={(feito) => atualizarTarefa(t.id, (x) => comPassoAlternado(x, registro.id, passo.id, feito))}
-                    meta={
-                      !passo.feito ? (
-                        <>
-                          {!passoEhMeu(passo) && <span>com {passo.responsavel}</span>}
-                          <PrazoTag prazo={passo.prazo} className="text-xs [&_svg]:size-3" />
-                          {passoEhMeu(passo) && (
-                            <TamanhoDoPasso valor={passo.tamanhoMin} className="-mx-1 h-5 px-1 [&_svg:first-child]:size-3"
-                              aoMudar={(tamanhoMin) => void atualizarTarefa(t.id, (x) => comPassoEditado(x, registro.id, passo.id, { tamanhoMin }))} />
-                          )}
-                        </>
-                      ) : undefined
-                    }
-                  />
-                  </LinhaDePasso>
-                ))}
-                </AnimatePresence>
-                {escondidos > 0 && (
-                  <Link href={`/tarefas/${t.id}`} className="mt-1 w-fit rounded-sm pl-7 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
-                    Mais {escondidos === 1 ? "1 passo" : `${escondidos} passos`} na tarefa
-                  </Link>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </article>
-    </MenuContextoTarefa>
+/** Embaixo da próxima ação (4.4): a tarefa de que ela fala, para marcar, medir e mudar sem sair da tela. */
+export function DetalheDeAgora({ tarefa: t, foco, grupo, jaDito }: { tarefa: Tarefa; foco?: CargaDoFoco; grupo?: GrupoDeLembretes; jaDito?: string }) {
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={suave} data-slot={foco ? "foco" : undefined} data-tarefa={t.id} className="flex flex-col gap-1.5">
+      <div className="flex items-start gap-2">
+        <MetaDaTarefa tarefa={t} foco={foco} grupo={grupo} className="min-h-7 flex-1" />
+        <AcoesDaTarefa tarefa={t} foco={!!foco} />
+      </div>
+      <DoPlanoDaSemana tarefa={t} />
+      <PassosDaTarefa tarefa={t} jaDito={jaDito} />
+    </motion.div>
   );
 }
 
 // ---------- Adicionar foco sem passar pelo ritual ----------
 
-function AdicionarFoco({ sugestoes, focar }: { sugestoes: SugestaoFoco[]; focar: (t: Tarefa) => void }) {
+export function AdicionarFoco({ sugestoes, focar, rotulo }: { sugestoes: SugestaoFoco[]; focar: (t: Tarefa) => void; /** No lugar de "Adicionar foco": o botão do convite, com contorno. */ rotulo?: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="-my-1" data-acao="adicionar-foco">
-          <Plus /> Adicionar foco
+        <Button variant={rotulo ? "outline" : "ghost"} size="sm" className={rotulo ? undefined : "-my-1"} data-acao="adicionar-foco">
+          <Plus /> {rotulo ?? "Adicionar foco"}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-80">
@@ -250,66 +237,20 @@ function AdicionarFoco({ sugestoes, focar }: { sugestoes: SugestaoFoco[]; focar:
   );
 }
 
-// ---------- Sem foco: convite para planejar, com as melhores sugestões ----------
+// ---------- Sem foco: o convite, numa linha ----------
 
-function SemFoco({
-  sugestoes, focar, cat, semAbertas,
-}: {
-  sugestoes: SugestaoFoco[]; focar: (t: Tarefa) => void; cat: (id: string | null) => Categoria | null; semAbertas: boolean;
-}) {
+/** As sugestões ficam no botão: a lista de baixo já mostra as tarefas que pedem atenção, com o mesmo alvo para trazer. */
+export function SemFoco({ sugestoes, focar, semAbertas }: { sugestoes: SugestaoFoco[]; focar: (t: Tarefa) => void; semAbertas: boolean }) {
   return (
-    <motion.div
-      data-slot="sem-foco"
-      initial={{ opacity: 0, scale: 0.99 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.2 }}
-      className="rounded-xl border border-dashed p-4"
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Target className="size-5" />
-        </span>
-        <div className="min-w-48 flex-1">
-          <strong className="block text-sm font-semibold">Nenhum foco escolhido para hoje</strong>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {semAbertas
-              ? "Não há tarefas abertas agora. Anote a próxima no campo acima."
-              : `Escolha até ${MAX_FOCOS} tarefas para fazer andar de verdade. O resto continua guardado e eu lembro você.`}
-          </p>
-        </div>
-        {!semAbertas && (
-          <Button onClick={() => abrirPlanejarDia()}>
-            <Sunrise /> Planejar o dia
-          </Button>
-        )}
+    <motion.div data-slot="sem-foco" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={suave} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Target aria-hidden className="size-4" /></span>
+      <div className="min-w-48 flex-1">
+        <strong className="block text-[13px] font-semibold">{semAbertas ? "Nenhuma tarefa aberta" : "Nenhum foco escolhido para hoje"}</strong>
+        <p className="text-xs leading-snug text-muted-foreground">
+          {semAbertas ? "Anote a próxima no campo abaixo." : `Escolha até ${MAX_FOCOS} tarefas para fazer andar de verdade. O resto continua guardado e eu lembro você.`}
+        </p>
       </div>
-
-      {sugestoes.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-medium text-muted-foreground sem-selecao">Ou comece por uma destas</p>
-          <div className="flex flex-col gap-1.5">
-            {sugestoes.map(({ tarefa: t, motivos }) => (
-              <MenuContextoTarefa key={t.id} tarefa={t}>
-                <div data-slot="sugestao-foco" className="flex items-center gap-3 rounded-lg border bg-card py-2 pr-2 pl-3 elevado transition-colors hover:border-ring/30">
-                  <PrioBadge p={t.prioridade} />
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/tarefas/${t.id}`} className="block truncate rounded-sm text-[13px] font-medium outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/35">
-                      {t.titulo}
-                    </Link>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <CatTag cat={cat(t.categoriaId)} className="text-xs" />
-                      <EtiquetasMotivo motivos={motivos} />
-                    </div>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => focar(t)}>
-                    <Target /> Focar
-                  </Button>
-                </div>
-              </MenuContextoTarefa>
-            ))}
-          </div>
-        </div>
-      )}
+      {sugestoes.length > 0 && <AdicionarFoco sugestoes={sugestoes} focar={focar} rotulo="Escolher foco" />}
     </motion.div>
   );
 }

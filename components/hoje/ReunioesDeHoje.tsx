@@ -1,7 +1,8 @@
 "use client";
 
-// Reuniões de hoje (3.21): as reuniões marcadas na rotina, na tela Hoje, com quem participa, a pauta (o que
+// Reuniões de hoje (3.21): as reuniões marcadas na rotina, com quem participa, a pauta (o que
 // lib/reuniao.ts já sabe montar, com Copiar) e o botão que leva ao modo reunião já com os participantes.
+// O painel é do Assistente; na tela Hoje cada reunião é uma linha da lista do dia (4.4), com as mesmas peças.
 // Só aparece em dia que tem reunião. Uma reunião é um bloco da rotina com o campo opcional `reuniao`.
 
 import Link from "next/link";
@@ -19,7 +20,7 @@ import type { Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
 /** A pauta da reunião, num balão: o que revisar, com quem, e o botão de copiar. Montada só quando abre. */
-function Pauta({ tarefa, participantes }: { tarefa: Tarefa; participantes: string[] }) {
+export function Pauta({ tarefa, participantes }: { tarefa: Tarefa; participantes: string[] }) {
   const { dados, toast } = useNexo();
   const [aberto, setAberto] = useState(false);
   const [copiado, marcar] = useCopiado();
@@ -41,6 +42,17 @@ function Pauta({ tarefa, participantes }: { tarefa: Tarefa; participantes: strin
         <pre data-slot="texto-da-pauta" className="max-h-[40vh] overflow-y-auto px-3.5 py-3 font-sans text-[13px] leading-relaxed whitespace-pre-wrap">{texto}</pre>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** Quem participa, em fichas que levam à pessoa. */
+export function Participantes({ gente, className }: { gente: string[]; className?: string }) {
+  if (!gente.length) return null;
+  return (
+    <div data-slot="participantes-da-reuniao" className={cn("flex flex-wrap gap-1", className)}>
+      {gente.slice(0, 4).map((p) => <ChipPessoa key={p} nome={p} href={`/pessoas?p=${encodeURIComponent(p)}`} />)}
+      {gente.length > 4 && <span className="inline-flex h-6 items-center px-1 text-xs text-muted-foreground">e mais {gente.length - 4}</span>}
+    </div>
   );
 }
 
@@ -68,12 +80,7 @@ function Linha({ r, tarefa }: { r: ReuniaoDoDia; tarefa?: Tarefa }) {
             <Link href={`/tarefas/${tarefa.id}`} className="rounded-sm underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">{tarefa.titulo}</Link>
           </p>
         )}
-        {gente.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {gente.slice(0, 4).map((p) => <ChipPessoa key={p} nome={p} href={`/pessoas?p=${encodeURIComponent(p)}`} />)}
-            {gente.length > 4 && <span className="inline-flex h-6 items-center px-1 text-xs text-muted-foreground">e mais {gente.length - 4}</span>}
-          </div>
-        )}
+        <Participantes gente={gente} className="mt-1.5" />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {tarefa ? (
@@ -93,7 +100,7 @@ function Linha({ r, tarefa }: { r: ReuniaoDoDia; tarefa?: Tarefa }) {
   );
 }
 
-/** Há reunião no plano de hoje? (A tela Hoje só reserva o espaço do bloco quando há.) */
+/** As reuniões do plano de hoje. */
 export function useReunioesDeHoje(): ReuniaoDoDia[] {
   const { blocos, agora } = useRotinaDeHoje();
   return useMemo(() => reunioesDoDia(blocos, agora), [blocos, agora]);
