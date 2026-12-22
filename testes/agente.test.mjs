@@ -678,6 +678,11 @@ teste("bloco_da_rotina: cria, muda pelo id ou pelo título, avisa o que bate e n
   assert.equal(rotina.blocos.length, 2);
   assert.equal(rotina.bloco_de_agora, "Onboarding do squad de Pagamentos na Ferramenta X");
   assert.ok(rotina.banco_de_horas.total);
+  // 4.1: a hora de sair antes de entrar e os dias que ficaram sem lançar
+  assert.equal(rotina.ponto.saida_se_entrar_agora, "18:30", "entrando às 09:30, 8h de trabalho e 1h de pausa");
+  assert.equal(rotina.dias_sem_lancar, undefined, "sem nenhum lançamento, nada é cobrado");
+  const comDesde = { ...d, jornada: { ...d.jornada, items: [...d.jornada.items.filter((x) => x.id !== "config"), T.normalizarConfigDaJornada({ id: "config", feriados: false, lancarDesde: "2026-01-05" })] } };
+  assert.ok(rodar("ver_rotina", {}, c44(comDesde, "09:30")).resposta.dias_sem_lancar.length > 0, "dia de trabalho sem entrada tem que aparecer");
   assert.match(erroDe("bloco_da_rotina", { fim: "10:00", titulo: "x" }, c44(d)), /Falta "inicio"/);
   assert.match(erroDe("bloco_da_rotina", { inicio: "10:00", fim: "09:00", titulo: "x" }, c44(d)), /depois do início/);
   assert.match(erroDe("bloco_da_rotina", { inicio: "10:00", fim: "11:00" }, c44(d)), /Falta "titulo"/);

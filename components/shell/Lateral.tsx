@@ -22,6 +22,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigg
 import { Dica } from "@/components/ui/popover";
 import { comFixada } from "@/lib/acoes";
 import { mola, suave } from "@/lib/animacoes";
+import { lerJornada } from "@/lib/jornada";
+import { diasParaLancar } from "@/lib/lancamentos";
 import { aberta, passoEhMeu, passosAbertosDe } from "@/lib/lembretes";
 import { IdSecao, LARGURA_LATERAL, NOME_SECAO, abrirPersonalizar, alternarNa, naOrdem, useMoldura, useRecentes } from "@/lib/moldura";
 import { Tarefa } from "@/lib/tipos";
@@ -90,10 +92,10 @@ function Linha({
       {!recolhida && <span className="relative z-10 flex-1 truncate">{item.nome}</span>}
       {!recolhida && !!contador && <Contagem n={contador} tom={tom} />}
       {!recolhida && !contador && ponto && <span aria-hidden className="relative z-10 size-1.5 rounded-full bg-alerta" />}
-      {ponto && dicaPonto && <span className="sr-only">({dicaPonto})</span>}
+      {(ponto || contador) && dicaPonto && <span className="sr-only">({dicaPonto})</span>}
     </Link>
   );
-  return recolhida ? <Dica texto={ponto && dicaPonto ? `${item.nome} (${dicaPonto})` : item.nome} side="right">{link}</Dica> : link;
+  return recolhida ? <Dica texto={(ponto || contador) && dicaPonto ? `${item.nome} (${dicaPonto})` : item.nome} side="right">{link}</Dica> : link;
 }
 
 /** Bloco recolhível da barra lateral (foco, fixadas, recentes, assuntos). */
@@ -163,12 +165,16 @@ export function Lateral({
     return { abertas: tarefas.filter(aberta).length, pendencias: passosAbertosDe(tarefas).length, notas };
   }, [dados?.tarefas, dados?.notas]);
 
+  // os dias de trabalho que ficaram sem entrada e saída (4.1)
+  const semLancar = useMemo(() => (dados?.jornada ? diasParaLancar(lerJornada(dados.jornada), hoje).length : 0), [dados?.jornada, hoje]);
+
   const extra = (href: string): { contador?: number; tom?: "perigo" | "alerta"; ponto?: boolean; dicaPonto?: string } => {
     const n = (contador: number, tom?: "perigo" | "alerta") => (moldura.contadores ? { contador, tom } : { ponto: !!tom && contador > 0 });
     if (href === "/") return n(urgentes, criticos ? "perigo" : "alerta");
     if (href === "/tarefas") return n(numeros.abertas);
     if (href === "/pendencias") return n(numeros.pendencias);
     if (href === "/notas") return n(numeros.notas);
+    if (href === "/rotina") return semLancar ? { ...n(semLancar, "alerta"), dicaPonto: semLancar === 1 ? "1 dia sem lançar" : `${semLancar} dias sem lançar` } : {};
     if (href === "/revisao") return { ponto: revisaoAtrasada, dicaPonto: "revisão atrasada" };
     if (href === ITEM_ACOMPANHAR.href) return { ponto: revisaoAtrasada, dicaPonto: "revisão semanal atrasada" };
     return {};

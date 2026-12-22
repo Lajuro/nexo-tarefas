@@ -139,7 +139,7 @@ export function FluxoDoDia({
   const tarefa = (id: string) => tarefas.find((t) => t.id === id);
   const jornada = useMemo(() => lerJornada(dados?.jornada), [dados?.jornada]);
   // "amanhã" quando o próximo dia de trabalho é o dia seguinte; senão, o nome do dia ("segunda-feira")
-  const proximo = useMemo(() => proximoDiaDeTrabalho(hoje, jornada.config.diasDeTrabalho), [hoje, jornada]);
+  const proximo = useMemo(() => proximoDiaDeTrabalho(hoje, jornada.config.diasDeTrabalho, jornada.config.feriados !== false), [hoje, jornada]);
   const nomeDoProximo = proximo === somarDias(hoje, 1) ? "amanhã" : nomeDoDia(proximo);
 
   // de manhã: o que foi deixado ao fechar o dia anterior

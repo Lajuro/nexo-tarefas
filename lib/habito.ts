@@ -8,7 +8,7 @@
 // O indicador "em dia" (quantas tarefas abertas o app não tem por que perguntar) está em lib/dia.ts (emDia),
 // ao lado de oQueConferir(), que é a lista que ele conta.
 
-import { type Jornada, diaDaSemana, semanaDe, somarDiasA } from "./jornada";
+import { type Jornada, diaDaSemana, feriadoDoDia, semanaDe, somarDiasA } from "./jornada";
 import { type DiaDaJornada, agoraISO, dataReal } from "./tipos";
 
 export type MarcaDoDia = "planejou" | "fechou";
@@ -25,7 +25,7 @@ export function comDiaMarcado(dia: DiaDaJornada, qual: MarcaDoDia, agora = agora
 export const marcasDoDia = (dia: DiaDaJornada | undefined) => ({ planejou: !!dia?.planejouEm, fechou: !!dia?.fechouEm });
 
 /** Dia em que se espera trabalho: está nos dias de trabalho da jornada e não é folga. Só esses quebram uma sequência. */
-export const diaDeTrabalho = (j: Jornada, data: string) => !j.dias.get(data)?.folga && j.config.diasDeTrabalho.includes(diaDaSemana(data));
+export const diaDeTrabalho = (j: Jornada, data: string) => !j.dias.get(data)?.folga && !feriadoDoDia(j.config, data) && j.config.diasDeTrabalho.includes(diaDaSemana(data));
 
 /** O que conta numa sequência: dias planejados, dias fechados, ou dias inteiros (planejados e fechados). */
 export type QualSequencia = MarcaDoDia | "inteiro";

@@ -29,8 +29,9 @@ import { comGuardado, guardadoDe } from "./guardado";
 import { comDiaMarcado, contarNoPeriodo, diaDeTrabalho, habitoDosDias } from "./habito";
 import {
   type Jornada, NOME_DO_DIA, bancoDeHoras, blocoNoInstante, blocosDoDia, comBloco, comDia, comDiaReaberto, comEntrada, comPausaEncerrada, comPausaIniciada, comSaida, contarPonto, diaDaSemana,
-  diaDe, duracao, emHora, emMinutos, esperadoNoDia, lerHora, lerJornada, novoBloco, saldoEmTexto,
+  diaDe, duracao, emHora, emMinutos, esperadoNoDia, feriadoDoDia, lerHora, lerJornada, novoBloco, pausaPlanejada, saldoEmTexto,
 } from "./jornada";
+import { diasParaLancar, saidaPara } from "./lancamentos";
 import { aberta, gerarLembretes, passosAbertosDe, ultimaAtividade } from "./lembretes";
 import { referenciasDaTarefa } from "./links";
 import { apelidosDosPassos, comPanorama, panoramaDaResposta, refDosPassos } from "./panorama";
@@ -494,6 +495,7 @@ function rotinaParaLer(j: Jornada, data: string, hoje: string, hora: string | un
     data,
     dia_da_semana: NOME_DO_DIA[diaDaSemana(data)],
     dia_de_trabalho: diaDeTrabalho(j, data),
+    ...(feriadoDoDia(j.config, data) ? { feriado: feriadoDoDia(j.config, data) } : {}),
     blocos: blocos.map((b) => ({
       id: b.id, inicio: b.inicio, fim: b.fim, titulo: b.titulo, tipo: b.tipo, ...(b.tarefaId ? { tarefa: b.tarefaId } : {}), ...(b.reuniao ? { reuniao_com: b.reuniao.participantes } : {}),
       ...(b.nota ? { nota: b.nota } : {}), ...(b.feito ? { feito: true } : {}),
@@ -505,6 +507,8 @@ function rotinaParaLer(j: Jornada, data: string, hoje: string, hora: string | un
       ...(conta.emPausa ? { em_pausa: true } : {}),
       trabalhado: duracao(conta.trabalhado),
       ...(conta.saidaPrevista != null ? { saida_prevista: emHora(conta.saidaPrevista) } : {}),
+      ...(conta.estado === "sem-registro" && agora != null && conta.esperado > 0 && saidaPara(agora, conta.esperado, pausaPlanejada(j.config, dia)) < 1440
+        ? { saida_se_entrar_agora: emHora(saidaPara(agora, conta.esperado, pausaPlanejada(j.config, dia))) } : {}),
       ...(conta.saldo != null ? { saldo_do_dia: saldoEmTexto(conta.saldo) } : {}),
       ...(conta.extra ? { hora_extra_ate_agora: duracao(conta.extra) } : {}),
     },
@@ -1191,7 +1195,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
           hoje,
           dia_da_semana: NOME_DO_DIA[diaDaSemana(hoje)],
           dia_de_trabalho: diaDeTrabalho(j, hoje),
-          proximo_dia_de_trabalho: proximoDiaDeTrabalho(hoje, j.config.diasDeTrabalho),
+          proximo_dia_de_trabalho: proximoDiaDeTrabalho(hoje, j.config.diasDeTrabalho, j.config.feriados !== false),
           comecado: !!dia?.planejouEm,
           fechado: diaFechado(fechamento, hoje),
           plano: plano ? planoParaLer(plano, d, hoje) : null,
@@ -1305,7 +1309,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
       const guardados = colecaoLegivel(ctx, "assistente") as ItemDoAssistente[];
       const { items: dias, j } = jornadaLegivel(ctx);
       const agora = agoraISO();
-      const proximo = proximoDiaDeTrabalho(hoje, j.config.diasDeTrabalho);
+      const proximo = proximoDiaDeTrabalho(hoje, j.config.diasDeTrabalho, j.config.feriados !== false);
       const amanha = itensComTarefa(ctx, objs(a.amanha), "amanha").map(({ t, o }) => {
         if (!aberta(t)) erro(`A tarefa "${t.titulo}" está ${nomeStatus(t.status).toLowerCase()}: não fica para o próximo dia.`);
         return { tarefaId: t.id, oQue: o.o_que_fazer, porQue: o.por_que ?? "" };
@@ -1407,17 +1411,19 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   // ----- rotina e ponto (3.44) -----
   leitura({
     nome: "ver_rotina",
-    descricao: "A rotina de um dia: os blocos de horário, o ponto (entrada, pausas, saída, a hora prevista de sair) e o banco de horas. Sem data, hoje.",
+    descricao: "A rotina de um dia: os blocos de horário, o ponto (entrada, pausas, saída, a hora prevista de sair), o banco de horas e os dias de trabalho que ficaram sem lançar. Sem data, hoje.",
     parametros: { data: { tipo: "data", descricao: "O dia (padrão: hoje)." } },
     executar: (ctx, a) => {
       const j = lerJornada(ctx.dados.jornada);
       const data = txt(a.data) || ctx.hoje;
       const banco = bancoDeHoras(j, data, ctx.hoje);
+      const semLancar = diasParaLancar(j, ctx.hoje);
       return {
         resposta: {
           ...rotinaParaLer(j, data, ctx.hoje, ctx.hora),
           jornada_do_dia: duracao(esperadoNoDia(j.config, j.dias.get(data), data)),
           banco_de_horas: { semana: saldoEmTexto(banco.semana.saldo), mes: saldoEmTexto(banco.mes.saldo), total: saldoEmTexto(banco.total.saldo), ...(banco.semSaida.length ? { dias_sem_saida: banco.semSaida.slice(-10) } : {}) },
+          ...(semLancar.length ? { dias_sem_lancar: semLancar.slice(-20).map((d) => d.data) } : {}),
         },
       };
     },

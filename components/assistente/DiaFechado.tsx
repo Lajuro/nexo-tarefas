@@ -30,10 +30,11 @@ export function useDailyDoDiaFechado(f: FechamentoDoDia): { texto: string; doCop
   const { jornada } = useJornada();
   const tarefas = dados?.tarefas;
   const dias = jornada.config.diasDeTrabalho;
+  const feriados = jornada.config.feriados !== false;
   return useMemo(() => {
     const doCopilot = textoDaDailyDoCopilot(f);
-    return doCopilot ? { texto: doCopilot, doCopilot: true } : { texto: dailyDoFechamento(montarFechamento({ tarefas: tarefas ?? [] }, f.data, dias)), doCopilot: false };
-  }, [f, tarefas, dias]);
+    return doCopilot ? { texto: doCopilot, doCopilot: true } : { texto: dailyDoFechamento(montarFechamento({ tarefas: tarefas ?? [] }, f.data, dias, feriados)), doCopilot: false };
+  }, [f, tarefas, dias, feriados]);
 }
 
 export function DiaFechado({ fechamento: f }: { fechamento: FechamentoDoDia }) {

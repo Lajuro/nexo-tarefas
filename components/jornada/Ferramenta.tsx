@@ -7,13 +7,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, CalendarClock, Coffee, LogIn, LogOut, Play } from "lucide-react";
+import { ArrowRight, CalendarClock, CircleDashed, Coffee, LogIn, LogOut, Play } from "lucide-react";
 import { useHoje } from "@/components/useHoje";
 import { Painel } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/diversos";
 import { Dica, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { avisosDoMinuto, blocoNoInstante, blocosDoDia, contarPonto, duracao, emHora, emMinutos, pausaPlanejada } from "@/lib/jornada";
+import { diasParaLancar, saidaPara } from "@/lib/lancamentos";
 import { gravarPref, lerPref, usePref } from "@/lib/preferencias";
 import { notificar } from "@/lib/notificar";
 import type { BlocoDaJornada } from "@/lib/tipos";
@@ -32,7 +33,7 @@ export function useRotinaDeHoje() {
   return useMemo(() => {
     const dia = jornada.dias.get(hoje);
     const { blocos } = blocosDoDia(jornada, hoje);
-    return { hoje, agora, pronta, dia, blocos, conta: contarPonto(jornada.config, dia, hoje, agora), pausaDoDia: pausaPlanejada(jornada.config, dia), ...blocoNoInstante(blocos, agora) };
+    return { hoje, agora, pronta, dia, blocos, semLancar: pronta ? diasParaLancar(jornada, hoje).length : 0, conta: contarPonto(jornada.config, dia, hoje, agora), pausaDoDia: pausaPlanejada(jornada.config, dia), ...blocoNoInstante(blocos, agora) };
   }, [jornada, hoje, agora, pronta]);
 }
 
@@ -72,10 +73,23 @@ function AcoesDoPonto({ compacto }: { compacto?: boolean }) {
   );
 }
 
+/** "Faltam lançar 3 dias", que leva direto à janela de lançar. Sem dia para trás, não aparece. */
+function FaltaLancar({ dias, aoIr }: { dias: number; aoIr?: () => void }) {
+  if (!dias) return null;
+  return (
+    <Link href="/rotina?lancar=1" data-slot="falta-lancar-atalho" onClick={aoIr} className="group/f flex items-center gap-1.5 rounded-lg bg-alerta/10 px-2.5 py-1.5 text-xs font-medium text-alerta outline-none transition-colors hover:bg-alerta/15 focus-visible:ring-[3px] focus-visible:ring-ring/40">
+      <CircleDashed className="size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{dias === 1 ? "Falta lançar 1 dia" : `Faltam lançar ${dias} dias`}</span>
+      <span className="flex items-center gap-1">Lançar <ArrowRight className="size-3 transition-transform group-hover/f:translate-x-0.5" /></span>
+    </Link>
+  );
+}
+
 /** A conta do ponto de hoje em uma linha. */
 function textoDoPonto(r: ReturnType<typeof useRotinaDeHoje>) {
   const { conta, dia } = r;
-  if (conta.estado === "sem-registro") return conta.esperado > 0 ? "Entrada ainda não registrada" : "Hoje não é dia de expediente";
+  if (conta.estado === "sem-registro") return conta.esperado <= 0 ? "Hoje não é dia de expediente"
+      : saidaPara(r.agora, conta.esperado, r.pausaDoDia) < 1440 ? `Sem entrada ainda · entrando agora, você sai às ${emHora(saidaPara(r.agora, conta.esperado, r.pausaDoDia))}` : "Entrada ainda não registrada";
   if (conta.estado === "fechado") return `${dia?.ponto.entrada} a ${dia?.ponto.saida} · ${duracao(conta.trabalhado)} trabalhadas`;
   if (conta.saidaPrevista == null) return `Entrada ${dia?.ponto.entrada} · ${duracao(conta.trabalhado)} de hora extra`;
   return conta.extra > 0
@@ -130,6 +144,7 @@ export function FerramentaRotina() {
             <p data-slot="rotina-rapida-ponto" className="px-0.5 text-xs text-muted-foreground tabular-nums">{textoDoPonto(r)}</p>
             <div className="mt-2 flex flex-wrap gap-2 empty:hidden"><AcoesDoPonto compacto /></div>
           </div>
+          <FaltaLancar dias={r.semLancar} aoIr={() => setAberto(false)} />
         </div>
       </PopoverContent>
     </Popover>
@@ -187,6 +202,7 @@ export function CartaoDaRotina() {
         {!atual && !proximo && <p className="px-0.5 text-xs leading-snug text-muted-foreground">{r.blocos.length ? "O plano de hoje acabou." : "Nenhum bloco planejado para hoje."}</p>}
         <p data-slot="cartao-da-rotina-ponto" className="px-0.5 text-xs text-muted-foreground tabular-nums">{textoDoPonto(r)}</p>
         <div className="flex flex-wrap gap-2 empty:hidden"><AcoesDoPonto compacto /></div>
+        <FaltaLancar dias={r.semLancar} />
       </div>
     </Painel>
   );

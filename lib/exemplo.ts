@@ -303,10 +303,10 @@ export function gerarExemplo(hoje: string) {
   for (let delta = -1; delta >= -12 && uteis.length < pontos.length; delta--) if (util(delta)) uteis.unshift(delta);
   for (const delta of uteis) {
     const [entrada, saida] = pontos[usados++];
-    // o hábito (3.38): os dias começados e fechados; um ficou sem fechar, para a grade ter o que mostrar
+    // o hábito (3.38): os dias começados e fechados; um ficou sem fechar e sem a saída, para a grade e a Rotina terem o que mostrar
     const na = (hora: string) => new Date(`${dia(delta)}T${hora}:00`).toISOString();
     const marcas = { planejouEm: na(entrada), ...(usados === 2 ? {} : { fechouEm: na(saida) }) };
-    jornada.push({ id: dia(delta), ponto: { entrada, saida, pausas: [{ inicio: "12:00", fim: "13:00" }] }, jornadaMin: 480, pausaMin: 60, ...marcas });
+    jornada.push({ id: dia(delta), ponto: { entrada, saida: usados === 2 ? null : saida, pausas: [{ inicio: "12:00", fim: "13:00" }] }, jornadaMin: 480, pausaMin: 60, ...marcas });
   }
   jornada.push({
     id: dia(0), planejado: true,

@@ -134,16 +134,18 @@ export const AJUDA: AjudaDaTela[] = [
   },
   {
     rota: "/rotina", titulo: "Rotina",
-    paraQue: "O dia em blocos de horário, o ponto (entrada, pausas e saída) e o banco de horas.",
+    paraQue: "Saber a que horas você sai, o que falta lançar e o que fazer em cada hora do dia.",
     como: [
-      "Registre a entrada: o app calcula a hora de sair e avisa quando as horas forem cumpridas.",
+      "Digite a hora em que entrou (ou vai entrar) e veja a que horas sai. Também funciona ao contrário: digite a saída e veja a entrada. Só o botão registra.",
+      "A faixa do topo mostra a semana. O que está tracejado em âmbar ficou sem lançar: clique no dia, ou em Lançar todos para resolver de uma vez.",
       "Reserve horários com Novo bloco: para uma tarefa, uma atividade ou uma pausa. Arraste para mudar o horário.",
       "Marque um bloco como reunião para ele aparecer na tela Hoje com a pauta.",
       "O dia padrão é o que se repete em cada dia da semana. Mexer num dia não muda o padrão.",
     ],
     mostrar: [
       { rotulo: "Novo bloco", alvo: { rota: "/rotina", seletor: "[data-slot=novo-bloco]", titulo: "Novo bloco", texto: "Reserva um horário do dia. Ligue \"É uma reunião\" para informar os participantes e a tarefa." } },
-      { rotulo: "O ponto de hoje", alvo: { rota: "/rotina", seletor: "[data-slot=painel-do-ponto]", titulo: "Ponto", texto: "Entrada, pausas e saída. A conta da hora de sair aparece explicada, e o saldo vai para o banco de horas." } },
+      { rotulo: "O que falta lançar", alvo: { rota: "/rotina", seletor: "[data-slot=faixa-da-semana]", titulo: "A semana", texto: "Cada dia com as horas e o saldo. Dia de trabalho sem entrada ou sem saída fica marcado, e a linha de baixo lista todos os que faltam." } },
+      { rotulo: "A hora de sair", alvo: { rota: "/rotina", seletor: "[data-slot=painel-do-ponto]", titulo: "Jornada", texto: "A hora de sair, antes e depois de entrar, com a pausa na conta. Aqui também se registram a entrada, as pausas e a saída." } },
     ],
     atalhos: [],
   },

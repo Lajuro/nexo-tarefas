@@ -1646,10 +1646,19 @@ async function main() {
     const hojeR = noDia(0);
     const ontemR = noDia(-1);
     const as = (h, m) => { const d = new Date(base); d.setHours(h, m, 0, 0); return d; };
+    // sem feriados (a etapa roda em qualquer dia do ano; o calendário deles está em testes/lancamentos.test.mjs) e cobrando desde ontem
+    const JR = { "Content-Type": "application/json" };
+    const comConfigR = async (mudanca) => {
+      const j = (await (await pg.request.get(B + "/api/dados")).json()).jornada ?? { rev: 0, items: [] };
+      const config = { ...(j.items.find((x) => x.id === "config") ?? { id: "config", tipo: "config" }), ...mudanca };
+      afirmar((await pg.request.put(B + "/api/jornada", { headers: JR, data: { items: [config, ...j.items.filter((x) => x.id !== "config")], revEsperada: j.rev } })).ok(), "não consegui preparar a configuração da jornada");
+    };
+    await comConfigR({ feriados: false, lancarDesde: ontemR });
     const ctxR = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
     await ctxR.addInitScript((v) => {
       try {
         localStorage.setItem("nexo:rotina", v);
+        localStorage.setItem("nexo:boasVindas", JSON.stringify("feito")); // rodada sozinha numa pasta vazia, a janela pegaria o foco
         localStorage.setItem("nexo:novidadesVistas", JSON.stringify("99.0"));
       } catch {}
     }, ROTINA_DESLIGADA);
@@ -1662,10 +1671,25 @@ async function main() {
       await r.locator(`[data-slot=rotina][data-data="${hojeR}"]`).waitFor();
       afirmar((await r.locator("[data-slot=painel-do-ponto]").getAttribute("data-estado")) === "sem-registro", "o dia deveria começar sem ponto");
 
-      // entrada digitada: 8h de trabalho + 1h de pausa = sai 9h depois
+      // o dia que ficou sem lançar aparece na faixa da semana, na lista e no menu
+      await r.locator("[data-slot=falta-lancar]", { hasText: "Falta lançar 1 dia" }).waitFor();
+      await r.locator(`[data-slot=dia-da-semana][data-data="${ontemR}"][data-situacao=faltando], [data-slot=dia-para-lancar]`).first().waitFor();
+
+      // a conta anda para os dois lados antes de registrar: entrada → saída e saída → entrada (8h de trabalho + 1h de pausa)
       const entrei = r.getByLabel("Hora em que entrei");
+      const querSair = r.getByLabel("Hora em que quero sair");
+      await querSair.fill("1700");
+      await querSair.press("Tab");
+      const mostra = async (campo, valor) => {
+        for (let i = 0; i < 40 && (await campo.inputValue()) !== valor; i++) await r.waitForTimeout(100);
+        afirmar((await campo.inputValue()) === valor, `a conta da hora de sair devia mostrar ${valor}, e mostra ${await entrei.inputValue()} e ${await querSair.inputValue()}`);
+      };
+      await mostra(entrei, "08:00");
       await entrei.fill("812");
-      await entrei.press("Enter");
+      await entrei.press("Tab");
+      await mostra(querSair, "17:12");
+      afirmar(!(await dados()).jornada.items.find((x) => x.id === hojeR)?.ponto?.entrada, "simular a hora de sair não deveria registrar a entrada");
+      await r.locator("[data-slot=registrar-entrada]", { hasText: "08:12" }).click();
       await r.locator("[data-slot=saida-prevista]", { hasText: "17:12" }).waitFor();
       afirmar((await r.locator("[data-slot=conta-da-saida]").innerText()).includes("08:12 + 8h de trabalho + 1h de pausa (planejada)"), "a conta da hora de saída não está explicada");
       const diaR = async () => (await dados()).jornada.items.find((x) => x.id === hojeR);
@@ -1710,15 +1734,18 @@ async function main() {
       const arrastado = r.locator("[data-slot=bloco]", { hasText: "Chamados da manhã" });
       await arrastado.scrollIntoViewIfNeeded();
       const cx = await arrastado.boundingBox();
+      // a escala da linha do dia se ajusta à altura da janela: 50 minutos em píxeis
+      const px = Number(await r.locator("[data-slot=area-dos-blocos]").getAttribute("data-px"));
+      afirmar(px >= 0.9 && px <= 1.6, "a escala da linha do dia saiu da faixa: " + px);
       await r.mouse.move(cx.x + cx.width / 2, cx.y + 40);
       await r.mouse.down();
       await r.mouse.move(cx.x + cx.width / 2, cx.y + 10, { steps: 5 });
-      await r.mouse.move(cx.x + cx.width / 2, cx.y - 20, { steps: 5 });
+      await r.mouse.move(cx.x + cx.width / 2, cx.y + 40 - 50 * px, { steps: 5 });
       await r.mouse.up();
       await ateOsDados((d) => {
         const b = d.jornada.items.find((x) => x.id === hojeR)?.blocos.find((x) => x.titulo === "Chamados da manhã");
         return b?.inicio === "07:25" && b?.fim === "09:10";
-      }, "arrastar o bloco 60 px para cima deveria levá-lo de 08:15 para 07:25");
+      }, "arrastar o bloco 50 minutos para cima deveria levá-lo de 08:15 para 07:25");
       afirmar((await r.locator("[data-slot=bloco-form]").count()) === 0, "arrastar um bloco não deveria abrir o formulário");
 
       // editar um bloco pelo clique: encurta a janela, e o nome com HTML continua sendo texto
@@ -1777,18 +1804,73 @@ async function main() {
       await aj.getByLabel("Entrada", { exact: true }).fill("0800");
       await aj.getByLabel("Saída", { exact: true }).fill("1600");
       await aj.getByLabel("Saída", { exact: true }).press("Tab");
+      await aj.locator("[data-slot=conta-do-ajuste]", { hasText: "7h trabalhadas" }).waitFor();
+      afirmar((await aj.locator("[data-slot=conta-do-ajuste]").innerText()).includes("−1h00"), "a janela de ajustar não mostrou o saldo ao vivo");
       await r.locator("[data-slot=salvar-ponto]").click();
       await aj.waitFor({ state: "detached" });
       await r.locator("[data-slot=saldo-do-dia]", { hasText: "−1h00" }).waitFor();
       afirmar((await r.locator("[data-slot=ponto-trabalhado]").innerText()).includes("não registrada, descontada"), "a pausa não registrada deveria ter sido descontada");
       await r.locator("[data-slot=saldo-da-semana]", { hasText: "−0h30" }).waitFor();
+      await r.locator("[data-slot=tudo-lancado]").waitFor();
+
+      // a pausa dita só pela duração vale no lugar da planejada, e apagá-la volta à planejada
+      await r.locator("[data-slot=ajustar-horarios]").click();
+      await aj.waitFor();
+      await aj.getByLabel("Pausa total", { exact: true }).fill("30");
+      await aj.getByLabel("Pausa total", { exact: true }).press("Tab");
+      await aj.locator("[data-slot=conta-do-ajuste]", { hasText: "−0h30" }).waitFor();
+      await r.locator("[data-slot=salvar-ponto]").click();
+      await aj.waitFor({ state: "detached" });
+      await r.locator("[data-slot=saldo-do-dia]", { hasText: "−0h30" }).waitFor();
+      await r.locator("[data-slot=ajustar-horarios]").click();
+      await aj.waitFor();
+      await aj.getByLabel("Pausa total", { exact: true }).fill("");
+      await aj.getByLabel("Pausa total", { exact: true }).press("Tab");
+      await r.locator("[data-slot=salvar-ponto]").click();
+      await aj.waitFor({ state: "detached" });
+      await r.locator("[data-slot=saldo-do-dia]", { hasText: "−1h00" }).waitFor();
+      await ateOsDados((d) => d.jornada.items.find((x) => x.id === ontemR)?.pausaInformada === false, "apagar a pausa informada não voltou à planejada");
 
       // banco de horas: o mês e o acumulado
       await r.getByRole("radio", { name: "Banco de horas" }).click();
       await r.locator("[data-slot=banco-de-horas]").waitFor();
       await r.locator("[data-slot=banco-total]", { hasText: "−0h30" }).waitFor();
+      await r.locator(`[data-slot=dia-do-mes][data-data="${ontemR}"][data-situacao=lancado]`, { hasText: "08:00 a 16:00" }).waitFor();
+      await r.getByRole("radio", { name: "Tabela" }).click();
       afirmar((await r.locator(`[data-slot=linha-do-banco][data-data="${ontemR}"]`).getAttribute("data-estado")) === "fechado", "ontem não aparece fechado no banco de horas");
       await r.locator("[data-slot=copiar-banco]").click();
+      await r.locator("[data-slot=menu-do-banco]").click();
+      const [planilha] = await Promise.all([r.waitForEvent("download"), r.locator("[data-slot=baixar-csv]").click()]);
+      const csv = fs.readFileSync(await planilha.path(), "utf8");
+      afirmar(/^banco-de-horas-\d{4}-\d{2}\.csv$/.test(planilha.suggestedFilename()) && csv.includes("08:12;17:27"), "a planilha do mês não trouxe o dia: " + csv.slice(0, 300));
+
+      // os dias que faltam, todos de uma vez: o jeito de sempre preenche, um vira folga, e dá para desfazer
+      await comConfigR({ lancarDesde: noDia(-14) });
+      await r.goto(B + "/rotina?lancar=1");
+      const lote = r.locator("[data-slot=lancar-dias-janela]");
+      await lote.waitFor();
+      const linhasDoLote = lote.locator("[data-slot=linha-do-lancamento]");
+      const quantos = await linhasDoLote.count();
+      afirmar(quantos >= 5, "a janela de lançar devia listar os dias úteis das duas semanas: " + quantos);
+      const primeiroDoLote = await linhasDoLote.first().getAttribute("data-data");
+      await lote.locator("[data-slot=preencher-habitual]").click();
+      await linhasDoLote.first().getByRole("button", { name: /foi folga$/ }).click();
+      await r.locator("[data-slot=lancar-tudo]", { hasText: `${quantos} dias` }).click();
+      await lote.waitFor({ state: "detached" });
+      await ateOsDados((d) => d.jornada.items.find((x) => x.id === primeiroDoLote)?.folga === true && d.jornada.items.filter((x) => x.ponto?.entrada && x.ponto?.saida).length >= quantos + 1, "lançar os dias de uma vez não gravou todos");
+      await r.locator("[data-slot=tudo-lancado]").waitFor();
+      await r.locator("[data-sonner-toast]").getByRole("button", { name: "Desfazer" }).first().click();
+      await r.locator("[data-slot=falta-lancar]", { hasText: `Faltam lançar ${quantos} dias` }).waitFor();
+      await ateOsDados((d) => !d.jornada.items.find((x) => x.id === primeiroDoLote)?.folga, "desfazer não devolveu os dias");
+      await comConfigR({ lancarDesde: ontemR });
+
+      // a semana inteira em blocos: clicar no bloco edita, e o plano continua o mesmo
+      await r.goto(B + "/rotina?v=semana");
+      await r.locator("[data-slot=visao-semana]").waitFor();
+      await r.locator("[data-slot=bloco-da-semana]", { hasText: "Projeto do scan" }).click();
+      await r.locator("[data-slot=bloco-form]").waitFor();
+      await r.keyboard.press("Escape");
+      await r.locator("[data-slot=bloco-form]").waitFor({ state: "detached" });
 
       // dia padrão: um bloco que se repete aparece na semana que vem, e o dia de hoje (que já tem plano) não muda
       await r.getByRole("radio", { name: "Dia", exact: true }).click();
@@ -1799,10 +1881,10 @@ async function main() {
       await dp.locator("[data-slot=linha-do-padrao]").getByLabel("Nome do bloco").fill("Chamados de sempre");
       await r.locator("[data-slot=salvar-dia-padrao]").click();
       await dp.waitFor({ state: "detached" });
-      await r.goto(B + "/rotina?d=" + noDia(6));
+      await r.goto(B + "/rotina?d=" + noDia(7));
       await r.locator("[data-slot=selo-dia-padrao]").waitFor();
       await r.locator("[data-slot=linha-do-dia][data-padrao] [data-slot=bloco]", { hasText: "Chamados de sempre" }).waitFor();
-      afirmar(!(await dados()).jornada.items.some((x) => x.id === noDia(6)), "ver um dia que segue o padrão não deveria gravar nada");
+      afirmar(!(await dados()).jornada.items.some((x) => x.id === noDia(7)), "ver um dia que segue o padrão não deveria gravar nada");
       afirmar((await diaR()).blocos.length === 5, "mexer no dia padrão mudou um dia que já tinha plano próprio");
 
       // a tela Hoje mostra o resumo do dia

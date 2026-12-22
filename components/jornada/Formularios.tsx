@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Copy, NotebookPen, Plus, Presentation, Timer, Trash2 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
+import { useHoje } from "@/components/useHoje";
 import { useCriarTarefa } from "@/components/tarefas/criar";
 import { useFecharComCuidado } from "@/components/Raiz";
 import { Campo, ChipsInput, LinhaCampos, Modal } from "@/components/comum";
@@ -16,19 +17,21 @@ import { CampoSugestoes } from "@/components/ui/chips";
 import { Combobox } from "@/components/ui/command";
 import { CampoSwitch, Segmentado } from "@/components/ui/controles";
 import { Input } from "@/components/ui/input";
+import { SeletorData } from "@/components/ui/data";
 import { Dica } from "@/components/ui/popover";
 import { Seletor } from "@/components/ui/select";
 import { iniciarSessao } from "@/components/shell/SessaoFoco";
 import {
-  DIA_CURTO, NOME_DO_DIA, comEntrada, diaDe, duracao, emHora, emMinutos, esperadoNoDia, lerSaldo, novoBloco, proximoVago, saldoEmTexto,
+  DIA_CURTO, NOME_DO_DIA, comEntrada, contarPonto, diaDaSemana, diaDe, duracao, emHora, emMinutos, esperadoNoDia, lerSaldo, novoBloco, pausaPlanejada, proximoVago, saldoEmTexto,
 } from "@/lib/jornada";
 import { aberta } from "@/lib/lembretes";
 import { nomesConhecidos } from "@/lib/pessoas";
 import { usePref } from "@/lib/preferencias";
 import { MAX_PARTICIPANTES_DO_BLOCO, agoraISO, normalizarBloco, normalizarPonto } from "@/lib/tipos";
-import type { BlocoDaJornada, PausaDoPonto, TipoDeBloco } from "@/lib/tipos";
+import type { BlocoDaJornada, ConfigDaJornada, DiaDaJornada, PausaDoPonto, TipoDeBloco } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
-import { CampoHora, VISUAL_DO_BLOCO, useJornada } from "./pecas";
+import { CampoDuracao, CampoHora, VISUAL_DO_BLOCO, useJornada, useMinuto } from "./pecas";
+import { corDoSaldo, diaCurto } from "./situacao";
 import { useRegistrarBloco } from "./useRegistrarBloco";
 
 const OPCOES_TIPO = (comTarefa: boolean) =>
@@ -300,6 +303,11 @@ export function AjustarPonto({ data, fechar }: { data: string; fechar: () => voi
   const [obs, setObs] = useState(dia.obs);
   const padraoDoDia = esperadoNoDia(jornada.config, { ...dia, folga: false, jornadaMin: null }, data);
 
+  // a pausa dita só pela duração (4.1): null = não foi dita, vale a planejada
+  const [pausaTotal, setPausaTotal] = useState<number | null>(dia.pausaInformada ? dia.pausaMin : null);
+  const hoje = useHoje();
+  const agora = useMinuto();
+
   const erro =
     saida && !entrada ? "Para informar a saída, informe a entrada."
     : entrada && saida && saida <= entrada ? "A saída tem que ser depois da entrada."
@@ -309,19 +317,27 @@ export function AjustarPonto({ data, fechar }: { data: string; fechar: () => voi
     : pausas.some((p) => (entrada && p.inicio < entrada) || (saida && ((p.fim ?? p.inicio) > saida))) ? "As pausas têm que ficar entre a entrada e a saída."
     : "";
 
+  const montar = (d: DiaDaJornada, config: ConfigDaJornada): DiaDaJornada => {
+    const soPelaDuracao = !pausas.length && pausaTotal != null;
+    const base = {
+      ...d,
+      folga,
+      obs: obs.trim(),
+      jornadaMin: jornadaDoDia ? emMinutos(jornadaDoDia) : null,
+      // o servidor mescla com o disco: a marca vai sempre, senão tirar a pausa informada não tiraria nada
+      pausaInformada: soPelaDuracao,
+      pausaMin: soPelaDuracao ? pausaTotal : d.pausaInformada ? null : d.pausaMin,
+      ponto: normalizarPonto({ ...d.ponto, entrada: entrada || null, saida: saida || null, pausas }),
+      atualizadoEm: agoraISO(),
+    };
+    return entrada ? comEntrada(base, entrada, config) : base;
+  };
+  const conta = contarPonto(jornada.config, montar(dia, jornada.config), data, data === hoje ? agora : null);
+  const planejada = dia.pausaInformada ? jornada.config.pausaMin : pausaPlanejada(jornada.config, dia);
+
   const salvar = async () => {
     if (erro) return toast(erro, "erro");
-    const ok = await salvarDia(data, (d, config) => {
-      const base = {
-        ...d,
-        folga,
-        obs: obs.trim(),
-        jornadaMin: jornadaDoDia ? emMinutos(jornadaDoDia) : null,
-        ponto: normalizarPonto({ ...d.ponto, entrada: entrada || null, saida: saida || null, pausas }),
-        atualizadoEm: agoraISO(),
-      };
-      return entrada ? comEntrada(base, entrada, config) : base;
-    });
+    const ok = await salvarDia(data, montar);
     if (ok) fechar();
   };
 
@@ -329,7 +345,7 @@ export function AjustarPonto({ data, fechar }: { data: string; fechar: () => voi
     <Modal
       aberto
       fechar={fechar}
-      titulo="Ajustar os horários do dia"
+      titulo={`Ajustar os horários de ${DIA_CURTO[diaDaSemana(data)]} ${diaCurto(data)}`}
       descricao="Para corrigir um horário, registrar um dia que passou ou marcar uma folga."
       rodape={
         <>
@@ -339,7 +355,7 @@ export function AjustarPonto({ data, fechar }: { data: string; fechar: () => voi
       }
     >
       <div data-slot="ajustar-ponto" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           <Campo rotulo="Entrada" className="flex-none"><CampoHora aria-label="Entrada" valor={entrada} aoMudar={setEntrada} autoFocus /></Campo>
           <Campo rotulo="Saída" className="flex-none"><CampoHora aria-label="Saída" valor={saida} aoMudar={setSaida} /></Campo>
           <Campo rotulo="Jornada deste dia" className="flex-none" dica={`Em branco, vale o padrão (${padraoDoDia ? duracao(padraoDoDia) : "sem expediente"}).`}>
@@ -347,8 +363,19 @@ export function AjustarPonto({ data, fechar }: { data: string; fechar: () => voi
           </Campo>
         </div>
 
-        <Campo rotulo="Pausas" dica="Sem nenhuma pausa informada, o app desconta a pausa planejada nos dias de mais de 6 horas (dá para desligar na configuração).">
+        {/* o resultado acompanha o que é digitado: a hora de sair antes da saída, o saldo depois dela */}
+        <p data-slot="conta-do-ajuste" className="rounded-lg bg-muted px-3 py-2 text-[13px] text-muted-foreground tabular-nums">
+          {erro ? <span data-slot="erro-do-ponto" className="text-destructive">{erro}</span> : !entrada ? "Informe a entrada para ver a hora de sair."
+            : conta.estado === "fechado" ? (
+              <>{duracao(conta.trabalhado)} trabalhadas{conta.pausas > 0 && `, ${duracao(conta.pausas)} de pausa`} · saldo <strong className={cn("font-semibold", corDoSaldo(conta.saldo))}>{saldoEmTexto(conta.saldo ?? 0)}</strong></>
+            ) : conta.saidaPrevista != null && conta.saidaPrevista < 1440 ? (
+              <>Para completar a jornada, a saída é às <strong className="font-semibold text-foreground">{emHora(conta.saidaPrevista)}</strong></>
+            ) : "Sem jornada esperada neste dia: tudo conta como hora extra."}
+        </p>
+
+        <Campo rotulo="Pausas" dica={pausas.length ? undefined : `Só a duração basta. Em branco, vale a planejada (${planejada ? duracao(planejada) : "sem pausa"}), descontada nos dias de mais de 6 horas.`}>
           <div className="flex flex-col gap-2">
+            {!pausas.length && <CampoDuracao aria-label="Pausa total" className="self-start" valor={pausaTotal} aoMudar={setPausaTotal} aoLimpar={() => setPausaTotal(null)} placeholder={planejada ? duracao(planejada) : "sem pausa"} />}
             {pausas.map((p, i) => (
               <div key={i} data-slot="linha-de-pausa" className="flex items-center gap-2">
                 <CampoHora aria-label={`Início da pausa ${i + 1}`} valor={p.inicio} aoMudar={(h) => setPausas((l) => l.map((x, k) => (k === i ? { ...x, inicio: h } : x)))} />
@@ -360,7 +387,7 @@ export function AjustarPonto({ data, fechar }: { data: string; fechar: () => voi
                 </Dica>
               </div>
             ))}
-            <Button variant="outline" size="sm" className="self-start" data-slot="nova-pausa" onClick={() => setPausas((l) => [...l, { inicio: "", fim: null }])}><Plus /> Pausa</Button>
+            <Button variant="outline" size="sm" className="self-start" data-slot="nova-pausa" onClick={() => setPausas((l) => [...l, { inicio: "", fim: null }])}><Plus /> {pausas.length ? "Outra pausa" : "Informar início e fim"}</Button>
           </div>
         </Campo>
 
@@ -372,7 +399,6 @@ export function AjustarPonto({ data, fechar }: { data: string; fechar: () => voi
         <Campo rotulo="Observação">
           <Input aria-label="Observação do dia" value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: saí mais cedo, consulta médica" maxLength={300} />
         </Campo>
-        {erro && <p data-slot="erro-do-ponto" className="text-xs text-destructive">{erro}</p>}
       </div>
     </Modal>
   );
@@ -486,13 +512,15 @@ export function ConfigurarJornada({ fechar }: { fechar: () => void }) {
   const [descontar, setDescontar] = useState(c.descontarPausa);
   const [saldo, setSaldo] = useState(c.saldoInicialMin ? saldoEmTexto(c.saldoInicialMin).replace("h", ":") : "");
   const [avisos, setAvisos] = usePref<boolean>("jornadaAvisos", true);
+  const [feriados, setFeriados] = useState(c.feriados !== false);
+  const [desde, setDesde] = useState(c.lancarDesde ?? "");
   const saldoLido = lerSaldo(saldo);
   const total = emMinutos(jornadaMin) + emMinutos(pausaMin);
 
   const salvar = async () => {
     if (!jornadaMin || emMinutos(jornadaMin) < 30) return toast("A jornada por dia tem que ter pelo menos 30 minutos.", "erro");
     if (saldoLido == null) return toast("Não entendi o saldo inicial. Escreva como +2:30 ou -1:00.", "erro");
-    if (await salvarConfig((cfg) => ({ ...cfg, jornadaMin: emMinutos(jornadaMin), pausaMin: emMinutos(pausaMin), diasDeTrabalho: dias, descontarPausa: descontar, saldoInicialMin: saldoLido }))) {
+    if (await salvarConfig((cfg) => ({ ...cfg, jornadaMin: emMinutos(jornadaMin), pausaMin: emMinutos(pausaMin), diasDeTrabalho: dias, descontarPausa: descontar, saldoInicialMin: saldoLido, feriados, lancarDesde: desde || null }))) {
       toast("Jornada salva. Os dias que já têm entrada registrada continuam com a jornada que tinham.");
       fechar();
     }
@@ -535,6 +563,11 @@ export function ConfigurarJornada({ fechar }: { fechar: () => void }) {
           </div>
         </Campo>
 
+        <CampoSwitch marcado={feriados} aoMudar={setFeriados}>
+          <span className="text-[13px]">Feriados nacionais são folga</span>
+          <span className="block text-xs text-muted-foreground">O app já sabe as datas. Carnaval, Corpus Christi e feriados da sua cidade você marca em Folga ou férias.</span>
+        </CampoSwitch>
+
         <CampoSwitch marcado={descontar} aoMudar={setDescontar}>
           <span className="text-[13px]">Descontar a pausa quando eu não registrar</span>
           <span className="block text-xs text-muted-foreground">Em dia de mais de 6 horas sem nenhuma pausa registrada, o app tira a pausa acima do tempo trabalhado.</span>
@@ -545,9 +578,14 @@ export function ConfigurarJornada({ fechar }: { fechar: () => void }) {
           <span className="block text-xs text-muted-foreground">Um aviso discreto dentro do app, só neste navegador. Também avisa quando a jornada do dia se completa.</span>
         </CampoSwitch>
 
-        <Campo rotulo="Saldo que você já tinha no banco de horas" dica="Opcional. Horas e minutos com sinal: +2:30 ou -1:00." className="max-w-64">
-          <Input aria-label="Saldo inicial do banco de horas" value={saldo} onChange={(e) => setSaldo(e.target.value)} placeholder="+0:00" className={cn("tabular-nums", saldoLido == null && "border-destructive")} />
-        </Campo>
+        <LinhaCampos>
+          <Campo rotulo="Saldo que você já tinha" dica="Opcional, com sinal: +2:30 ou -1:00.">
+            <Input aria-label="Saldo inicial do banco de horas" value={saldo} onChange={(e) => setSaldo(e.target.value)} placeholder="+0:00" className={cn("tabular-nums", saldoLido == null && "border-destructive")} />
+          </Campo>
+          <Campo rotulo="Avisar dos dias sem lançar desde" dica="Em branco, desde o seu primeiro dia lançado.">
+            <SeletorData aria-label="Avisar dos dias sem lançar desde" valor={desde} aoMudar={setDesde} placeholder="Primeiro dia lançado" />
+          </Campo>
+        </LinhaCampos>
       </div>
     </Modal>
   );

@@ -7,11 +7,14 @@
 //     pausa = a planejada (config) enquanto nenhuma pausa foi registrada; depois, as pausas de verdade
 //   trabalhado     = (saída ou agora) − entrada − pausas
 //     sem pausa registrada num dia de mais de 6h, a pausa planejada é descontada (config.descontarPausa)
+//     pausa informada só pela duração (4.1, dia.pausaInformada) é sempre tirada
 //   saldo do dia   = trabalhado − jornada do dia; só entra no banco de horas o dia com entrada e saída
 //   dia sem registro não conta (nem a favor, nem contra): quem não usou o app num dia não fica devendo 8h
-//   folga, feriado e dia fora dos dias de trabalho: nada é esperado, tudo o que for trabalhado é extra
+//   folga, feriado nacional (4.1) e dia fora dos dias de trabalho: nada é esperado, tudo o que for trabalhado é extra
+// Quem diz se falta lançar um dia, e simula a hora de sair, é lib/lancamentos.ts (4.1).
 // Limite conhecido: o expediente cabe num dia de calendário (turno que atravessa a meia-noite não é atendido).
 
+import { feriadoEm } from "./feriados";
 import { ID_CONFIG_JORNADA, agoraISO, dataReal, horaValida, normalizarBloco, normalizarConfigDaJornada, normalizarDiaDaJornada, novoId } from "./tipos";
 import type { BlocoDaJornada, Colecao, ConfigDaJornada, DiaDaJornada, ItemDaJornada, PontoDoDia } from "./tipos";
 
@@ -138,20 +141,31 @@ export function diaVazio(data: string): DiaDaJornada {
 /** O dia gravado ou, se ainda não existe, um dia em branco (que só passa a existir quando for gravado). */
 export const diaDe = (j: Jornada, data: string) => j.dias.get(data) ?? diaVazio(data);
 
-/** O plano do dia: o do próprio dia, se o usuário já mexeu nele, ou o dia padrão daquele dia da semana. */
+/** Folga ou feriado (4.1), a não ser que o dia tenha uma jornada própria: o dia padrão não vale nele. */
+export const semRotina = (config: ConfigDaJornada, dia: DiaDaJornada | undefined, data: string) => !!dia?.folga || (!dia?.jornadaMin && !!feriadoDoDia(config, data));
+
+/**
+ * O plano do dia: o do próprio dia, se o usuário já mexeu nele, ou o dia padrão daquele dia da semana. Em folga e
+ * feriado o dia padrão não vale: ninguém tem "Chamados" às 8h no Natal.
+ */
 export function blocosDoDia(j: Jornada, data: string): { blocos: BlocoDaJornada[]; doPadrao: boolean } {
   const dia = j.dias.get(data);
   if (dia?.planejado) return { blocos: dia.blocos, doPadrao: false };
+  if (semRotina(j.config, dia, data)) return { blocos: [], doPadrao: false };
   const padrao = j.config.padrao[String(diaDaSemana(data))] ?? [];
   return { blocos: padrao, doPadrao: padrao.length > 0 };
 }
 
 // ---------- o que é esperado num dia ----------
 
-/** Quantos minutos de trabalho são esperados neste dia. */
+/** O nome do feriado nacional que tira o expediente deste dia (4.1), ou null. Dá para desligar na configuração. */
+export const feriadoDoDia = (config: ConfigDaJornada, data: string) => (config.feriados === false ? null : feriadoEm(data));
+
+/** Quantos minutos de trabalho são esperados neste dia. A jornada fixada no próprio dia vale mais que o feriado. */
 export function esperadoNoDia(config: ConfigDaJornada, dia: DiaDaJornada | undefined, data: string) {
   if (dia?.folga) return 0;
   if (dia?.jornadaMin != null) return dia.jornadaMin;
+  if (feriadoDoDia(config, data)) return 0;
   return config.diasDeTrabalho.includes(diaDaSemana(data)) ? config.jornadaMin : 0;
 }
 
@@ -171,6 +185,8 @@ export interface ContaDoPonto {
   pausas: number;
   /** A pausa não foi registrada e a planejada foi descontada. */
   pausaDescontada: boolean;
+  /** A pausa foi informada só pela duração (4.1). */
+  pausaInformada: boolean;
   emPausa: boolean;
   trabalhado: number;
   /** trabalhado − esperado. null enquanto o dia não fecha. */
@@ -195,7 +211,7 @@ export function contarPonto(config: ConfigDaJornada, dia: DiaDaJornada | undefin
   const esperado = esperadoNoDia(config, dia, data);
   const planejada = pausaPlanejada(config, dia);
   const p: PontoDoDia | undefined = dia?.ponto;
-  const nada = { esperado, bruto: 0, pausas: 0, pausaDescontada: false, emPausa: false, trabalhado: 0, saldo: null, saidaPrevista: null, falta: 0, extra: 0, pausaNaPrevisao: 0 };
+  const nada = { esperado, bruto: 0, pausas: 0, pausaDescontada: false, pausaInformada: false, emPausa: false, trabalhado: 0, saldo: null, saidaPrevista: null, falta: 0, extra: 0, pausaNaPrevisao: 0 };
   if (!p?.entrada) return { estado: "sem-registro", ...nada };
   const entrada = emMinutos(p.entrada);
   const aberto = !p.saida;
@@ -215,8 +231,9 @@ export function contarPonto(config: ConfigDaJornada, dia: DiaDaJornada | undefin
     }
   }
   const registrou = p.pausas.length > 0;
-  const pausaDescontada = !registrou && config.descontarPausa && planejada > 0 && bruto > SEIS_HORAS;
-  const pausas = registrou ? fechadas + emAberto : pausaDescontada ? planejada : 0;
+  const pausaInformada = !registrou && dia?.pausaInformada === true;
+  const pausaDescontada = !registrou && !pausaInformada && config.descontarPausa && planejada > 0 && bruto > SEIS_HORAS;
+  const pausas = registrou ? fechadas + emAberto : pausaDescontada || pausaInformada ? Math.min(planejada, bruto) : 0;
   const trabalhado = Math.max(0, bruto - pausas);
 
   // previsão: enquanto nada foi registrado vale a pausa planejada; pausa em andamento conta pelo que
@@ -229,6 +246,7 @@ export function contarPonto(config: ConfigDaJornada, dia: DiaDaJornada | undefin
     bruto,
     pausas,
     pausaDescontada,
+    pausaInformada,
     emPausa,
     trabalhado,
     saldo: aberto ? null : trabalhado - esperado,
@@ -297,7 +315,7 @@ const ordenar = (blocos: BlocoDaJornada[]) => [...blocos].sort((a, b) => a.inici
  */
 export function comPlanoProprio(dia: DiaDaJornada, config: ConfigDaJornada): DiaDaJornada {
   if (dia.planejado) return dia;
-  const padrao = config.padrao[String(diaDaSemana(dia.data))] ?? [];
+  const padrao = semRotina(config, dia, dia.data) ? [] : config.padrao[String(diaDaSemana(dia.data))] ?? [];
   return { ...dia, planejado: true, blocos: padrao.map((b) => ({ ...b, feito: false })) };
 }
 

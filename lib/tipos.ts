@@ -895,6 +895,11 @@ export interface DiaDaJornada {
   jornadaMin: number | null;
   /** Pausa planejada neste dia, em minutos, fixada junto com a jornada. */
   pausaMin: number | null;
+  /**
+   * A pausa do dia foi informada pela duração, sem os horários (4.1): `pausaMin` é o que aconteceu, e é tirada
+   * sempre, sem depender da regra das 6 horas. Pausa com horário registrado vale mais.
+   */
+  pausaInformada?: boolean;
   obs: string;
   /** Quando o dia foi começado (planejado), com ou sem o Copilot (3.38). Carimbo; ausente = não foi. Ver lib/habito.ts. */
   planejouEm?: string;
@@ -920,6 +925,10 @@ export interface ConfigDaJornada {
   descontarPausa: boolean;
   /** Saldo de banco de horas que já existia antes de começar a usar o app, em minutos. */
   saldoInicialMin: number;
+  /** Os feriados nacionais contam como dia sem expediente (4.1). Sem valor: sim. */
+  feriados?: boolean;
+  /** A partir de que dia o app cobra os dias sem lançar (4.1). Sem valor: desde o primeiro dia com entrada. */
+  lancarDesde?: string | null;
   /** O dia padrão de cada dia da semana ("0" a "6"). */
   padrao: Record<string, BlocoDaJornada[]>;
   atualizadoEm: string;
@@ -1480,8 +1489,12 @@ export function normalizarConfigDaJornada(c: Partial<ConfigDaJornada> | null | u
   const padrao: Record<string, BlocoDaJornada[]> = {};
   const bruto = (x.padrao && typeof x.padrao === "object" ? x.padrao : {}) as Record<string, unknown>;
   for (const d of ["0", "1", "2", "3", "4", "5", "6"]) padrao[d] = blocos(bruto[d]).map((b) => ({ ...b, feito: false }));
+  const { feriados, lancarDesde, ...resto } = x;
   return {
-    ...x,
+    ...resto,
+    // ausentes em quem nunca mexeu; depois disso vão sempre, porque o servidor mescla com o que está no disco
+    ...(typeof feriados === "boolean" ? { feriados } : {}),
+    ...(lancarDesde !== undefined ? { lancarDesde: dataReal(lancarDesde) ? lancarDesde : null } : {}),
     id: ID_CONFIG_JORNADA,
     tipo: "config",
     jornadaMin: inteiro(x.jornadaMin, 480, 30, 16 * 60),
@@ -1500,13 +1513,15 @@ const carimboValido = (v: unknown) => (typeof v === "string" && v.length <= 40 &
 export function normalizarDiaDaJornada(d: Partial<DiaDaJornada>): DiaDaJornada {
   const data = dataReal(d.id) ? d.id : dataReal(d.data) ? d.data : str(d.id);
   // as marcas do hábito (3.38) só são gravadas quando existem: dia antigo continua com a forma de sempre
-  const { planejouEm: _p, fechouEm: _f, ...resto } = d;
+  const { planejouEm: _p, fechouEm: _f, pausaInformada: _i, ...resto } = d;
   const planejouEm = carimboValido(d.planejouEm);
   const fechouEm = carimboValido(d.fechouEm);
   return {
     ...resto,
     ...(planejouEm ? { planejouEm } : {}),
     ...(fechouEm ? { fechouEm } : {}),
+    // o servidor mescla com o que está no disco: desligar tem que ir como false, não como ausência
+    ...(typeof d.pausaInformada === "boolean" ? { pausaInformada: d.pausaInformada && d.pausaMin != null } : {}),
     id: str(d.id) || data,
     tipo: "dia",
     data,

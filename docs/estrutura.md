@@ -99,7 +99,8 @@ components/
   paginas/                documentação: Explorador (árvore, favoritas, busca, arrastar com três zonas e Alt+setas), Abas, EditorPagina (a página aberta e o sumário), QuadroPaginas, ListaPaginas, MapaDePaginas (quem cita quem), Historico (versões guardadas), MoverPagina (a janela "para dentro de outra página") e pecas (ações, menu com Mover, ícone, estado)
   paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
   jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (CartaoConquista, Confete; o Anel foi para ui/graficos.tsx na 3.40)
-  jornada/                rotina e ponto: LinhaDoDia (linha do tempo com arrastar), Paineis (ponto, plano, semana, banco de horas), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
+  jornada/                rotina e ponto: FaixaDaSemana (a semana no topo, com o que falta lançar), PainelDaJornada (a hora de sair, o ponto e lançar no lugar), LinhaDoDia (linha do tempo com arrastar), MenuDoBloco, VisaoSemana,
+                          BancoDeHoras (calendário e tabela do mês) e NumeroDoBanco, LancarDias (em lote, e folga por período), Paineis (hora extra e focos sem horário), situacao (ícone, nome e cor de cada situação do dia), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
                           Ferramenta (ficha da barra superior, avisos, cartão da tela Hoje), pecas (useJornada, usePonto, useMinuto, CampoHora) e, desde a 3.46, useRegistrarBloco.ts (o bloco cumprido vira registro da tarefa)
   editor/                 editor de texto rico: EditorRico (barra, menu "/", imagens) e extensoes (Tiptap, regras de segurança, prévia do diagrama);
                           JanelaSvg (a janela "Desenho SVG": colar o código, ver antes, pedir ao Copilot) e svg.ts (medirDesenho e desenhoParaEnviar, no navegador; 3.31)
@@ -230,6 +231,8 @@ lib/
   quebrar.ts              quebrar a tarefa (3.35): promptQuebrar, lerQuebra, quebraDaTarefa (as tarefas novas, os passos movidos e o que muda na original)
   dia.ts                  os momentos do dia do Assistente (3.36, 3.37): oQueConferir (o que parece desatualizado, sem IA), oQuePerguntar (por momento), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, semFocoDeHoje, planoAplicado, replanejamento, planoRefeito, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
   fechar-dia.ts           o fechamento do dia com o Copilot (3.37): fechamentoAplicado, normalizarFechamentoDoDia, diaFechado, fechamentoDeAntes, itensDeixados, planoDoFechamento (a manhã seguinte), textoDaDailyDoCopilot (funções puras)
+  lancamentos.ts          Rotina (4.1): situacaoDoDia e diasParaLancar (o que falta lançar), saidaPara/entradaPara e cenariosDeSaida (a hora de sair), horarioHabitual, lançar em lote, folga por período, copiar e deslocar o plano, semanasDoMes, textoDoMes e csvDoMes (funções puras)
+  feriados.ts             feriados nacionais do Brasil por conta (4.1): pascoa, feriadosDoAno, feriadoEm
   habito.ts               manter o hábito (3.38): comDiaMarcado (as marcas planejouEm e fechouEm do dia da jornada), diaDeTrabalho, sequenciaDoHabito, ritmoDosDias, mapaDoHabito (3.40: as últimas semanas, dia a dia), contarNoPeriodo, habitoDosDias (funções puras; o "em dia" é emDia() de dia.ts)
   revisao-semana.ts       revisar a semana com o Copilot (3.38): periodoDaRevisao, promptRevisao, lerRevisao, comSugestaoDaRevisao, revisaoAplicada, normalizarRevisaoDaSemana, revisaoVale, textoDaRevisao, paginasComARevisao (a página da semana dentro de "Revisões da semana")
   tempo-status.ts         tempo em cada status: tempoPorStatus (dos marcos, com o que é estimado) e mediaDeEspera (funções puras)
@@ -296,6 +299,7 @@ testes/radar.test.mjs     testes do Radar das frentes (node testes/radar.test.mj
 testes/integridade.test.mjs testes da verificação de integridade (node testes/integridade.test.mjs)
 testes/paginas.test.mjs   testes da árvore de páginas, do sumário, da busca e dos modelos (node testes/paginas.test.mjs)
 testes/grafo.test.mjs     testes do mapa das páginas (node testes/grafo.test.mjs)
+testes/lancamentos.test.mjs testes da Rotina replanejada (4.1): feriados, dias sem lançar, hora de sair nos dois sentidos, lançar em lote e desfazer, folga por período, plano copiado e deslocado, mês em texto e em CSV (node testes/lancamentos.test.mjs)
 testes/jornada.test.mjs   testes da rotina, do ponto e do banco de horas (node testes/jornada.test.mjs)
 testes/lembretes.test.mjs testes do motor de lembretes e do agrupamento por tarefa (node testes/lembretes.test.mjs)
 testes/fechamento.test.mjs testes do fechamento do dia, da daily e da transcrição no modo reunião

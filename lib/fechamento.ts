@@ -4,6 +4,7 @@
 
 import { type EventoDiario, eventosDoDiario, tituloDoDia } from "./diario";
 import { esperasDe, resumoEspera } from "./espera";
+import { feriadoEm } from "./feriados";
 import { type PassoAberto, aberta, passoEhMeu, passosAbertosDe } from "./lembretes";
 import { paraTextoPlano } from "./texto-rico";
 import { type Dados, type Tarefa, ordenarRegistros, tipoInfo } from "./tipos";
@@ -15,12 +16,15 @@ const deIso = (s: string) => {
 };
 const iso = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 
-/** O próximo dia (depois de `data`) que está entre os dias de trabalho. Sem dias de trabalho, o dia seguinte. */
-export function proximoDiaDeTrabalho(data: string, diasDeTrabalho: number[]): string {
+/**
+ * O próximo dia (depois de `data`) que está entre os dias de trabalho. Sem dias de trabalho, o dia seguinte.
+ * `feriados` (4.1) pula também os feriados nacionais: passe `config.feriados !== false`.
+ */
+export function proximoDiaDeTrabalho(data: string, diasDeTrabalho: number[], feriados = false): string {
   const d = deIso(data);
   for (let i = 0; i < 14; i++) {
     d.setDate(d.getDate() + 1);
-    if (!diasDeTrabalho.length || diasDeTrabalho.includes(d.getDay())) return iso(d);
+    if (!diasDeTrabalho.length || (diasDeTrabalho.includes(d.getDay()) && !(feriados && feriadoEm(iso(d))))) return iso(d);
   }
   return iso(d);
 }
@@ -66,9 +70,9 @@ function impedimentoDe(t: Tarefa): string | null {
   return null;
 }
 
-export function montarFechamento(dados: Pick<Dados, "tarefas">, dia: string, diasDeTrabalho: number[]): Fechamento {
+export function montarFechamento(dados: Pick<Dados, "tarefas">, dia: string, diasDeTrabalho: number[], feriados = false): Fechamento {
   const tarefas = dados.tarefas;
-  const proximo = proximoDiaDeTrabalho(dia, diasDeTrabalho);
+  const proximo = proximoDiaDeTrabalho(dia, diasDeTrabalho, feriados);
   const abertas = tarefas.filter(aberta);
   const meus = passosAbertosDe(tarefas).filter((x) => passoEhMeu(x.passo));
   return {

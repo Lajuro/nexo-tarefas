@@ -179,6 +179,12 @@ nexo bater_ponto --marca saida                  # sem --hora, vale a hora de ago
 ```
 A resposta traz o trabalhado, a saída prevista e o saldo do dia. Entrada de novo corrige a hora; `--marca reabrir` tira a saída. `--data ontem` (com `--hora`) acerta um dia que passou.
 
+**"A que horas eu saio?" / "o que falta lançar?"**
+```bash
+nexo ver_rotina
+```
+Antes da entrada, a resposta traz `saida_se_entrar_agora`; depois dela, `saida_prevista`. `dias_sem_lancar` lista os dias de trabalho que ficaram sem entrada ou sem saída: pergunte os horários ao dono e registre com `bater_ponto --data`. Nunca preencha um dia por conta própria. Em feriado nacional vem `feriado`, e nada é esperado no dia.
+
 **"Reserva das 14h às 15h para X" / "tenho reunião com a Marina às 16h"**
 ```bash
 nexo ver_rotina

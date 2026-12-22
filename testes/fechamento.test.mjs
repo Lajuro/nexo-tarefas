@@ -84,6 +84,9 @@ teste("próximo dia de trabalho pula o fim de semana", () => {
   assert.equal(F.proximoDiaDeTrabalho(SEXTA, SEG_A_SEX), SEGUNDA);
   assert.equal(F.proximoDiaDeTrabalho("2026-11-18", SEG_A_SEX), "2026-11-19");
   assert.equal(F.proximoDiaDeTrabalho(SEXTA, []), "2026-11-21");
+  // 4.1: feriado nacional é pulado quando os feriados contam (24/12 é quinta, 25 é Natal)
+  assert.equal(F.proximoDiaDeTrabalho("2026-12-24", SEG_A_SEX, true), "2026-12-28");
+  assert.equal(F.proximoDiaDeTrabalho("2026-12-24", SEG_A_SEX), "2026-12-25");
 });
 
 teste("fechamento: o que saiu no dia (sem o marco de criação, com a conclusão)", () => {

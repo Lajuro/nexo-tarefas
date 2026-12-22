@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "4.0";
+export const VERSAO_NOVIDADES = "4.1";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "4.1", icone: CalendarClock, titulo: "A Rotina, replanejada", texto: "A tela Rotina foi refeita: a semana no topo com o que falta lançar, a hora de sair calculada antes mesmo de você registrar a entrada, uma visão da semana inteira e o banco de horas em calendário.", href: "/rotina", rotulo: "Abrir a Rotina",
+    pontos: [
+      "Digite a hora de entrada e veja a que horas você sai. Ou digite a hora em que quer sair e veja quando entrar. Nada é registrado até você clicar em Entrei.",
+      "Os dias que ficaram sem lançar aparecem na semana, no menu e na tela Hoje. Lançar todos abre a lista e preenche com o seu horário de costume.",
+      "Se o plano do dia passa da jornada, o painel diz a que horas você sairia cumprindo tudo, e também a hora que zera o saldo da semana.",
+      "Feriados nacionais já contam como folga. Férias e outros feriados você marca por período, em Folga ou férias.",
+      "O banco de horas virou um calendário, com o saldo de cada semana, e dá para baixar o mês para o Excel.",
+    ] },
   { versao: "4.0", icone: Sunrise, titulo: "O Nexo de cara nova", texto: "O app inteiro foi redesenhado: letras novas, cores novas, a tela como uma folha pousada na mesa e, no topo da tela Hoje, o horizonte do seu dia. Tudo continua onde estava.", href: "/", rotulo: "Ver a tela Hoje",
     pontos: [
       "Na tela Hoje, o céu acompanha a hora: amanhece, entardece e fica de noite com você. A sua rotina corre pelo fio embaixo dele, com um ponto marcando agora.",

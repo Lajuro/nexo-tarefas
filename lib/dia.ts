@@ -348,7 +348,7 @@ export function promptDia(e: EntradaDoDia): PromptDoDia {
   const hoje = e.hoje ?? hojeISO();
   const momento = e.momento ?? "manha";
   const plano = momento !== "manha" && planoDoDiaVale(e.plano ?? null, hoje) ? e.plano! : null;
-  const proximo = momento === "fim" ? proximoDiaDeTrabalho(hoje, e.jornada.config.diasDeTrabalho) : "";
+  const proximo = momento === "fim" ? proximoDiaDeTrabalho(hoje, e.jornada.config.diasDeTrabalho, e.jornada.config.feriados !== false) : "";
   const todas = apelidosDasTarefas(e.tarefas);
   const contei: Record<string, string> = {};
   for (const { tarefa } of todas) {

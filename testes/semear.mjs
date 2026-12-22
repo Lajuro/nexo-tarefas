@@ -339,8 +339,10 @@ for (let delta = -1; delta >= -14 && uteis.length < pontos.length; delta--) if (
 for (const delta of uteis) {
   const [entrada, saida] = pontos[usados++];
   // o hábito (3.38): quase todo dia foi começado e fechado; um ficou sem fechar e outro sem nada, para a grade ter o que mostrar
-  const marcas = usados === 4 ? {} : { planejouEm: na(dia(delta), entrada), ...(usados === 2 ? {} : { fechouEm: na(dia(delta), saida) }) };
-  jornada.push({ id: dia(delta), ponto: { entrada, saida, pausas: usados % 3 === 0 ? [] : [{ inicio: "12:00", fim: usados % 2 ? "13:00" : "13:10" }] }, jornadaMin: 480, pausaMin: 60, ...marcas });
+  const marcas = { planejouEm: na(dia(delta), entrada), ...(usados === 2 ? {} : { fechouEm: na(dia(delta), saida) }) };
+  // dois dias que pedem lançamento (4.1): um em que a saída não foi batida e um sem nada
+  if (usados === 4) continue;
+  jornada.push({ id: dia(delta), ponto: { entrada, saida: usados === 2 ? null : saida, pausas: usados % 3 === 0 ? [] : [{ inicio: "12:00", fim: usados % 2 ? "13:00" : "13:10" }] }, jornadaMin: 480, pausaMin: 60, ...marcas });
 }
 jornada.push({
   id: dia(0), planejado: true,

@@ -296,6 +296,17 @@ async function medirOCeu(navegador, tema, hora) {
     mudar: [{ oQue: "Fechar o dia também na sexta", porQue: "Foi o dia que ficou sem fechamento." }, { oQue: "Cobrar retorno no terceiro dia", porQue: "Duas esperas passaram de uma semana." }],
     sobreOCombinado: "Do que foi combinado na revisão anterior, o planejamento de manhã aconteceu em quatro dos cinco dias.",
   };
+  // o último dia útil que ficou sem lançar (o cenário deixa um): a janela de lançar no lugar do ponto (4.1)
+  const comEntrada = new Set((dados.jornada?.items ?? []).filter((x) => x.ponto?.entrada).map((x) => x.id));
+  const semLancar = (() => {
+    const d = new Date();
+    for (let i = 0; i < 30; i++) {
+      d.setDate(d.getDate() - 1);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (d.getDay() % 6 !== 0 && !comEntrada.has(iso)) return iso;
+    }
+    return hoje;
+  })();
   const ROTAS = [
     ["hoje", "/"],
     // o Assistente (3.36) nos dois modos: começar o dia (sem plano) e o plano de hoje (com um plano guardado: duas tarefas no foco, uma que saiu e uma que ficou para depois)
@@ -304,7 +315,7 @@ async function medirOCeu(navegador, tema, hora) {
     ["assistente-fechado", "/assistente", { "nexo:planoDoDia": PLANO_DO_DIA, "nexo:fechamentoDoDia": FECHAMENTO }],
     ["assistente-manha-seguinte", "/assistente", { "nexo:fechamentoDoDia": { ...FECHAMENTO, data: diaAntes, proximo: hoje } }],
     ["tarefas", "/tarefas"], ["tarefas-lista", "/tarefas", { "nexo:visaoTarefas": "lista" }], ["tarefas-quadro", "/tarefas", { "nexo:visaoTarefas": "quadro" }],
-    ["tarefa", `/tarefas/${tarefa.id}`], ["reuniao", `/tarefas/${tarefa.id}/reuniao`], ["rotina", "/rotina"], ["banco", "/rotina?v=banco"], ["pendencias", "/pendencias"], ["notas", "/notas"],
+    ["tarefa", `/tarefas/${tarefa.id}`], ["reuniao", `/tarefas/${tarefa.id}/reuniao`], ["rotina", "/rotina"], ["rotina-semana", "/rotina?v=semana"], ["rotina-sem-lancar", `/rotina?d=${semLancar}`], ["rotina-lote", "/rotina?lancar=1"], ["banco", "/rotina?v=banco"], ["banco-tabela", "/rotina?v=banco", { "nexo:bancoVisao": "tabela" }], ["pendencias", "/pendencias"], ["notas", "/notas"],
     ["paginas", "/paginas"], ["perguntar", "/perguntar"], ["prompts", "/prompts"], ["categorias", "/categorias"], ["tags", "/categorias?aba=tags"], ["categoria", `/categorias/${cat.id}`],
     ["pessoas", "/pessoas"], ...(pessoa ? [["pessoa", `/pessoas?p=${encodeURIComponent(pessoa.nome)}`]] : []), ["links", "/links"],
     ["radar", "/radar"], ["diario", "/diario"], ["decisoes", "/decisoes"], ["revisao", "/revisao"], ["revisao-guardada", "/revisao", { "nexo:revisaoDaSemana": REVISAO }], ["relatorios", "/relatorios"], ["conquistas", "/conquistas"],

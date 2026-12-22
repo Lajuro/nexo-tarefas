@@ -83,7 +83,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   const prefOk = normalizarPrefFechamento(pref);
   const tarefas = useMemo(() => dados?.tarefas ?? [], [dados?.tarefas]);
   const categorias = dados?.categorias.items ?? [];
-  const f = useMemo(() => montarFechamento({ tarefas }, hoje, jornada.config.diasDeTrabalho), [tarefas, hoje, jornada.config.diasDeTrabalho]);
+  const f = useMemo(() => montarFechamento({ tarefas }, hoje, jornada.config.diasDeTrabalho, jornada.config.feriados !== false), [tarefas, hoje, jornada.config]);
   // Os focos que estavam abertos ao abrir a janela continuam na lista depois de levados ou soltos (com a escolha marcada).
   const [focosDaAbertura] = useState(() => f.focosAbertos.map((t) => t.id));
   const conta = contarPonto(jornada.config, diaDe(jornada, hoje), hoje, minutoDeAgora());

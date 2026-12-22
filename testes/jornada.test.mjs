@@ -417,7 +417,7 @@ teste("banco de horas: semana, mês e acumulado; dia sem registro e dia sem saí
   assert.equal(J.linhaDoDia(j, "2026-11-18", hoje, null).estado, "sem-saida");
   assert.equal(J.linhaDoDia(j, "2026-11-18", hoje, null).saldo, null);
   assert.equal(J.linhaDoDia(j, "2026-11-19", hoje, null).estado, "folga");
-  assert.equal(J.linhaDoDia(j, "2026-11-20", hoje, null).estado, "sem-registro");
+  assert.equal(J.linhaDoDia(j, "2026-11-20", hoje, null).estado, "folga", "20 de novembro é feriado nacional (4.1)");
   assert.equal(J.linhaDoDia(j, "2026-11-20", hoje, null).saldo, null, "sexta sem registro não vira −8h");
   assert.equal(J.linhaDoDia(j, "2026-11-22", hoje, null).estado, "folga", "domingo sem ponto é folga");
   // hoje em aberto: mostra o trabalhado até agora, sem saldo

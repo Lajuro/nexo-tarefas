@@ -645,19 +645,34 @@ A 3.6 foi uma passada de acabamento na interface, sem mexer nos dados:
 - **Tela Hoje sem números repetidos**: saíram os quatro cartões de contagem (já estão no menu e na barra de status) e o segundo botão de "Nova tarefa".
 - **Letras e contraste**: o texto miúdo subiu de 11 para 12 px, os prazos em âmbar ficaram mais escuros e o círculo de concluir passo ganhou uma área de clique maior.
 
-## Rotina: o dia em blocos, a hora de sair e o banco de horas (3.5)
+## Rotina: a hora de sair, o que falta lançar e o dia em blocos
 
-Além das tarefas, o dia tem uma rotina. Na tela **Rotina** (`G` depois `O`):
+Além das tarefas, o dia tem uma rotina. Na tela **Rotina** (`G` depois `O`), refeita na 4.1, há três visões: **Dia**, **Semana** e **Banco de horas**.
 
-- **Planeje o dia em blocos**: clique num horário da linha do tempo e reserve aquele tempo para uma tarefa do app, para uma atividade que não é tarefa (como "Chamados") ou para uma pausa (almoço, jantar). Arraste um bloco para mudar o horário e puxe a borda de baixo para mudar a duração.
-- **Dia padrão**: monte uma vez os blocos que se repetem em cada dia da semana (os chamados da manhã, o almoço). Todo dia já nasce com eles, e o que você mudar num dia vale só para aquele dia.
+**A que horas eu saio?**
+
+- Digite a hora em que entrou, ou em que pretende entrar, e o Nexo mostra a saída. O padrão é 8h de trabalho + 1h de almoço: entrou 08:12, sai 17:12. Funciona ao contrário também: digite a hora em que quer sair e ele diz quando entrar.
+- Isso é só conta. Quem registra é o botão **Entrei agora** (ou **Entrei às 08:12**). Depois, a tela mostra quanto falta, e a hora de sair se ajusta quando você registra a pausa.
+- Se os blocos do dia passam da jornada, aparece também a hora de sair **cumprindo o plano inteiro**. Se a semana tem saldo, a hora que **zera a semana**. E em **Se eu sair às**, o saldo que daria.
+
+**O que falta lançar?**
+
+- A faixa do topo mostra a semana: as horas e o saldo de cada dia. Dia de trabalho sem entrada fica como **Não lançado**, e sem a saída, **Falta a saída**. A linha de baixo lista todos os que faltam, de qualquer semana, e o número aparece no menu e na tela Hoje.
+- Clique no dia para lançar ali mesmo, ou em **Lançar todos**: a janela traz a lista inteira e **Preencher os vazios** usa o horário que você costuma fazer. Dá para desfazer.
+- Começou a usar agora e não quer lançar o passado? **Contar só a partir de hoje**.
+- Feriados nacionais já são folga. Carnaval, Corpus Christi, feriado da cidade e férias você marca em **Folga ou férias**, por período.
+
+**O que faço em cada hora?**
+
+- **Planeje o dia em blocos**: clique num horário (ou arraste para escolher a duração) e reserve aquele tempo para uma tarefa do app, para uma atividade que não é tarefa (como "Chamados") ou para uma pausa. Arraste um bloco para mudar o horário e puxe a borda de baixo para mudar a duração. O botão direito duplica, passa para o próximo dia ou tira.
+- **Dia padrão**: monte uma vez os blocos que se repetem em cada dia da semana. Todo dia já nasce com eles, e o que você mudar num dia vale só para aquele dia.
 - **O app acompanha**: a barra superior mostra o bloco de agora e quanto falta, e um aviso aparece quando um bloco começa e 5 minutos antes de ele acabar.
-- **Ponto**: clique em **Entrei agora** (ou digite a hora) e o Nexo diz a que horas você sai. O padrão é 8h de trabalho + 1h de almoço, 9h no total: entrou 08:12, sai 17:12. Registre a saída e a volta da pausa e a hora de sair se ajusta. Se esquecer de registrar a pausa, ele desconta 1h nos dias de mais de 6 horas.
-- **Hora extra**: dá para planejar além do expediente. A linha "Fim do expediente", a faixa hachurada e o selo "extra" nos blocos deixam claro o que passou da jornada.
-- **Banco de horas**: saldo da semana, do mês e acumulado, com o mês dia a dia e um botão para copiar em texto. Só entra no saldo o dia com entrada e saída; dia sem registro não conta contra você.
-- **Jornada** (botão no topo): horas por dia, tamanho da pausa, dias de trabalho, saldo que você já tinha e os avisos.
+- **Hora extra**: dá para planejar além do expediente. A linha "Fim do expediente", a faixa hachurada e o selo "extra" deixam claro o que passou da jornada.
+- **Semana** mostra os blocos dos sete dias lado a lado.
 
-Esqueceu de bater o ponto? Abra o dia, clique em **Ajustar** e informe os horários. Lá também se marca folga ou feriado.
+**Banco de horas**: o mês em calendário (ou em tabela), com o saldo de cada semana, do mês e o acumulado. Dá para copiar em texto ou baixar para o Excel. Só entra no saldo o dia com entrada e saída: dia sem lançar é avisado, mas não conta contra você.
+
+**Jornada** (botão no topo): horas por dia, tamanho da pausa, dias de trabalho, feriados, saldo que você já tinha e os avisos. Para corrigir um dia, abra-o e clique em **Ajustar**: lá dá para informar a pausa só pela duração, sem lembrar a hora exata.
 
 ## Documentação (3.1)
 
