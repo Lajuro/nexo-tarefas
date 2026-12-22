@@ -61,7 +61,7 @@ teste("sem dados: nível 1, nada alcançado, nada quebra", () => {
   const e = J.calcularJogo(vazio, HOJE);
   assert.equal(e.xp, 0);
   assert.equal(e.nivel.n, 1);
-  assert.deepEqual(e.hoje, { avancos: 0, xp: 0, meta: J.META_PADRAO, bateu: false });
+  assert.deepEqual(e.hoje, { avancos: 0, xp: 0, meta: J.META_PADRAO, bateu: false, alvo: { tipo: "avancos", feitos: 0, total: J.META_PADRAO } });
   assert.ok(e.conquistas.length >= 20 && e.conquistas.every((c) => !c.feita && c.atual === 0 && c.em === null));
   assert.equal(new Set(e.conquistas.map((c) => c.id)).size, e.conquistas.length, "ids de conquista repetidos");
   assert.equal(e.ultimosDias.length, 14);
@@ -97,7 +97,7 @@ teste("o que tem data no futuro ainda não conta", () => {
 teste("meta do dia: conta os avanços de hoje e respeita o limite", () => {
   const passos = (n, dia) => Array.from({ length: n }, (_, i) => ({ id: `p${dia}${i}`, texto: `p${i}`, feito: true, feitoEm: carimbo(dia) }));
   const d = dados([{ id: "t1", titulo: "A", registros: [{ id: "r1", tipo: "nota", data: "2026-11-01", proximosPassos: [...passos(2, HOJE), ...passos(7, "2026-11-12")] }] }]);
-  assert.deepEqual(J.calcularJogo(d, HOJE, 3).hoje, { avancos: 2, xp: 20, meta: 3, bateu: false });
+  assert.deepEqual(J.calcularJogo(d, HOJE, 3).hoje, { avancos: 2, xp: 20, meta: 3, bateu: false, alvo: { tipo: "avancos", feitos: 2, total: 3 } });
   assert.equal(J.calcularJogo(d, HOJE, 2).hoje.bateu, true);
   assert.equal(J.calcularJogo(d, HOJE, 0).hoje.meta, J.META_PADRAO);
   assert.equal(J.calcularJogo(d, HOJE, 999).hoje.meta, J.META_MAXIMA);
@@ -107,6 +107,29 @@ teste("meta do dia: conta os avanços de hoje e respeita o limite", () => {
   const dia5 = e.conquistas.find((c) => c.id === "dia-5");
   assert.ok(dia5.feita && dia5.em === "2026-11-12");
   assert.ok(!e.conquistas.find((c) => c.id === "dia-12").feita);
+});
+
+teste("com foco escolhido, a meta do dia é o foco andar, não a contagem de avanços (4.3)", () => {
+  const feitos = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, texto: `p${i}`, feito: true, feitoEm: carimbo(HOJE) }));
+  const outra = { id: "t1", titulo: "A", registros: [{ id: "r1", tipo: "nota", data: "2026-11-01", proximosPassos: feitos }] };
+  const foco = { id: "t2", titulo: "B", focoEm: HOJE, registros: [] };
+  const antes = J.calcularJogo(dados([outra, foco]), HOJE, 3).hoje;
+  assert.equal(antes.avancos, 5, "os avanços continuam contados");
+  assert.deepEqual(antes.alvo, { tipo: "focos", feitos: 0, total: 1 });
+  assert.equal(antes.bateu, false, "cinco avanços fora do foco não batem a meta");
+  const andou = { ...foco, registros: [{ id: "r2", tipo: "atividade", data: HOJE, titulo: "x" }] };
+  assert.equal(J.calcularJogo(dados([outra, andou]), HOJE, 3).hoje.bateu, true);
+});
+
+teste("levar o foco para amanhã não é bater a meta (4.3)", () => {
+  const h = (avancos, tipo, feitos, total) => ({ avancos, xp: 0, meta: 3, bateu: feitos >= total, alvo: { tipo, feitos, total } });
+  assert.equal(J.metaBatidaDeVerdade(h(4, "focos", 1, 3), h(4, "avancos", 4, 3)), false, "todos os focos foram para amanhã");
+  assert.equal(J.metaBatidaDeVerdade(h(4, "focos", 2, 3), h(4, "focos", 2, 2)), false, "o que faltava saiu do dia");
+  assert.equal(J.metaBatidaDeVerdade(h(4, "focos", 2, 3), h(5, "focos", 3, 3)), true);
+  assert.equal(J.metaBatidaDeVerdade(h(4, "focos", 2, 3), h(4, "focos", 3, 3)), true, "bloco cumprido conta sem ser avanço");
+  assert.equal(J.metaBatidaDeVerdade(h(2, "avancos", 2, 3), h(3, "avancos", 3, 3)), true);
+  assert.equal(J.metaBatidaDeVerdade(h(2, "avancos", 2, 3), h(2, "avancos", 2, 3)), false);
+  assert.equal(J.metaBatidaDeVerdade(null, h(3, "avancos", 3, 3)), true);
 });
 
 teste("conquista por contador guarda o dia em que foi alcançada", () => {

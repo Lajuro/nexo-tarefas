@@ -1,5 +1,6 @@
 import { checklistEmMarkdown } from "./checklist";
 import { esperasDe, linhaDaEspera } from "./espera";
+import { duracao } from "./jornada";
 import { type Tarefa, formatarData, nomeStatus, ordenarRegistros, tipoInfo } from "./tipos";
 
 /** No texto, a imagem anexada é "arquivos/AAAA/nome". O espelho mora em markdown/, então o caminho ganha "../". */
@@ -35,7 +36,7 @@ export function tarefaParaMarkdown(t: Tarefa, categoria?: string) {
     if (r.decisoes) L.push("", "**Decisões:**", r.decisoes);
     if (r.proximosPassos.length) {
       L.push("", "**Próximos passos:**");
-      for (const p of r.proximosPassos) L.push(`- [${p.feito ? "x" : " "}] ${p.texto}${p.responsavel ? ` (${p.responsavel})` : ""}${p.prazo ? ` até ${formatarData(p.prazo)}` : ""}`);
+      for (const p of r.proximosPassos) L.push(`- [${p.feito ? "x" : " "}] ${p.texto}${p.responsavel ? ` (${p.responsavel})` : ""}${p.prazo ? ` até ${formatarData(p.prazo)}` : ""}${p.tamanhoMin ? ` · ${duracao(p.tamanhoMin)}` : ""}`);
     }
     // 3.34: o que o usuário decidiu não fazer continua legível no espelho, sem caixa de marcar (não é pendência)
     const descartados = Array.isArray(r.passosDescartados) ? r.passosDescartados.filter((p) => p?.texto) : [];

@@ -6,8 +6,11 @@ import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Info, Target } from "lucide-react";
 import { CatTag, PrazoTag, PrioBadge, StatusBadge, Vazio } from "@/components/comum";
+import { TempoDoFoco, origemDoTempo } from "@/components/carga/Tempo";
 import { EtiquetasMotivo } from "@/components/hoje/apoio";
 import { itemLista, lista, suave } from "@/lib/animacoes";
+import type { CargaDoDia } from "@/lib/carga-do-dia";
+import { duracao } from "@/lib/jornada";
 import { aberta, sugestoesDeFoco } from "@/lib/lembretes";
 import { Categoria, Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
@@ -23,7 +26,7 @@ export function candidatosAFoco(tarefas: Tarefa[], hoje: string): string[] {
 }
 
 export function EtapaFocos({
-  candidatos, tarefas, categorias, ehFoco, alternar, total,
+  candidatos, tarefas, categorias, ehFoco, alternar, total, carga,
 }: {
   candidatos: string[];
   tarefas: Tarefa[];
@@ -32,6 +35,8 @@ export function EtapaFocos({
   alternar: (t: Tarefa) => void;
   /** Quantas tarefas estão em foco agora (inclusive fora desta lista). */
   total: number;
+  /** A carga do dia com a escolha de agora: dá o tempo de cada foco marcado. */
+  carga: CargaDoDia;
 }) {
   const motivos = useMemo(() => new Map(sugestoesDeFoco(tarefas, tarefas.length).map((s) => [s.tarefa.id, s.motivos])), [tarefas]);
   const opcoes = candidatos.map((id) => tarefas.find((t) => t.id === id)).filter((t): t is Tarefa => !!t && aberta(t));
@@ -63,7 +68,7 @@ export function EtapaFocos({
       />
 
       <AnimatePresence initial={false}>
-        {demais && (
+        {demais && carga.estado !== "nao-cabe" && (
           <motion.div
             key="aviso"
             initial={{ opacity: 0, height: 0 }}
@@ -90,20 +95,24 @@ export function EtapaFocos({
         <motion.div variants={lista} initial="escondido" animate="visivel" role="group" aria-label="Tarefas sugeridas para o foco de hoje" className="flex flex-col gap-2">
           {opcoes.map((t) => {
             const marcado = ehFoco(t);
+            const foco = marcado ? carga.focos.find((f) => f.tarefa.id === t.id) : undefined;
             return (
-              <motion.button
+              <motion.div
                 key={t.id}
                 variants={itemLista}
+                className={cn(
+                  "rounded-xl border transition-[border-color,background-color,box-shadow] duration-150 has-[[data-slot=opcao-foco]:focus-visible]:ring-[3px] has-[[data-slot=opcao-foco]:focus-visible]:ring-ring/35",
+                  marcado ? "border-primary/55 bg-primary/[0.06] shadow-xs dark:bg-primary/[0.12]" : "bg-card hover:border-ring/40 hover:bg-accent/40",
+                )}
+              >
+              <button
                 type="button"
                 role="checkbox"
                 aria-checked={marcado}
                 data-slot="opcao-foco"
                 data-tarefa={t.id}
                 onClick={() => alternar(t)}
-                className={cn(
-                  "flex w-full items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
-                  marcado ? "border-primary/55 bg-primary/[0.06] shadow-xs dark:bg-primary/[0.12]" : "bg-card hover:border-ring/40 hover:bg-accent/40",
-                )}
+                className={cn("flex w-full items-start gap-3 rounded-xl px-3.5 pt-3 text-left outline-none", foco ? "pb-1.5" : "pb-3")}
               >
                 <span
                   aria-hidden
@@ -128,7 +137,15 @@ export function EtapaFocos({
                   </span>
                 </span>
                 <PrioBadge p={t.prioridade} semDica />
-              </motion.button>
+              </button>
+              {/* o tempo fica fora do botão: um controle não pode morar dentro de outro */}
+              {foco && (
+                <div data-slot="tempo-da-opcao" className="flex flex-wrap items-center gap-x-1.5 pr-3.5 pb-2 pl-[2.6rem] text-xs text-muted-foreground">
+                  <TempoDoFoco foco={foco} data={carga.data} />
+                  <span>{origemDoTempo(foco)}{foco.reservado > 0 ? ` · ${duracao(foco.reservado)} já com horário` : ""}{foco.feito > 0 ? ` · ${duracao(foco.feito)} já feitas` : ""}</span>
+                </div>
+              )}
+              </motion.div>
             );
           })}
         </motion.div>

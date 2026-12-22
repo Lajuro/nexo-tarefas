@@ -14,15 +14,16 @@ export function NivelLateral({ recolhida }: { recolhida: boolean }) {
   const { estado } = useJogo();
   if (!estado) return null;
   const { nivel, hoje } = estado;
+  const { alvo } = hoje;
   const anel = (
-    <Anel parte={hoje.avancos / hoje.meta} tamanho={recolhida ? 30 : 34} espessura={3.5} partes={hoje.meta <= 6 ? hoje.meta : undefined}>
+    <Anel parte={alvo.feitos / alvo.total} tamanho={recolhida ? 30 : 34} espessura={3.5} partes={alvo.total <= 6 ? alvo.total : undefined}>
       {/* aberta, o número fica escrito ao lado ("meta 0/3"): sozinho no anel, "0/3" se confundia com os passos do Foco (3.28) */}
       {hoje.bateu ? <Check className="size-3.5 text-sucesso" strokeWidth={3} />
-        : recolhida ? <span className="text-[11px] font-semibold tabular-nums">{hoje.avancos}/{hoje.meta}</span>
+        : recolhida ? <span className="text-[11px] font-semibold tabular-nums">{alvo.feitos}/{alvo.total}</span>
         : <Trophy className="size-3.5 text-muted-foreground" />}
     </Anel>
   );
-  const dica = `Meta do dia: ${hoje.avancos} de ${hoje.meta} avanços. Nível ${nivel.n} (${nivel.nome}), ${estado.xp} XP: faltam ${nivel.falta} para o próximo.`;
+  const dica = `Meta do dia: ${alvo.feitos} de ${alvo.total} ${alvo.tipo === "focos" ? (alvo.total === 1 ? "foco andou" : "focos andaram") : "avanços"}. Nível ${nivel.n} (${nivel.nome}), ${estado.xp} XP: faltam ${nivel.falta} para o próximo.`;
   if (recolhida)
     return (
       <Dica texto={dica} side="right">
@@ -46,7 +47,7 @@ export function NivelLateral({ recolhida }: { recolhida: boolean }) {
             <span className="block h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/10">
               <span className={cn("block h-full rounded-full bg-primary transition-[width] duration-700 ease-out")} style={{ width: `${Math.max(3, nivel.parte * 100)}%` }} />
             </span>
-            <span data-slot="meta-lateral" className={cn("shrink-0 text-[11px] tabular-nums", hoje.bateu ? "text-sucesso" : "text-muted-foreground")}>meta {hoje.avancos}/{hoje.meta}</span>
+            <span data-slot="meta-lateral" className={cn("shrink-0 text-[11px] tabular-nums", hoje.bateu ? "text-sucesso" : "text-muted-foreground")}>{alvo.tipo === "focos" ? "focos" : "meta"} {alvo.feitos}/{alvo.total}</span>
           </span>
         </span>
       </Link>

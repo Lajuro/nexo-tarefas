@@ -416,6 +416,7 @@ export function promptDia(e: EntradaDoDia): PromptDoDia {
   if (momento === "manha")
     secoes.push(`=== COMO PLANEJAR ===
 - No máximo ${MAX_ITENS_NO_PLANO} tarefas, na ordem em que devo fazer. Em dia com pouco tempo livre, 1 ou 2. Dia possível é melhor do que dia cheio.
+- Conte o tempo: quando a tarefa diz quanto os meus passos somam, ou quanto quero dar a ela, use isso; sem dizer, conte 1h. A soma não passa do meu tempo livre.
 - Conte com o que eu acabei de contar: tarefa que terminou sai; tarefa que passou a esperar alguém só entra se houver o que eu faça hoje (cobrar, preparar o que vem depois).
 ${prazoManda("hoje")}
 - "o_que_fazer" é concreto e cabe no dia: parta dos meus passos em aberto quando houver.
@@ -426,6 +427,7 @@ ${prazoManda("hoje")}
     secoes.push(`=== COMO REPLANEJAR ===
 - "plano" é só o que falta do dia: de agora até o fim da jornada. O que já foi feito não volta.
 - No máximo ${MAX_ITENS_NO_PLANO} tarefas, na ordem em que devo fazer. Com pouco tempo sobrando, 1 ou 2.
+- Conte o tempo: quando a tarefa diz quanto os meus passos somam, ou quanto quero dar a ela, use isso; sem dizer, conte 1h. A soma não passa do que resta do meu dia.
 - Parta do plano que eu tinha: o que continua fazendo sentido fica. Se o que eu contei não muda nada, devolva o que falta do plano como está.
 - O que estava no plano e não cabe mais hoje vai para "fica_para_depois", com o motivo.
 - Conte com o que eu acabei de contar: tarefa que terminou sai; tarefa que passou a esperar alguém só fica se houver o que eu faça hoje (cobrar, preparar o que vem depois).

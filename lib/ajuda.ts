@@ -43,7 +43,7 @@ export const AJUDA: AjudaDaTela[] = [
     paraQue: "É por onde o dia começa. Mostra a próxima ação, o que precisa de você, o foco que você escolheu e a semana que vem pela frente.",
     como: [
       "Comece pela Próxima ação: uma coisa a fazer, com o motivo e um botão. \"Agora não\" passa para a seguinte.",
-      "Use Planejar o dia para escolher poucas tarefas como foco de hoje. No bloco Semana, Planejar a semana pede ao Copilot um foco para cada dia.",
+      "Use Planejar o dia para escolher poucas tarefas como foco de hoje: a barra diz se elas cabem no que resta do expediente. No bloco Semana, Planejar a semana pede ao Copilot um foco para cada dia.",
       "Em Precisa de você, resolva ou adie o que está com prazo estourado, passo atrasado ou retorno pendente.",
       "Anote o que surgir no campo de captura e aperte Enter: vira tarefa na hora.",
       "No fim do expediente, Fechar o dia mostra o que saiu e monta a daily.",
@@ -138,7 +138,7 @@ export const AJUDA: AjudaDaTela[] = [
     como: [
       "Digite a hora em que entrou (ou vai entrar) e veja a que horas sai. Também funciona ao contrário: digite a saída e veja a entrada. Só o botão registra.",
       "A faixa do topo mostra a semana. O que está tracejado em âmbar ficou sem lançar: clique no dia, ou em Lançar todos para resolver de uma vez.",
-      "Reserve horários com Novo bloco: para uma tarefa, uma atividade, uma reunião ou uma pausa. Arraste para mudar o horário.",
+      "Reserve horários com Novo bloco e arraste para mudar. A barra do dia diz se os focos cabem, e Encaixar põe cada um num horário vago.",
       "Quando um bloco termina, diga como foi: Fiz, Continuar (mais 30 minutos) ou Não deu, que já leva o bloco para o próximo horário livre.",
       "O dia padrão é o que se repete em cada dia da semana. Mexer num dia não muda o padrão.",
     ],
@@ -154,7 +154,7 @@ export const AJUDA: AjudaDaTela[] = [
     paraQue: "Todos os passos em aberto, de todas as tarefas, para bater o olho e ir marcando.",
     como: [
       "Agrupe por tarefa, por prazo ou por pessoa. Marque o passo quando fizer; dá para desfazer logo em seguida.",
-      "Clique no texto para corrigir, e troque o responsável e o prazo na própria linha.",
+      "Clique no texto para corrigir, e troque o responsável, o tamanho (quanto tempo leva) e o prazo na própria linha.",
       "No menu do passo, Descartar tira o que não vai ser feito, sem marcar como feito. Ele fica guardado no registro.",
       "Por tarefa, Adicionar passo anota um passo novo sem abrir um registro. Por pessoa, Copiar mensagem gera a cobrança pronta.",
       "Se o mesmo passo aparecer duas vezes, o aviso de passos repetidos junta sem perder nada. Limpar com o Copilot acha também os repetidos com outras palavras, os vagos e os que já foram feitos.",
@@ -307,7 +307,7 @@ export const AJUDA: AjudaDaTela[] = [
   {
     rota: "/conquistas", titulo: "Conquistas",
     paraQue: "O seu progresso: o nível e a meta do dia. É um incentivo, não uma cobrança.",
-    como: ["A meta do dia é quantos passos e registros você quer fechar.", "Dá para ajustar a meta ou desligar as comemorações em Configurações, na aba Aparência."],
+    como: ["Com foco escolhido, a meta do dia é cada foco andar. Num dia sem foco, é quantos passos e registros você quer fechar.", "Dá para ajustar a meta ou desligar as comemorações em Configurações, na aba Aparência."],
     mostrar: [],
     atalhos: [],
   },

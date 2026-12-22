@@ -21,6 +21,7 @@ import { ArrowUpRight, ChevronRight, CircleSlash, CornerUpRight, Ellipsis, Messa
 import { useCobrar } from "@/components/Esperando";
 import { pedirMoverPasso } from "@/components/MoverEJuntar";
 import { useNexo } from "@/components/Provider";
+import { TamanhoDoPasso } from "@/components/carga/Tempo";
 import { AvatarPessoa, ItemPasso } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Combobox, type OpcaoCombo } from "@/components/ui/command";
@@ -62,6 +63,7 @@ export function usePassoNoLugar(tarefaId: string, registroId: string, passo: Pas
     mudarResponsavel: (responsavel: string) => {
       if (responsavel.trim() !== (passo.responsavel ?? "").trim()) void atualizarTarefa(tarefaId, (t) => comPassoEditado(t, registroId, passo.id, { responsavel }));
     },
+    mudarTamanho: (tamanhoMin: number | null) => void atualizarTarefa(tarefaId, (t) => comPassoEditado(t, registroId, passo.id, { tamanhoMin })),
     mudarPrazo: (prazo: string | null) => void atualizarTarefa(tarefaId, (t) => comPrazoDoPasso(t, registroId, passo.id, prazo)),
     alternar: (feito: boolean) => void atualizarTarefa(tarefaId, (t) => comPassoAlternado(t, registroId, passo.id, feito)),
     descartar: () =>
@@ -273,6 +275,10 @@ export function PassoDaTarefa({
                 aria-label={passo.prazo ? `Prazo do passo: ${dataCurta(passo.prazo)}. Clique para mudar.` : "Definir prazo do passo"}
                 className={cn("-mx-1 h-5 gap-1 px-1 text-xs [&_svg]:size-3", passo.prazo ? tomPrazo : "text-muted-foreground")}
               />
+            )}
+            {/* o tamanho é do trabalho de quem usa o app: passo que ficou com outra pessoa não entra na conta do dia (4.3) */}
+            {aberto && (passoEhMeu(passo) || !!passo.tamanhoMin) && (
+              <TamanhoDoPasso valor={passo.tamanhoMin} aoMudar={p.mudarTamanho} disabled={p.travado} className="-mx-1 h-5 px-1 [&_svg:first-child]:size-3" />
             )}
             {passo.feito && passo.feitoEm && <span>feito em {dataCurta(passo.feitoEm)}</span>}
           </>

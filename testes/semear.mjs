@@ -159,8 +159,8 @@ const tarefas = [
         resumoIA: "O primeiro scan trouxe 42 achados, 3 críticos. O squad pediu ajuda para priorizar e quer uma sessão de triagem.",
         decisoes: "- Triagem conjunta dos críticos antes de ligar o gate",
         proximosPassos: [
-          passo("Agendar sessão de triagem dos 3 críticos", { responsavel: "Eu", prazo: dia(0) }),
-          passo("Montar guia rápido de falso positivo", { responsavel: "Eu", prazo: dia(3) }),
+          passo("Agendar sessão de triagem dos 3 críticos", { responsavel: "Eu", prazo: dia(0), tamanhoMin: 30 }),
+          passo("Montar guia rápido de falso positivo", { responsavel: "Eu", prazo: dia(3), tamanhoMin: 120 }),
           passo("Corrigir os críticos do checkout", { responsavel: "Bruno" }),
         ],
       }),
@@ -176,7 +176,7 @@ const tarefas = [
         participantes: ["Camila", "Rafael"],
         resumoIA: "Fechamos os 6 temas da trilha e o formato de 1h por encontro, com exercício prático.",
         proximosPassos: [
-          passo("Escrever o roteiro do encontro 1 (modelagem de ameaças)", { responsavel: "Eu" }),
+          passo("Escrever o roteiro do encontro 1 (modelagem de ameaças)", { responsavel: "Eu", tamanhoMin: 60 }),
           passo("Reservar sala e agenda dos 6 encontros", { responsavel: "Camila", feito: true, feitoEm: carimbo(-9) }),
         ],
       }),

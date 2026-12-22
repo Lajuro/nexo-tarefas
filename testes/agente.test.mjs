@@ -786,6 +786,33 @@ teste("as ferramentas da 3.44 não mudam o cenário recebido", () => {
   assert.equal(JSON.stringify(d), foto);
 });
 
+// ---------- o dia que cabe (4.3) ----------
+
+teste("tamanho do passo: ao criar, ao editar e ao registrar; fora da faixa é recusado", () => {
+  const d = cenario();
+  const r = rodar("adicionar_passo", { tarefa: "t1", texto: "Montar o roteiro novo", tamanho_min: 45 }, c44(d));
+  assert.equal(r.resposta.passo.tamanho_min, 45);
+  const id = r.resposta.passo.id;
+  const d2 = { ...d, tarefas: d.tarefas.map((t) => (t.id === "t1" ? r.tarefas[0] : t)) };
+  assert.equal(rodar("editar_passo", { tarefa: "t1", passo: id, tamanho_min: 120 }, c44(d2)).resposta.passos_abertos.find((p) => p.id === id).tamanho_min, 120);
+  assert.equal("tamanho_min" in rodar("editar_passo", { tarefa: "t1", passo: id, tamanho_min: 0 }, c44(d2)).resposta.passos_abertos.find((p) => p.id === id), false);
+  assert.throws(() => rodar("adicionar_passo", { tarefa: "t1", texto: "x", tamanho_min: 2 }, c44(d)));
+  assert.throws(() => rodar("registrar", { tarefa: "t1", tipo: "nota", titulo: "x", proximos_passos: [{ texto: "Outro passo qualquer", tamanho_min: "muito" }] }, c44(d)), /tamanho_min/);
+});
+
+teste("focar aceita o tempo, e ver_dia diz se cabe e de onde veio cada número", () => {
+  const d = cenario();
+  const r = rodar("focar", { tarefa: "t1", tempo_min: 90 }, c44(d));
+  assert.deepEqual(r.tarefas[0].tempoDoFoco, { data: HOJE, min: 90 });
+  const d2 = { ...d, tarefas: d.tarefas.map((t) => (t.id === "t1" ? r.tarefas[0] : t)) };
+  assert.equal(rodar("focar", { tarefa: "t1", tempo_min: 90 }, c44(d2)).resposta.mudou, false);
+  assert.equal(rodar("focar", { tarefa: "t1", tempo_min: 30 }, c44(d2)).resposta.tempo_min, 30);
+  assert.throws(() => rodar("focar", { tarefa: "t1", dia: "nenhum", tempo_min: 30 }, c44(d2)), /tempo_min/);
+  const carga = rodar("ver_dia", {}, c44(d2)).resposta.carga;
+  assert.ok(carga && "cabe" in carga);
+  if (carga.focos) assert.equal(carga.focos.find((f) => f.tarefa === "t1").tempo_veio_de, "o dono escolheu");
+});
+
 // ---------- o nome do agente e o campo do registro ----------
 
 teste("nomeDoAgente e viaAgente no registro", () => {

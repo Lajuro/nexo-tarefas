@@ -6015,6 +6015,118 @@ async function main() {
     }
   });
 
+  // ---------- o dia que cabe (4.3) ----------
+  await etapa("4.3: o dia que cabe (tamanho do passo, tempo do foco, a barra, deixar para depois, reservar horários e a meta pelos focos)", async () => {
+    const J = { "Content-Type": "application/json" };
+    const p2 = (n) => String(n).padStart(2, "0");
+    const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    // uma quarta bem à frente, com o relógio na mão, para não disputar o dia com as outras etapas
+    const base = new Date();
+    base.setDate(base.getDate() + 35);
+    while (base.getDay() !== 3) base.setDate(base.getDate() + 1);
+    const H = iso(base);
+    const as = (h, m) => { const d = new Date(base); d.setHours(h, m, 0, 0); return d; };
+    const bruto = async () => (await pg.request.get(B + "/api/dados")).json();
+    const antes = (await bruto()).jornada ?? { rev: 0, items: [] };
+    const agora = new Date().toISOString();
+    const passo = (id, texto, mais = {}) => ({ id, texto, feito: false, responsavel: "Eu", prazo: null, ...mais });
+    const criar = async (id, titulo, prioridade, passos) => {
+      const tarefa = { rev: 0, id, titulo, descricao: "", categoriaId: null, status: "em_andamento", prioridade, prazo: null, tags: [], focoEm: H, criadaEm: agora, atualizadaEm: agora,
+        registros: [{ id: `r${id}`, tipo: "nota", data: "2026-01-05", titulo: "Combinado", participantes: [], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", criadoEm: agora, atualizadoEm: agora, proximosPassos: passos }] };
+      afirmar((await pg.request.put(`${B}/api/tarefas/${id}`, { headers: J, data: { tarefa, revEsperada: null } })).ok(), "não consegui criar a tarefa " + id);
+    };
+    await criar("te2e43a", 'Guia rápido (4.3) <img src=x onerror="window.__xss43=1">', 9, [passo("p43a", "Escrever o guia (4.3)"), passo("p43c", "Aprovar o guia (4.3)", { responsavel: "Bruno" })]);
+    await criar("te2e43b", "Painel novo (4.3)", 3, [passo("p43b", "Desenhar o painel (4.3)")]);
+    const bl = (id, inicio, fim, titulo) => ({ id, inicio, fim, titulo, tipo: "atividade" });
+    // das 13:00 às 17:00 (4h), com um compromisso de 1h30: sobram 2h30
+    const dia = { id: H, data: H, tipo: "dia", planejado: true, folga: false, obs: "", ponto: { entrada: "08:00", saida: "", pausas: [{ inicio: "12:00", fim: "13:00" }] }, jornadaMin: 480, pausaMin: 60, criadoEm: agora, atualizadoEm: agora,
+      blocos: [bl("b43a", "15:00", "16:30", "Reunião geral (4.3)")] };
+    const config = { ...(antes.items.find((x) => x.id === "config") ?? { id: "config", tipo: "config" }), feriados: false, lancarDesde: H, padrao: {} };
+    afirmar((await pg.request.put(B + "/api/jornada", { headers: J, data: { items: [config, dia, ...antes.items.filter((x) => !["config", H].includes(x.id))], revEsperada: antes.rev } })).ok(), "não consegui preparar a rotina da etapa");
+    const tarefaDe = async (id) => (await bruto()).tarefas.find((t) => t.id === id);
+    const passoDe = async (t, p) => (await tarefaDe(t)).registros.flatMap((r) => r.proximosPassos).find((x) => x.id === p);
+    const ate = async (fn, msg) => { for (let i = 0; i < 40; i++) { if (await fn()) return; await pg.waitForTimeout(150); } afirmar(false, msg); };
+    const versaoVista = require("fs").readFileSync(require("path").join(__dirname, "../components/shell/Novidades.tsx"), "utf8").match(/VERSAO_NOVIDADES = "([^"]+)"/)[1];
+    const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
+    await ctx.addInitScript((v) => { try {
+      localStorage.setItem("nexo:rotina", v[0]);
+      localStorage.setItem("nexo:boasVindas", JSON.stringify("feito"));
+      localStorage.setItem("nexo:novidadesVistas", JSON.stringify(v[1]));
+      localStorage.setItem("nexo:jornadaAvisos", "false");
+    } catch {} }, [ROTINA_DESLIGADA, versaoVista]);
+    const r = await ctx.newPage();
+    const erros = [];
+    r.on("pageerror", (e) => erros.push(String(e)));
+    try {
+      // ---- tamanho no passo: só no que é do usuário ----
+      await r.clock.setFixedTime(as(13, 0));
+      await r.goto(B + "/tarefas/te2e43a");
+      const doPasso = (texto) => r.locator("[data-slot=pendencias] [data-slot=passo], [data-slot=pagina] aside [data-slot=passo]").filter({ hasText: texto }).first();
+      await doPasso("Escrever o guia (4.3)").locator("[data-slot=seletor-tamanho]").click();
+      await r.locator("[data-slot=balao-tamanho] [data-tamanho='60']").click();
+      await ate(async () => (await passoDe("te2e43a", "p43a")).tamanhoMin === 60, "o tamanho do passo não foi gravado");
+      afirmar((await doPasso("Aprovar o guia (4.3)").locator("[data-slot=seletor-tamanho]").count()) === 0, "passo de outra pessoa não devia pedir tamanho");
+
+      // ---- a barra na tela Hoje: 1h dos passos + 1h de palpite em 2h30 livres ----
+      await r.goto(B + "/");
+      const barra = r.locator("[data-slot=pagina] [data-slot=carga-do-dia]").first();
+      await barra.waitFor();
+      afirmar((await barra.getAttribute("data-estado")) === "cabe" && (await barra.locator("[data-slot=carga-titulo]").innerText()) === "Cabe: sobram 30 min", "a conta da barra está errada: " + (await barra.innerText()));
+      afirmar((await barra.locator("[data-slot=carga-avisos]").innerText()).includes("1 foco está no palpite de 1h"), "a barra devia dizer que um foco está no palpite");
+      afirmar(!(await r.evaluate(() => window.__xss43)), "HTML no título da tarefa foi interpretado");
+
+      // ---- planejar o dia: o tempo muda ali, a barra responde e a saída tem nome ----
+      await r.keyboard.press("d");
+      const ritual = r.locator("[data-ritual=planejar-dia]");
+      await ritual.waitFor();
+      await ritual.getByRole("button", { name: /^Continuar/ }).click();
+      const viva = ritual.locator("[data-slot=carga-do-dia]");
+      await viva.waitFor();
+      const linha = ritual.locator("[data-slot=tempo-da-opcao]", { hasText: "palpite" });
+      await linha.locator("[data-slot=seletor-tamanho]").click();
+      await r.locator("[data-slot=balao-tamanho] [data-tamanho='240']").click();
+      await ritual.locator("[data-slot=carga-do-dia][data-estado=nao-cabe]").waitFor();
+      await ate(async () => { const t = (await tarefaDe("te2e43b")).tempoDoFoco; return t && t.data === H && t.min === 240; }, "o tempo do foco não foi gravado");
+      afirmar((await viva.locator("[data-slot=carga-titulo]").innerText()) === "Não cabe: passa 2h30", "devia dizer quanto passa: " + (await viva.innerText()));
+      afirmar((await viva.locator("[data-slot=carga-saida]").innerText()).includes("Painel novo (4.3)"), "devia dizer qual tarefa deixar para depois");
+      await viva.locator("[data-slot=deixar-foco]").click();
+      await ritual.locator("[data-slot=carga-do-dia][data-estado=cabe]").waitFor();
+      await ate(async () => !(await tarefaDe("te2e43b")).focoEm, "tirar dos focos devia desmarcar a tarefa");
+
+      // ---- pronto: reservar o horário do foco que ficou ----
+      await ritual.getByRole("button", { name: /^Continuar/ }).click();
+      await ritual.locator("[data-etapa='2']").waitFor();
+      await viva.locator("[data-slot=reservar-focos]").click();
+      await ritual.locator("[data-slot=horario-do-foco]", { hasText: "13:00 às 14:00" }).waitFor();
+      const blocos = (await bruto()).jornada.items.find((x) => x.id === H).blocos;
+      afirmar(blocos.length === 2 && blocos.some((b) => b.tarefaId === "te2e43a" && b.tipo === "tarefa" && b.inicio === "13:00" && b.fim === "14:00"), "o bloco reservado está errado: " + JSON.stringify(blocos));
+      await r.locator("[data-sonner-toast]").getByRole("button", { name: "Desfazer" }).first().waitFor();
+      await ritual.getByRole("button", { name: /^Começar o dia/ }).click();
+      await ritual.waitFor({ state: "detached" });
+
+      // ---- a meta é o foco: o passo de outra tarefa não bate, o do foco bate ----
+      const progresso = r.locator("[data-slot=meta-hoje]");
+      await progresso.scrollIntoViewIfNeeded();
+      afirmar((await progresso.innerText()).includes("Falta 1 foco andar"), "a meta devia ser o foco: " + (await progresso.innerText()));
+      await r.goto(B + "/tarefas/te2e43a");
+      await doPasso("Escrever o guia (4.3)").getByRole("checkbox").click();
+      await ate(async () => (await passoDe("te2e43a", "p43a")).feito, "o passo do foco devia ficar feito");
+      await r.goto(B + "/");
+      await r.locator("[data-slot=meta-hoje]", { hasText: "O foco de hoje andou" }).waitFor();
+
+      // ---- na Rotina a mesma conta, sem foco sobrando ----
+      await r.goto(B + "/rotina");
+      await r.locator("[data-slot=pagina] [data-slot=carga-do-dia]").first().waitFor();
+      afirmar((await r.locator("[data-slot=focos-sem-horario]").count()) === 0, "o foco que já tem horário não devia pedir outro");
+      afirmar(erros.length === 0, "erro na página: " + erros.join(" | "));
+    } finally {
+      await ctx.close();
+      const j = (await bruto()).jornada;
+      await pg.request.put(B + "/api/jornada", { headers: J, data: { items: antes.items, revEsperada: j.rev } });
+      for (const id of ["te2e43a", "te2e43b"]) await pg.request.delete(`${B}/api/tarefas/${id}`);
+    }
+  });
+
   await etapa("imprimir a tarefa: a folha aparece só na impressão", async () => {
     const t = (await dados()).tarefas[0];
     await pg.goto(`${B}/tarefas/${t.id}`);

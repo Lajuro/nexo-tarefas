@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CircleMinus, Info, Plus, Sparkles, Sunrise, Target } from "lucide-react";
+import { Check, CircleMinus, Info, Plus, Sparkles, Sunrise, Target } from "lucide-react";
 import { useNexo } from "@/components/Provider";
+import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
+import { TamanhoDoPasso, TempoDoFoco } from "@/components/carga/Tempo";
 import { usePlanoDaSemana } from "@/components/assistentes/Semana";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { abrirPlanejarDia } from "@/components/Shell";
@@ -17,6 +19,8 @@ import {
 } from "@/components/ui/menu";
 import { Dica } from "@/components/ui/popover";
 import { comFoco, comPassoAlternado } from "@/lib/acoes";
+import { comPassoEditado } from "@/lib/passos";
+import type { CargaDoFoco } from "@/lib/carga-do-dia";
 import { itemRemovivel } from "@/lib/animacoes";
 import { SugestaoFoco, dataLocal, dataRelativa, passoEhMeu, sugestoesDeFoco, ultimaAtividade } from "@/lib/lembretes";
 import { doPlano } from "@/lib/semana";
@@ -35,6 +39,8 @@ export function FocoHoje({ focos, tarefas, categorias }: { focos: Tarefa[]; tare
     [tarefas, focos],
   );
 
+  const carga = useCargaDoDia();
+
   const focar = async (t: Tarefa) => {
     if (await atualizarTarefa(t.id, (x) => comFoco(x, true))) toast("Entrou no foco de hoje.", "info");
   };
@@ -51,18 +57,19 @@ export function FocoHoje({ focos, tarefas, categorias }: { focos: Tarefa[]; tare
           <SemFoco sugestoes={sugestoes.slice(0, 3)} focar={focar} cat={cat} semAbertas={sugestoes.length === 0} />
         ) : (
           <>
+            <BarraDaCarga carga={carga} className="mb-3" />
             <div className="-mb-3">
               <AnimatePresence initial={false}>
                 {focos.map((t) => (
                   <motion.div key={t.id} {...itemRemovivel} className="overflow-hidden">
                     <div className="pb-3">
-                      <CartaoFoco tarefa={t} categoria={cat(t.categoriaId)} />
+                      <CartaoFoco tarefa={t} categoria={cat(t.categoriaId)} carga={carga.focos.find((f) => f.tarefa.id === t.id)} />
                     </div>
                   </motion.div>
                 ))}
               </AnimatePresence>
             </div>
-            {focos.length > MAX_FOCOS && (
+            {focos.length > MAX_FOCOS && carga.estado !== "nao-cabe" && (
               <p className="mt-5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Info className="size-3.5 shrink-0 text-alerta" />
                 São {focos.length} focos hoje. Com mais de {MAX_FOCOS} a atenção se divide: veja se algum pode ficar para amanhã.
@@ -100,7 +107,7 @@ function passosDoFoco(t: Tarefa): { visiveis: PassoDoFoco[]; abertos: number; fe
   return { visiveis: [...meus, ...deOutros], abertos, feitosHoje };
 }
 
-function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categoria | null }) {
+function CartaoFoco({ tarefa: t, categoria, carga }: { tarefa: Tarefa; categoria: Categoria | null; carga?: CargaDoFoco }) {
   const { atualizarTarefa, toast } = useNexo();
   const acoes = useAcoesTarefa();
   const { visiveis, abertos, feitosHoje } = passosDoFoco(t);
@@ -153,6 +160,8 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
             <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1">
               <SeletorStatus status={t.status} aoMudar={(s) => acoes.mudarStatus(t, s)} />
               <PrazoTag prazo={t.prazo} />
+              {carga && <TempoDoFoco foco={carga} data={hojeISO()} className="-mx-1.5" />}
+              {carga?.andou && <span data-slot="foco-andou" className="inline-flex items-center gap-1 text-xs font-medium text-sucesso"><Check className="size-3.5" strokeWidth={2.6} /> andou hoje</span>}
               <span className="text-xs text-muted-foreground">Última novidade {dataRelativa(ultimaAtividade(t))}</span>
             </div>
           </div>
@@ -182,10 +191,14 @@ function CartaoFoco({ tarefa: t, categoria }: { tarefa: Tarefa; categoria: Categ
                     feito={passo.feito}
                     aoAlternar={(feito) => atualizarTarefa(t.id, (x) => comPassoAlternado(x, registro.id, passo.id, feito))}
                     meta={
-                      !passo.feito && (!passoEhMeu(passo) || passo.prazo) ? (
+                      !passo.feito ? (
                         <>
                           {!passoEhMeu(passo) && <span>com {passo.responsavel}</span>}
                           <PrazoTag prazo={passo.prazo} className="text-xs [&_svg]:size-3" />
+                          {passoEhMeu(passo) && (
+                            <TamanhoDoPasso valor={passo.tamanhoMin} className="-mx-1 h-5 px-1 [&_svg:first-child]:size-3"
+                              aoMudar={(tamanhoMin) => void atualizarTarefa(t.id, (x) => comPassoEditado(x, registro.id, passo.id, { tamanhoMin }))} />
+                          )}
                         </>
                       ) : undefined
                     }

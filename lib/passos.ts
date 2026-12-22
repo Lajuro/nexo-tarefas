@@ -21,7 +21,7 @@
 import { acharPessoa, chaveNome, nomeEhMeu } from "./pessoas";
 import { dataReal, type DestinoDoPassoMovido,
   type Passo, type PassoDescartado, type PassoJuntado, type Pessoa, type Registro, type Tarefa,
-  agoraISO, formatarData, hojeISO, normalizarPasso, normalizarRegistro, novoId, semAcento,
+  agoraISO, formatarData, hojeISO, normalizarPasso, normalizarRegistro, normalizarTamanho, novoId, semAcento,
 } from "./tipos";
 
 export interface PassoNaTarefa { registro: Registro; passo: Passo }
@@ -201,7 +201,7 @@ export const passosJuntadosDe = (r: Registro): PassoJuntado[] => (Array.isArray(
 
 /**
  * Junta um passo em outro, na mesma tarefa. O que sai deixa de ser pendência e fica guardado em passosJuntados
- * do registro dele. O que fica herda o responsável (se não tinha) e o prazo mais cedo.
+ * do registro dele. O que fica herda o responsável e o tamanho (se não tinha) e o prazo mais cedo.
  * Só mexe se os dois ainda estão em aberto: devolve a mesma tarefa quando não há o que fazer.
  */
 export function comPassoJuntado(t: Tarefa, fica: { registroId: string; passoId: string }, sai: { registroId: string; passoId: string }): Tarefa {
@@ -218,7 +218,7 @@ export function comPassoJuntado(t: Tarefa, fica: { registroId: string; passoId: 
       if (r.id === fica.registroId)
         novo = {
           ...novo,
-          proximosPassos: novo.proximosPassos.map((p) => (p.id === fica.passoId ? { ...p, responsavel: p.responsavel?.trim() ? p.responsavel : pSai.responsavel ?? "", prazo: maisCedo(p.prazo, pSai.prazo) } : p)),
+          proximosPassos: novo.proximosPassos.map((p) => (p.id === fica.passoId ? { ...p, responsavel: p.responsavel?.trim() ? p.responsavel : pSai.responsavel ?? "", prazo: maisCedo(p.prazo, pSai.prazo), ...(!p.tamanhoMin && pSai.tamanhoMin ? { tamanhoMin: pSai.tamanhoMin } : {}) } : p)),
         };
       return novo;
     }),
@@ -273,22 +273,23 @@ export const textoDePasso = (v: unknown) => (typeof v === "string" ? v : "").rep
 export const nomeDoResponsavel = (v: unknown) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, MAX_NOME_DO_RESPONSAVEL);
 
 /**
- * Muda o texto e/ou o responsável de um passo em aberto. Texto vazio não é aceito (para tirar um passo existe
+ * Muda o texto, o responsável e/ou o tamanho (4.3) de um passo em aberto. Texto vazio não é aceito (para tirar um passo existe
  * descartar). Devolve a MESMA tarefa quando nada muda: quem chama confere antes de gravar.
  */
 export function comPassoEditado(
-  t: Tarefa, registroId: string, passoId: string, mudanca: { texto?: string; responsavel?: string }, agora = agoraISO(),
+  t: Tarefa, registroId: string, passoId: string, mudanca: { texto?: string; responsavel?: string; tamanhoMin?: number | null }, agora = agoraISO(),
 ): Tarefa {
   const r = t.registros.find((x) => x.id === registroId);
   const atual = r?.proximosPassos.find((p) => p.id === passoId);
   if (!r || !atual) return t;
   const texto = mudanca.texto === undefined ? atual.texto : textoDePasso(mudanca.texto) || atual.texto;
   const responsavel = mudanca.responsavel === undefined ? atual.responsavel ?? "" : nomeDoResponsavel(mudanca.responsavel);
-  if (texto === atual.texto && responsavel === (atual.responsavel ?? "")) return t;
+  const tamanho = mudanca.tamanhoMin === undefined ? atual.tamanhoMin ?? null : normalizarTamanho(mudanca.tamanhoMin);
+  if (texto === atual.texto && responsavel === (atual.responsavel ?? "") && tamanho === (atual.tamanhoMin ?? null)) return t;
   return {
     ...t,
     registros: t.registros.map((x) =>
-      x.id !== registroId ? x : { ...x, proximosPassos: x.proximosPassos.map((p) => (p.id === passoId ? { ...p, texto, responsavel, ...(p.cobradoEm && responsavel !== (atual.responsavel ?? "") ? { cobradoEm: null } : {}) } : p)), atualizadoEm: agora },
+      x.id !== registroId ? x : { ...x, proximosPassos: x.proximosPassos.map((p) => (p.id === passoId ? { ...p, texto, responsavel, ...(tamanho === (atual.tamanhoMin ?? null) ? {} : { tamanhoMin: tamanho }), ...(p.cobradoEm && responsavel !== (atual.responsavel ?? "") ? { cobradoEm: null } : {}) } : p)), atualizadoEm: agora },
     ),
   };
 }
@@ -368,13 +369,13 @@ const NOTA_DOS_AVULSOS = "Passos que anotei direto na lista, sem uma reunião ou
  * Não confere repetição: quem chama passa antes por separarPassosNovos() e avisa.
  */
 export function comPassoAvulso(
-  t: Tarefa, novo: { texto: string; responsavel?: string; prazo?: string | null }, hoje = hojeISO(), agora = agoraISO(),
+  t: Tarefa, novo: { texto: string; responsavel?: string; prazo?: string | null; tamanhoMin?: number | null }, hoje = hojeISO(), agora = agoraISO(),
   /** Só para quem precisa saber de antemão onde o passo vai morar (mover um passo entre tarefas, 3.46). */
   ids?: { registroId: string; passoId: string },
 ): Tarefa {
   const texto = textoDePasso(novo.texto);
   if (!texto) return t;
-  const passo = normalizarPasso({ id: ids?.passoId ?? novoId("p"), texto, feito: false, responsavel: nomeDoResponsavel(novo.responsavel), prazo: dataReal(novo.prazo) ? novo.prazo : null });
+  const passo = normalizarPasso({ id: ids?.passoId ?? novoId("p"), texto, feito: false, responsavel: nomeDoResponsavel(novo.responsavel), prazo: dataReal(novo.prazo) ? novo.prazo : null, ...(novo.tamanhoMin ? { tamanhoMin: novo.tamanhoMin } : {}) });
   const alvo = ids ? t.registros.find((r) => r.id === ids.registroId) : notaDosAvulsos(t, hoje);
   if (alvo) {
     return { ...t, registros: t.registros.map((r) => (r.id === alvo.id ? { ...r, proximosPassos: [...r.proximosPassos, passo], atualizadoEm: agora } : r)) };
@@ -385,9 +386,11 @@ export function comPassoAvulso(
   return { ...t, registros: [...t.registros, registro] };
 }
 
+/** O registro é a nota que só guarda os passos anotados direto num dia? */
+export const ehNotaDosAvulsos = (r: Registro) => r.tipo === "nota" && r.titulo === tituloDosPassosAvulsos(r.data) && r.anotacoes === NOTA_DOS_AVULSOS;
+
 /** A nota do dia que guarda os passos anotados direto, se já existe. */
-const notaDosAvulsos = (t: Tarefa, hoje: string) =>
-  t.registros.find((r) => r.tipo === "nota" && r.data === hoje && r.titulo === tituloDosPassosAvulsos(hoje) && r.anotacoes === NOTA_DOS_AVULSOS);
+const notaDosAvulsos = (t: Tarefa, hoje: string) => t.registros.find((r) => r.data === hoje && ehNotaDosAvulsos(r));
 
 /** O que mover um passo faz em cada tarefa. `juntou`: o destino já tinha o mesmo passo em aberto, e nada foi criado lá. */
 export interface MudancaDeTarefaDoPasso { naOrigem: (t: Tarefa) => Tarefa; noDestino: (t: Tarefa) => Tarefa; para: DestinoDoPassoMovido; juntou: boolean }
@@ -418,7 +421,7 @@ export function moverPasso(
     noDestino: (t) =>
       igual || t.registros.some((r) => r.proximosPassos.some((p) => p.id === para.passoId))
         ? t
-        : comPassoAvulso(t, { texto: passo.texto, responsavel: passo.responsavel ?? "", prazo: passo.prazo ?? null }, hoje, agora, { registroId: para.registroId, passoId: para.passoId }),
+        : comPassoAvulso(t, { texto: passo.texto, responsavel: passo.responsavel ?? "", prazo: passo.prazo ?? null, tamanhoMin: passo.tamanhoMin }, hoje, agora, { registroId: para.registroId, passoId: para.passoId }),
   };
 }
 

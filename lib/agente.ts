@@ -15,7 +15,8 @@
 //   - Não há ferramenta para apagar tarefa, restaurar backup, importar, trocar a pasta de dados nem mexer na
 //     cópia extra: isso continua sendo só do dono, na tela.
 
-import { aplicarStatus, comConferida, comFixada, comFocoEm, comLembrete, comListaDeEsperas, comPassoAlternado, comPrazoDoPasso } from "./acoes";
+import { aplicarStatus, comConferida, comFixada, comFocoEm, comLembrete, comListaDeEsperas, comPassoAlternado, comPrazoDoPasso, comTempoDoFoco } from "./acoes";
+import { type CargaDoDia, cargaDoDia, fraseDaCarga, tempoDoFocoNoDia } from "./carga-do-dia";
 import { assuntoNovo, assuntosCom } from "./assuntos";
 import { MAX_PENDENTES_DA_CAIXA, comoPedido, pendentesDaCaixa, resolvidosDaCaixa } from "./caixa";
 import { checklistDe, comItemAlternado, comItemViradoPasso, comItensNoChecklist, textoDoItem } from "./checklist";
@@ -46,6 +47,7 @@ import {
   type Pagina, type Passo,
   type Pessoa, type Registro, STATUS, STATUS_ABERTOS, type Status, type Tarefa, type Time, agoraISO, dataReal, formatarData, horaValida, nomeDoAgente, nomeStatus, normalizarBloco,
   normalizarCategoria, normalizarItemDaCaixa, normalizarLink, normalizarNota, normalizarPagina, normalizarPasso, normalizarPessoa, normalizarRegistro, normalizarTarefa, normalizarTime, novoId, semAcento,
+  TAMANHO_MAX, TAMANHO_MIN, normalizarTamanho,
 } from "./tipos";
 
 /** Sobe quando o contrato muda de um jeito que um agente precisa saber (parâmetro que sai, ferramenta que muda de nome). */
@@ -82,7 +84,7 @@ export interface Parametro {
   campos?: Record<string, CampoDoObjeto>;
 }
 
-export interface PassoNovo { texto: string; responsavel: string; prazo: string | null }
+export interface PassoNovo { texto: string; responsavel: string; prazo: string | null; tamanhoMin?: number }
 /** Uma resposta pronta de perguntar_ao_dono (3.45). Com `ferramenta`, escolher a opção roda essa chamada. */
 export interface OpcaoPedida { rotulo: string; ferramenta?: string; argumentos?: Record<string, unknown> }
 type Valor = string | number | boolean | null | string[] | PassoNovo[] | Record<string, string>[] | OpcaoPedida[] | undefined;
@@ -223,7 +225,7 @@ function coagir(nome: string, p: Parametro, v: unknown, hoje: string): Valor {
     }
     case "passos": {
       const itens = emLista(v);
-      if (!itens) return erro(`"${nome}" precisa ser uma lista de passos: [{ "texto": "...", "responsavel": "...", "prazo": "AAAA-MM-DD" }].`);
+      if (!itens) return erro(`"${nome}" precisa ser uma lista de passos: [{ "texto": "...", "responsavel": "...", "prazo": "AAAA-MM-DD", "tamanho_min": 30 }].`);
       if (itens.length > 30) return erro(`"${nome}" aceita no máximo 30 passos.`);
       const passos: PassoNovo[] = [];
       for (const bruto of itens) {
@@ -231,7 +233,9 @@ function coagir(nome: string, p: Parametro, v: unknown, hoje: string): Valor {
         const texto = textoDePasso(o.texto);
         if (!texto) continue;
         const prazo = o.prazo === undefined || o.prazo === null || o.prazo === "" ? null : dataDoAgente(o.prazo, hoje) ?? erro(`O prazo do passo "${texto.slice(0, 60)}" não é uma data que existe.`);
-        passos.push({ texto, responsavel: nomeDoResponsavel(o.responsavel), prazo });
+        const semTamanho = o.tamanho_min === undefined || o.tamanho_min === null || o.tamanho_min === "";
+        const tamanhoMin = semTamanho ? undefined : normalizarTamanho(Number(o.tamanho_min)) ?? erro(`O tamanho_min do passo "${texto.slice(0, 60)}" precisa ser em minutos, de ${TAMANHO_MIN} a ${TAMANHO_MAX}.`);
+        passos.push({ texto, responsavel: nomeDoResponsavel(o.responsavel), prazo, ...(tamanhoMin ? { tamanhoMin } : {}) });
       }
       return passos;
     }
@@ -364,7 +368,7 @@ function colecaoLegivel(ctx: Contexto, nome: ColecaoDoAgente): ItemDeColecao[] {
 const nomeDaCategoria = (d: Dados, id: string | null) => (id ? d.categorias.items.find((c) => c.id === id)?.nome ?? null : null);
 
 function passosEmAberto(t: Tarefa) {
-  return t.registros.flatMap((r) => r.proximosPassos.filter((p) => !p.feito).map((p) => ({ id: p.id, texto: p.texto, responsavel: p.responsavel || null, prazo: p.prazo ?? null, desde: r.data })));
+  return t.registros.flatMap((r) => r.proximosPassos.filter((p) => !p.feito).map((p) => ({ id: p.id, texto: p.texto, responsavel: p.responsavel || null, prazo: p.prazo ?? null, ...(p.tamanhoMin ? { tamanho_min: p.tamanhoMin } : {}), desde: r.data })));
 }
 
 function linhaDaTarefa(t: Tarefa, d: Dados, hoje: string) {
@@ -451,6 +455,25 @@ function passosQueEntram(t: Tarefa, novos: PassoNovo[], d: Dados) {
 }
 
 // ---------- o dia, a rotina e as pessoas (3.44) ----------
+
+/** A carga do dia (4.3) para o agente: se cabe, os números e o tempo de cada foco, com a origem dele. */
+function cargaParaLer(c: CargaDoDia) {
+  if (c.estado === "sem-expediente") return { cabe: null, motivo: "Hoje não há expediente pela frente para comparar." };
+  return {
+    cabe: c.estado !== "nao-cabe",
+    resumo: fraseDaCarga(c).titulo,
+    minutos_livres: Math.max(0, c.capacidade - c.ocupado),
+    minutos_que_o_escolhido_pede: c.semHorario,
+    focos: c.focos.map((f) => ({
+      tarefa: f.tarefa.id, titulo: f.tarefa.titulo, tempo_min: f.minutos,
+      tempo_veio_de: f.origem === "dito" ? "o dono escolheu" : f.origem === "passos" ? "soma dos passos com tamanho" : "palpite de 1h",
+      ja_feito_min: f.feito, com_horario_min: f.reservado, sem_horario_min: f.semHorario, andou_hoje: f.andou,
+    })),
+    ...(c.passos.length ? { passos_que_vencem_hoje: c.passos.map((p) => ({ tarefa: p.tarefa.id, texto: p.passo.texto, minutos: p.minutos })) } : {}),
+    ...(c.atrasadosFora ? { passos_atrasados_fora_da_conta: c.atrasadosFora } : {}),
+    ...(c.deixar ? { deixando_esta_para_depois_o_dia_cabe: { tarefa: c.deixar.id, titulo: c.deixar.titulo } } : {}),
+  };
+}
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const tituloDe = (d: Dados, id: string) => d.tarefas.find((t) => t.id === id)?.titulo ?? "(tarefa que não existe mais)";
@@ -669,6 +692,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
           total: todos.length,
           passos: todos.slice(0, limite).map((p) => ({
             passo: p.passo.id, texto: p.passo.texto, responsavel: p.passo.responsavel || null, prazo: p.passo.prazo ?? null,
+            ...(p.passo.tamanhoMin ? { tamanho_min: p.passo.tamanhoMin } : {}),
             atrasado: !!p.passo.prazo && p.passo.prazo < hoje, desde: p.registro.data, tarefa: p.tarefa.id, titulo_da_tarefa: p.tarefa.titulo,
           })),
         },
@@ -879,7 +903,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
         id: novoId("r"), tipo: txt(a.tipo) as Registro["tipo"], data: typeof a.data === "string" ? a.data : ctx.hoje, hora: txt(a.hora),
         titulo: txt(a.titulo).replace(/\s+/g, " "), participantes: lst(a.participantes), anotacoes: txt(a.anotacoes), resumoIA: txt(a.resumo),
         decisoes: txt(a.decisoes), impedimentos: txt(a.impedimentos),
-        proximosPassos: entram.map((p) => normalizarPasso({ id: novoId("p"), texto: p.texto, feito: false, responsavel: p.responsavel, prazo: p.prazo })),
+        proximosPassos: entram.map((p) => normalizarPasso({ id: novoId("p"), texto: p.texto, feito: false, responsavel: p.responsavel, prazo: p.prazo, ...(p.tamanhoMin ? { tamanhoMin: p.tamanhoMin } : {}) })),
       });
       let t: Tarefa = { ...antes, registros: [...antes.registros, registro] };
       for (const c of concluidos) if (!c.passo.feito) t = comPassoAlternado(t, c.registro.id, c.passo.id, true);
@@ -904,10 +928,11 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
       texto: { tipo: "texto", descricao: "A ação, começando pelo verbo.", obrigatorio: true, max: 500 },
       responsavel: { tipo: "texto", descricao: "Quem faz. Vazio = o dono.", max: 120 },
       prazo: { tipo: "data", descricao: "Até quando." },
+      tamanho_min: { tipo: "numero", descricao: "Quanto tempo leva, em minutos (15, 30, 60, 120...), se o dono disse ou dá para estimar. É com ele que o app diz se o dia cabe.", min: TAMANHO_MIN, max: TAMANHO_MAX },
     },
     executar: (ctx, a) => {
       const antes = acharTarefa(ctx, txt(a.tarefa));
-      const novo = { texto: textoDePasso(a.texto), responsavel: nomeDoResponsavel(a.responsavel), prazo: typeof a.prazo === "string" ? a.prazo : null };
+      const novo = { texto: textoDePasso(a.texto), responsavel: nomeDoResponsavel(a.responsavel), prazo: typeof a.prazo === "string" ? a.prazo : null, ...(typeof a.tamanho_min === "number" ? { tamanhoMin: a.tamanho_min } : {}) };
       const { entram } = passosQueEntram(antes, [novo], ctx.dados);
       if (!entram.length) return { resposta: { criado: false, motivo: "Já existe um passo em aberto igual nesta tarefa.", passos_abertos: passosEmAberto(antes) } };
       const t = assinar(antes, comPassoAvulso(antes, novo, ctx.hoje), ctx.agente);
@@ -931,18 +956,19 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   }),
   escrita({
     nome: "editar_passo",
-    descricao: "Muda o texto, o responsável ou o prazo de um passo em aberto.",
+    descricao: "Muda o texto, o responsável, o prazo ou o tamanho (quanto tempo leva) de um passo em aberto.",
     parametros: {
       tarefa: P.tarefa, passo: P.passo,
       texto: { tipo: "texto", descricao: "Texto novo.", max: 500 },
       responsavel: { tipo: "texto", descricao: "Responsável novo (vazio = o dono).", max: 120 },
       prazo: { tipo: "data", descricao: "Prazo novo; \"nenhum\" tira.", limpa: true },
+      tamanho_min: { tipo: "numero", descricao: "Quanto tempo leva, em minutos; 0 tira.", min: 0, max: TAMANHO_MAX },
     },
     executar: (ctx, a) => {
       const antes = acharTarefa(ctx, txt(a.tarefa));
       const { registro, passo } = acharPasso(antes, txt(a.passo));
       if (passo.feito) erro("Este passo já foi concluído. Para mexer nele, reabra com concluir_passo (reabrir: true).");
-      let t = comPassoEditado(antes, registro.id, passo.id, { ...(a.texto !== undefined ? { texto: txt(a.texto) } : {}), ...(a.responsavel !== undefined ? { responsavel: txt(a.responsavel) } : {}) });
+      let t = comPassoEditado(antes, registro.id, passo.id, { ...(a.texto !== undefined ? { texto: txt(a.texto) } : {}), ...(a.responsavel !== undefined ? { responsavel: txt(a.responsavel) } : {}), ...(typeof a.tamanho_min === "number" ? { tamanhoMin: a.tamanho_min || null } : {}) });
       if (a.prazo !== undefined && (a.prazo ?? null) !== (passo.prazo ?? null)) t = comPrazoDoPasso(t, registro.id, passo.id, (a.prazo as string | null) ?? null);
       if (t === antes) return { resposta: { mudou: false, motivo: "O passo já estava assim." } };
       return { resumo: `Editou o passo "${cortar(passo.texto, 80)}" em "${t.titulo}"`, tarefas: [t], alvo: { tarefaId: t.id }, resposta: { mudou: true, passos_abertos: passosEmAberto(t) } };
@@ -984,13 +1010,18 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   escrita({
     nome: "focar",
     descricao: "Põe a tarefa no foco de um dia (padrão: hoje) ou tira do foco (dia: \"nenhum\"). O foco de hoje é o que o dono escolheu fazer hoje: mantenha curto, 3 tarefas é o costume.",
-    parametros: { tarefa: P.tarefa, dia: { tipo: "data", descricao: "hoje (padrão), amanha, uma data, ou \"nenhum\" para tirar.", limpa: true } },
+    parametros: { tarefa: P.tarefa, dia: { tipo: "data", descricao: "hoje (padrão), amanha, uma data, ou \"nenhum\" para tirar.", limpa: true },
+      tempo_min: { tipo: "numero", descricao: "Quanto tempo o dono quer dar a ela nesse dia, em minutos. Sem dizer, vale a soma dos passos dela com tamanho, ou 1h. `ver_dia` diz se o dia cabe.", min: TAMANHO_MIN, max: TAMANHO_MAX },
+    },
     executar: (ctx, a) => {
       const antes = acharTarefa(ctx, txt(a.tarefa));
       const dia = a.dia === undefined ? ctx.hoje : (a.dia as string | null);
       if (dia && !aberta(antes)) erro("Só uma tarefa aberta pode ser foco.");
-      if ((antes.focoEm ?? null) === dia) return { resposta: { mudou: false, motivo: dia ? "A tarefa já era foco desse dia." : "A tarefa não estava em foco." } };
-      const t = comFocoEm(antes, dia);
+      const tempo = typeof a.tempo_min === "number" ? a.tempo_min : null;
+      if (tempo && !dia) erro("tempo_min só vale para uma tarefa que é foco de um dia.");
+      if ((antes.focoEm ?? null) === dia && (!tempo || tempoDoFocoNoDia(antes, dia!) === tempo)) return { resposta: { mudou: false, motivo: dia ? "A tarefa já era foco desse dia." : "A tarefa não estava em foco." } };
+      const t = tempo && dia ? comTempoDoFoco(comFocoEm(antes, dia), dia, tempo) : comFocoEm(antes, dia);
+      if (dia && antes.focoEm === dia) return { resumo: `Deu ${duracao(tempo!)} para "${t.titulo}" no foco de ${dia === ctx.hoje ? "hoje" : dia}`, tarefas: [t], alvo: { tarefaId: t.id }, resposta: { mudou: true, foco_em: dia, tempo_min: tempo } };
       return { resumo: dia ? `Pôs "${t.titulo}" no foco de ${dia === ctx.hoje ? "hoje" : dia}` : `Tirou "${t.titulo}" do foco`, tarefas: [t], alvo: { tarefaId: t.id }, resposta: { mudou: true, foco_em: dia } };
     },
   }),
@@ -1187,7 +1218,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   // ----- o dia: plano, fechamento e revisão (3.44) -----
   leitura({
     nome: "ver_dia",
-    descricao: "O dia de hoje como o Assistente o vê: se já foi começado e fechado, o plano de hoje (com o que já foi feito), o que ficou do fechamento anterior, o que parece desatualizado, quantas tarefas estão em dia, a rotina e o ponto. Use antes de planejar_o_dia e de fechar_o_dia.",
+    descricao: "O dia de hoje como o Assistente o vê: se já foi começado e fechado, o plano de hoje (com o que já foi feito), o que ficou do fechamento anterior, o que parece desatualizado, quantas tarefas estão em dia, a rotina, o ponto e a carga (se os focos cabem no que resta do dia). Use antes de planejar_o_dia e de fechar_o_dia.",
     parametros: {},
     executar: (ctx) => {
       const { dados: d, hoje } = ctx;
@@ -1215,6 +1246,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
           em_dia: { tarefas_abertas: em.abertas, em_dia: em.emDia, para_atualizar: em.paraAtualizar },
           habito: { dias_seguidos_comecando: habito.planejou.atual, dias_seguidos_fechando: habito.fechou.atual, dias_inteiros_seguidos: habito.inteiro.atual },
           rotina: rotinaParaLer(j, hoje, hoje, ctx.hora),
+          carga: cargaParaLer(cargaDoDia({ tarefas: d.tarefas, jornada: j, data: hoje, hoje, agora: emMinutos(ctx.hora || "00:00") })),
         },
       };
     },

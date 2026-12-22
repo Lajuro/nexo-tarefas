@@ -98,6 +98,7 @@ components/
   paginas/baixar.ts       baixar sem tela: pedirBaixarPaginas(ids), useBaixarPaginas(), desenhar os diagramas, salvar (HTML) ou imprimirHtml() (PDF pela janela de imprimir, 3.30.1)
   paginas/                documentação: Explorador (árvore, favoritas, busca, arrastar com três zonas e Alt+setas), Abas, EditorPagina (a página aberta e o sumário), QuadroPaginas, ListaPaginas, MapaDePaginas (quem cita quem), Historico (versões guardadas), MoverPagina (a janela "para dentro de outra página") e pecas (ações, menu com Mover, ícone, estado)
   paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
+  carga/                  o dia que cabe (4.3): Tempo (SeletorTamanho, TamanhoDoPasso, TempoDoFoco) e CargaDoDia (BarraDaCarga, useCargaDoDia, useReservarFocos)
   jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (CartaoConquista, Confete; o Anel foi para ui/graficos.tsx na 3.40)
   jornada/                rotina e ponto: FaixaDaSemana (a semana no topo, com o que falta lançar), PainelDaJornada (a hora de sair, o ponto e lançar no lugar), LinhaDoDia (linha do tempo com arrastar), ComoFoi e useDesfecho (4.2: a resposta de cada bloco), MenuDoBloco, VisaoSemana,
                           BancoDeHoras (calendário e tabela do mês) e NumeroDoBanco, LancarDias (em lote, e folga por período), Paineis (hora extra e focos sem horário), situacao (ícone, nome e cor de cada situação do dia), Formularios (bloco, ajustar o ponto, dia padrão, configuração),
@@ -232,6 +233,7 @@ lib/
   dia.ts                  os momentos do dia do Assistente (3.36, 3.37): oQueConferir (o que parece desatualizado, sem IA), oQuePerguntar (por momento), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, semFocoDeHoje, planoAplicado, replanejamento, planoRefeito, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
   fechar-dia.ts           o fechamento do dia com o Copilot (3.37): fechamentoAplicado, normalizarFechamentoDoDia, diaFechado, fechamentoDeAntes, itensDeixados, planoDoFechamento (a manhã seguinte), textoDaDailyDoCopilot (funções puras)
   lancamentos.ts          Rotina (4.1): situacaoDoDia e diasParaLancar (o que falta lançar), saidaPara/entradaPara e cenariosDeSaida (a hora de sair), horarioHabitual, lançar em lote, folga por período, copiar e deslocar o plano, semanasDoMes, textoDoMes e csvDoMes (funções puras)
+  carga-do-dia.ts         o dia que cabe (4.3): cargaDoDia, fraseDaCarga, encaixarFocos, tempoDoFoco, tamanhoDosPassos, metaDosFocos, passoQueCabe
   desfecho.ts             como foi cada bloco (4.2): situacaoDoBloco, blocosSemResposta, planoDoDesfecho (fiz, continuar, não deu e para onde vai), planejadoEFeito, paraOndeFoi
   feriados.ts             feriados nacionais do Brasil por conta (4.1): pascoa, feriadosDoAno, feriadoEm
   habito.ts               manter o hábito (3.38): comDiaMarcado (as marcas planejouEm e fechouEm do dia da jornada), diaDeTrabalho, sequenciaDoHabito, ritmoDosDias, mapaDoHabito (3.40: as últimas semanas, dia a dia), contarNoPeriodo, habitoDosDias (funções puras; o "em dia" é emDia() de dia.ts)
@@ -300,6 +302,7 @@ testes/radar.test.mjs     testes do Radar das frentes (node testes/radar.test.mj
 testes/integridade.test.mjs testes da verificação de integridade (node testes/integridade.test.mjs)
 testes/paginas.test.mjs   testes da árvore de páginas, do sumário, da busca e dos modelos (node testes/paginas.test.mjs)
 testes/grafo.test.mjs     testes do mapa das páginas (node testes/grafo.test.mjs)
+testes/carga-do-dia.test.mjs  testes da carga do dia (4.3): capacidade, compromissos, de onde vem o tempo de cada foco, o que deixar, encaixar na rotina, meta dos focos e os campos novos (node testes/carga-do-dia.test.mjs)
 testes/desfecho.test.mjs  testes do "como foi?" (4.2): situação de cada bloco, fiz, continuar, não deu, remarcar sem repetir e planejado e feito (node testes/desfecho.test.mjs)
 testes/lancamentos.test.mjs testes da Rotina replanejada (4.1): feriados, dias sem lançar, hora de sair nos dois sentidos, lançar em lote e desfazer, folga por período, plano copiado e deslocado, mês em texto e em CSV (node testes/lancamentos.test.mjs)
 testes/jornada.test.mjs   testes da rotina, do ponto e do banco de horas (node testes/jornada.test.mjs)

@@ -14,6 +14,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, CalendarPlus, Check, CircleCheck, ClipboardCopy, Clock3, ListOrdered, MessageSquarePlus, MessageSquareText, RefreshCw, Target, TriangleAlert, Undo2 } from "lucide-react";
 import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { useNexo } from "@/components/Provider";
+import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
 import { MotivoDoCopilot } from "@/components/assistentes/Janela";
 import { LinhaDePasso, PontoCor, PrazoTag, Painel, Secao, SeletorStatus } from "@/components/comum";
 import { ProgressoDoDia } from "@/components/hoje/Laterais";
@@ -242,6 +243,7 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
   const { dados, atualizarTarefa, toast } = useNexo();
   const hoje = useHoje();
   const reunioes = useReunioesDeHoje();
+  const carga = useCargaDoDia();
   const tarefas = useMemo(() => dados?.tarefas ?? [], [dados?.tarefas]);
   const categorias = dados?.categorias.items ?? [];
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,6 +289,7 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
             contagem={noPlano.length || undefined}
             acoes={noPlano.length > 0 ? <span data-slot="plano-feitas" className={cn("text-xs tabular-nums", tudoFeito ? "font-medium text-sucesso" : "text-muted-foreground")}>{tudoFeito ? "Plano cumprido" : `${feitas} de ${noPlano.length} concluídas`}</span> : undefined}>
             <div className="flex flex-col gap-3">
+              {carga.focos.length > 0 && <BarraDaCarga carga={carga} />}
               {noPlano.length === 0 && (
                 <p className="rounded-lg bg-muted/60 px-3 py-2.5 text-[13px] text-muted-foreground">
                   As tarefas do plano saíram do foco de hoje. Refaça o plano ou devolva alguma ao foco, abaixo.

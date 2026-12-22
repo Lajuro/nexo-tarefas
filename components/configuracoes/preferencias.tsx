@@ -66,7 +66,7 @@ export function PainelJogo() {
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium sem-selecao">Meta do dia: <span className="font-semibold text-foreground tabular-nums">{pref.meta}</span> {pref.meta === 1 ? "avanço" : "avanços"}</span>
             <Slider aria-label="Meta do dia" min={1} max={META_MAXIMA} step={1} value={[pref.meta]} onValueChange={([v]) => mudar({ meta: v })} className="max-w-64" />
-            <p className="text-xs leading-snug text-muted-foreground">Conta como avanço: concluir um passo, registrar algo na linha do tempo ou concluir uma tarefa.</p>
+            <p className="text-xs leading-snug text-muted-foreground">Conta como avanço: concluir um passo, registrar algo na linha do tempo ou concluir uma tarefa. Vale nos dias sem foco: com foco escolhido, a meta é fazer cada foco andar.</p>
           </div>
           <CampoSwitch marcado={pref.celebrar} aoMudar={(v) => mudar({ celebrar: v })}>Comemorar com aviso e confete quando eu alcançar algo</CampoSwitch>
         </div>

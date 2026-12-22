@@ -41,6 +41,8 @@ export interface Passo {
   prazo?: string | null;
   /** AAAA-MM-DD: a última vez que o usuário cobrou este passo de quem responde por ele (4.2). */
   cobradoEm?: string | null;
+  /** Quanto tempo o passo leva, em minutos (4.3). Ausente ou null: ninguém disse. Leia com `tamanhoDoPasso()`. */
+  tamanhoMin?: number | null;
   [extra: string]: unknown;
 }
 
@@ -122,6 +124,25 @@ export interface Espera {
   cobradoEm?: string | null;
 }
 
+export interface TempoDoFoco { data: string; min: number }
+
+/** O menor e o maior tamanho que um passo ou um foco aceita, em minutos. */
+export const TAMANHO_MIN = 5;
+export const TAMANHO_MAX = 600;
+/** Um tamanho em minutos como é guardado: inteiro, dentro dos limites. Qualquer outra coisa é null. */
+export function normalizarTamanho(v: unknown): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  const n = Math.round(v);
+  return n >= TAMANHO_MIN && n <= TAMANHO_MAX ? n : null;
+}
+/** O tempo dado a um foco: um dia de verdade e um tamanho que serve, ou null. */
+export function normalizarTempoDoFoco(v: unknown): TempoDoFoco | null {
+  if (!v || typeof v !== "object") return null;
+  const { data, min } = v as Partial<TempoDoFoco>;
+  const minutos = normalizarTamanho(min);
+  return dataReal(data) && minutos ? { data, min: minutos } : null;
+}
+
 export interface Tarefa {
   id: string;
   rev: number;
@@ -147,6 +168,10 @@ export interface Tarefa {
   lembrarEm?: string | null;
   /** Dia (AAAA-MM-DD) em que a tarefa foi escolhida como foco. Só vale como foco se for hoje. */
   focoEm?: string | null;
+  /** Quanto tempo o usuário quer dar à tarefa no dia em que ela é foco (4.3). Só vale para `data`. Leia com `tempoDoFocoNoDia()`. */
+  tempoDoFoco?: TempoDoFoco | null;
+  /** O dia em que foi concluída sendo o foco dele (4.3): concluir tira do foco, e o plano do dia precisa lembrar que ela era dele. */
+  focoConcluidoEm?: string | null;
   /**
    * Dia (AAAA-MM-DD) em que o usuário olhou a tarefa e disse "nada mudou" (3.36). Não é atividade: não entra na
    * linha do tempo. Só faz os avisos de "sem movimento" contarem a partir desse dia.
@@ -1060,6 +1085,7 @@ export function normalizarPasso(p: Partial<Passo>): Passo {
     responsavel: str(p.responsavel),
     prazo: p.prazo ?? null,
     ...(p.cobradoEm === undefined ? {} : { cobradoEm: dataReal(p.cobradoEm) ? p.cobradoEm : null }),
+    ...(p.tamanhoMin === undefined ? {} : { tamanhoMin: normalizarTamanho(p.tamanhoMin) }),
   };
 }
 
@@ -1151,6 +1177,8 @@ export function normalizarTarefa(t: Partial<Tarefa>): Tarefa {
     concluidaEm: t.concluidaEm ?? null,
     lembrarEm: typeof t.lembrarEm === "string" && t.lembrarEm ? t.lembrarEm : null,
     focoEm: typeof t.focoEm === "string" && t.focoEm ? t.focoEm : null,
+    ...(t.tempoDoFoco === undefined ? {} : { tempoDoFoco: normalizarTempoDoFoco(t.tempoDoFoco) }),
+    ...(t.focoConcluidoEm === undefined ? {} : { focoConcluidoEm: dataReal(t.focoConcluidoEm) ? t.focoConcluidoEm : null }),
     ...(dataReal(conferidaEm) ? { conferidaEm } : {}),
     fixada: t.fixada === true,
     ...comEsperasNormalizadas(t),

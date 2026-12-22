@@ -131,8 +131,8 @@ export function gerarExemplo(hoje: string) {
           resumoIA: "A primeira análise trouxe 42 achados, 3 críticos. O squad pediu ajuda para priorizar e quer uma sessão de triagem.",
           decisoes: "- Triagem conjunta dos críticos antes de ligar o bloqueio",
           proximosPassos: [
-            passo("Agendar sessão de triagem dos 3 críticos", { responsavel: "Eu", prazo: dia(0) }),
-            passo("Montar guia rápido de falso positivo", { responsavel: "Eu", prazo: dia(3) }),
+            passo("Agendar sessão de triagem dos 3 críticos", { responsavel: "Eu", prazo: dia(0), tamanhoMin: 30 }),
+            passo("Montar guia rápido de falso positivo", { responsavel: "Eu", prazo: dia(3), tamanhoMin: 120 }),
             passo("Corrigir os críticos do checkout", { responsavel: "Bruno" }),
           ],
         }),
@@ -146,7 +146,7 @@ export function gerarExemplo(hoje: string) {
         reg("reuniao", -12, "Definição do conteúdo com a liderança", {
           participantes: ["Camila", "Rafael"], resumoIA: "Fechamos os 6 temas da trilha e o formato de 1h por encontro, com exercício prático.",
           decisoes: "- Seis encontros de uma hora, com exercício prático",
-          proximosPassos: [passo("Escrever o roteiro do encontro 1", { responsavel: "Eu" }), passo("Reservar sala e agenda dos 6 encontros", { responsavel: "Camila", feito: true, feitoEm: carimbo(-9) })],
+          proximosPassos: [passo("Escrever o roteiro do encontro 1", { responsavel: "Eu", tamanhoMin: 60 }), passo("Reservar sala e agenda dos 6 encontros", { responsavel: "Camila", feito: true, feitoEm: carimbo(-9) })],
         }),
         reg("decisao", -9, "Certificado interno ao final", { resumoIA: "Quem completar 5 de 6 encontros recebe o certificado.", decisoes: "- Certificado para quem completar 5 de 6 encontros" }),
       ],

@@ -4,12 +4,14 @@
 // horário. Sem nada a dizer, não aparece (o resumo em números está no cabeçalho da linha do dia).
 
 import { CalendarPlus, Plus, TrendingUp } from "lucide-react";
+import { useReservarFocos } from "@/components/carga/CargaDoDia";
+import { TempoDoFoco } from "@/components/carga/Tempo";
 import { Painel } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/popover";
+import type { CargaDoDia } from "@/lib/carga-do-dia";
 import { type ResumoDoPlano, duracao, emHora } from "@/lib/jornada";
-import { aberta } from "@/lib/lembretes";
-import type { BlocoDaJornada, Tarefa } from "@/lib/tipos";
+import type { Tarefa } from "@/lib/tipos";
 
 export function AvisoDeExtra({ resumo, esperado }: { resumo: ResumoDoPlano; esperado: number }) {
   const fim = resumo.fimDoExpediente;
@@ -29,17 +31,30 @@ export function AvisoDeExtra({ resumo, esperado }: { resumo: ResumoDoPlano; espe
   );
 }
 
-export function FocosSemHorario({ blocos, focos, aoEncaixar }: { blocos: BlocoDaJornada[]; focos: Tarefa[]; aoEncaixar: (t: Tarefa) => void }) {
-  const semHorario = focos.filter((t) => aberta(t) && !blocos.some((b) => b.tarefaId === t.id && !b.naoDeu));
+/** Os focos do dia que ainda pedem horário, com quanto falta. "Encaixar" abre o bloco para ajustar; "Encaixar todos" reserva de uma vez. */
+export function FocosSemHorario({ carga, aoEncaixar }: { carga: CargaDoDia; aoEncaixar: (t: Tarefa) => void }) {
+  const reservar = useReservarFocos();
+  const semHorario = carga.focos.filter((f) => f.semHorario > 0);
   if (!semHorario.length) return null;
   return (
-    <Painel titulo="Foco de hoje sem horário" icone={<CalendarPlus />} contagem={semHorario.length} corpoClassName="px-2 pt-0 pb-2">
+    <Painel titulo="Foco sem horário" icone={<CalendarPlus />} contagem={semHorario.length} corpoClassName="px-2 pt-0 pb-2"
+      acoes={semHorario.length > 1 && (
+        <Dica texto="Reserva os horários vagos do dia para todos, do mais urgente para o menos">
+          <Button variant="ghost" size="sm" data-slot="encaixar-todos" onClick={() => void reservar(carga)}><CalendarPlus /> Encaixar todos</Button>
+        </Dica>
+      )}>
       <ul data-slot="focos-sem-horario" className="flex flex-col">
-        {semHorario.map((t) => (
-          <li key={t.id} className="flex items-center gap-2 rounded-lg py-0.5 pr-1 pl-2 transition-colors hover:bg-muted/60">
-            <span className="min-w-0 flex-1 truncate text-[13px]">{t.titulo}</span>
+        {semHorario.map((f) => (
+          <li key={f.tarefa.id} className="flex items-center gap-1 rounded-lg py-1 pr-1 pl-2 transition-colors hover:bg-muted/60">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] leading-snug">{f.tarefa.titulo}</p>
+              <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground tabular-nums">
+                <TempoDoFoco foco={f} data={carga.data} className="-ml-1.5" />
+                {f.semHorario < f.minutos && <span>· falta {duracao(f.semHorario)}</span>}
+              </div>
+            </div>
             <Dica texto="Reservar o próximo horário vago para esta tarefa">
-              <Button variant="ghost" size="sm" data-slot="encaixar-foco" onClick={() => aoEncaixar(t)}><Plus /> Encaixar</Button>
+              <Button variant="ghost" size="sm" data-slot="encaixar-foco" onClick={() => aoEncaixar(f.tarefa)}><Plus /> Encaixar</Button>
             </Dica>
           </li>
         ))}

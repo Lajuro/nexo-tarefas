@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { Hourglass } from "lucide-react";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
+import { TamanhoDoPasso } from "@/components/carga/Tempo";
 import { Destaque, IconeTipo, ItemPasso, PontoCor } from "@/components/comum";
 import { MenuDoPasso, ResponsavelDoPasso, TextoDoPasso, usePassoNoLugar } from "@/components/tarefa/Passos";
 import { SeletorData } from "@/components/ui/data";
 import { Dica } from "@/components/ui/popover";
 import { itemRemovivel } from "@/lib/animacoes";
-import { LIMITES, dataRelativa } from "@/lib/lembretes";
+import { LIMITES, dataRelativa, passoEhMeu } from "@/lib/lembretes";
 import { Categoria, diasAte, dataCurta, tipoInfo } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import type { Agrupamento, Pendencia } from "./agrupar";
@@ -95,6 +96,10 @@ export function LinhaPendencia({
         <div className="ml-[26px] flex shrink-0 items-center gap-0.5 @lg:ml-auto">
           {/* largura fixa quando há espaço: os responsáveis e os prazos formam colunas, e a lista se lê de cima a baixo */}
           <ResponsavelDoPasso valor={passo.responsavel ?? ""} aoMudar={acoes.mudarResponsavel} disabled={parado} className="max-w-40 @2xl:w-32" />
+          {/* o tamanho (4.3) só faz sentido no que é do próprio usuário; a coluna fica, para as outras não saírem do lugar */}
+          <span className="flex shrink-0 @2xl:w-[5.75rem]">
+            {(passoEhMeu(passo) || !!passo.tamanhoMin) && <TamanhoDoPasso valor={passo.tamanhoMin} aoMudar={acoes.mudarTamanho} disabled={parado} />}
+          </span>
           <SeletorData prazo={!concluido}
             compacto
             valor={passo.prazo ?? ""}

@@ -4,7 +4,7 @@
 
 import { comChecklistRecebido } from "./checklist";
 import { diasDaEspera, esperasDe, notaDasEsperas } from "./espera";
-import { type BlocoDaJornada, type Espera, MAX_ESPERAS, type Registro, type Status, type Tarefa, agoraISO, formatarData, hojeISO, nomeStatus, normalizarRegistro, normalizarTarefa, novoId } from "./tipos";
+import { type BlocoDaJornada, type Espera, MAX_ESPERAS, type Registro, type Status, type Tarefa, agoraISO, formatarData, hojeISO, nomeStatus, normalizarRegistro, normalizarTamanho, normalizarTarefa, novoId } from "./tipos";
 
 /** Muda o status e registra um marco na timeline (o marco de "concluida" é o card verde do fim). */
 export function aplicarStatus(t: Tarefa, novo: Status, anterior: Tarefa = t, obs = ""): Tarefa {
@@ -17,6 +17,8 @@ export function aplicarStatus(t: Tarefa, novo: Status, anterior: Tarefa = t, obs
     status: novo,
     concluidaEm: fim ? agoraISO() : null,
     focoEm: fim ? null : t.focoEm,
+    // concluir tira do foco; o plano do dia (4.3) precisa saber que ela era dele. Reabrir hoje a devolve ao plano
+    ...(novo === "concluida" && t.focoEm === hojeISO() ? { focoConcluidoEm: t.focoEm } : t.focoConcluidoEm ? { focoConcluidoEm: null } : {}),
     registros: [
       ...t.registros,
       normalizarRegistro({
@@ -248,7 +250,15 @@ export const ehFocoHoje = (t: Tarefa) => t.focoEm === hojeISO();
 
 /** Deixa a tarefa como foco de um dia que ainda vai chegar (o fechamento do dia "leva para amanhã"). null solta. */
 export function comFocoEm(t: Tarefa, data: string | null): Tarefa {
-  return { ...t, focoEm: data || null };
+  // o tempo que o usuário deu ao foco vai junto quando o foco muda de dia (4.3)
+  const levaTempo = !!data && !!t.tempoDoFoco && t.tempoDoFoco.data === t.focoEm && data !== t.focoEm;
+  return { ...t, focoEm: data || null, ...(levaTempo ? { tempoDoFoco: { ...t.tempoDoFoco!, data } } : {}) };
+}
+
+/** Diz quanto tempo dar à tarefa no dia em que ela é foco (4.3). null: volta a valer a conta do app. */
+export function comTempoDoFoco(t: Tarefa, data: string, minutos: number | null): Tarefa {
+  const min = normalizarTamanho(minutos);
+  return { ...t, tempoDoFoco: min ? { data, min } : null };
 }
 
 /** Prende (ou solta) a tarefa na barra lateral. */

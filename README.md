@@ -671,6 +671,13 @@ Além das tarefas, o dia tem uma rotina. Na tela **Rotina** (`G` depois `O`), re
 - Reunião só pergunta se aconteceu: ela não é remarcada sozinha.
 - **Fechar o dia** começa com o planejado e o feito, e resolve ali o que ficou sem resposta.
 
+**O dia cabe?** (4.3)
+
+- **Diga quanto tempo leva**: em cada passo seu há um cronômetro. Clique e escolha 15 min, 30 min, 1h, 2h, 4h ou digite outro. É opcional.
+- **Quanto dar a cada foco hoje**: no Foco de hoje e no Planejar o dia, cada tarefa mostra o tempo que ela vai tomar. Sem você dizer, o Nexo soma os passos com tamanho ou supõe 1h, sempre com "~" na frente.
+- **A barra do dia** compara isso com o que resta do expediente, já sem a pausa e os compromissos: **Cabe**, **Cabe justo** ou **Não cabe**. Quando não cabe, ela diz qual tarefa deixar para depois resolve.
+- **Reservar horários** põe os focos nos horários vagos da Rotina de uma vez. Dá para desfazer.
+
 **O que faço em cada hora?**
 
 - **Planeje o dia em blocos**: clique num horário (ou arraste para escolher a duração) e reserve aquele tempo para uma tarefa do app, para uma atividade que não é tarefa (como "Chamados") ou para uma pausa. Arraste um bloco para mudar o horário e puxe a borda de baixo para mudar a duração. O botão direito duplica, passa para o próximo dia ou tira.
@@ -783,7 +790,7 @@ Tudo o que é digitado fica guardado no navegador a cada mudança: F5, fechar a 
 O Nexo agora reconhece o que você faz nele:
 
 - **Nível e XP**: concluir um passo, registrar o que aconteceu, fechar uma tarefa e fazer uma sessão de foco rendem XP. Registrar vale mais que marcar um passo, porque é o hábito mais difícil de manter.
-- **Meta do dia**: um número de avanços por dia (3, para começar). O anel no pé da barra lateral e na tela Hoje mostra quanto falta.
+- **Meta do dia**: desde a 4.3, com foco escolhido a meta é o combinado: cada foco andar. Num dia sem foco, é um número de avanços (3, para começar). O anel no pé da barra lateral e na tela Hoje mostra quanto falta.
 - **Conquistas**: 25 marcos, do primeiro passo concluído a um mês de dias úteis seguidos. Em `G` depois `Q`, ou clicando no placar da barra lateral.
 - **Comemoração**: ao bater a meta, subir de nível ou ganhar uma conquista, aparece um aviso e cai confete.
 

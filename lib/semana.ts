@@ -11,6 +11,7 @@
 // O contrato está em FORMATO; se mudar, mude o prompt, o leitor e testes/assistentes.test.mjs juntos.
 
 import { comFocoEm } from "./acoes";
+import { tamanhoDosPassos, tempoDoFocoNoDia } from "./carga-do-dia";
 import { type Objeto, campo, codigo, linha, lista, lerRaiz, obj, paragrafo, refDosIds, vazio } from "./assistente";
 import { dependenciasDe } from "./dependencias";
 import { esperasAtivas } from "./espera";
@@ -84,6 +85,7 @@ export function tarefaNoPrompt(apelido: string, t: Tarefa, cat: Categoria | unde
   const deOutros = passosAbertos(t).length - meus.length;
   const comPrazo = meus.filter((x) => x.passo.prazo).sort((a, b) => (a.passo.prazo! < b.passo.prazo! ? -1 : 1))[0];
   const parada = diasSemAtividade(t);
+  const tamanho = tamanhoDosPassos(t);
   const extras = [
     cat?.nome || "sem categoria",
     nomeStatus(t.status),
@@ -92,6 +94,8 @@ export function tarefaNoPrompt(apelido: string, t: Tarefa, cat: Categoria | unde
     esperas.length ? `esperando ${esperas.map((e) => [e.quem, e.oQue].filter(Boolean).join(": ") || "retorno").join(" e ")} desde ${formatarData(esperas[0].desde)}` : "",
     dep.length ? `depende de ${dep.map((x) => (apelidoDe(x.id) ? `[${apelidoDe(x.id)}]` : `"${x.titulo}"`)).join(", ")}` : "",
     meus.length ? `${meus.length} ${meus.length === 1 ? "passo meu em aberto" : "passos meus em aberto"}${comPrazo ? ` (o mais próximo: "${comPrazo.passo.texto.slice(0, 90)}" até ${formatarData(comPrazo.passo.prazo)})` : `: "${meus[0].passo.texto.slice(0, 90)}"`}` : "nenhum passo meu em aberto",
+    tamanho.com ? `os meus passos somam ${duracao(tamanho.minutos)}${tamanho.sem ? ` (${tamanho.sem} sem tamanho)` : ""}` : "",
+    tempoDoFocoNoDia(t, hoje) ? `quero dar ${duracao(tempoDoFocoNoDia(t, hoje)!)} a ela hoje` : "",
     deOutros > 0 ? `${deOutros} com outras pessoas` : "",
     t.lembrarEm ? `lembrete de voltar em ${formatarData(t.lembrarEm)}` : "",
     parada >= 7 ? `sem atividade há ${parada} dias` : "",
@@ -138,6 +142,7 @@ ${comApelido.map(({ apelido, tarefa }) => tarefaNoPrompt(apelido, tarefa, catego
 
 === COMO PLANEJAR ===
 - No máximo ${MAX_FOCOS_POR_DIA} tarefas de foco por dia; em dia com pouco tempo livre, 1 ou 2. Dia sem nada é melhor do que dia impossível.
+- Conte o tempo: quando a tarefa diz quanto os meus passos somam, ou quanto quero dar a ela, use isso; sem dizer, conte 1h. A soma do dia não passa do tempo livre dele.
 - Cada tarefa aparece em UM dia só: o dia em que eu devo mexer nela. Se ela pede mais de um dia, ponha no primeiro e diga isso em "o_que_fazer".
 - Prazo manda: o que vence ou já venceu vem antes. Depois, prioridade (10 é a mais urgente).
 - Tarefa que espera alguém ou depende de outra só entra se houver o que eu faça: cobrar, preparar o que vem depois. Diga qual é a ação.

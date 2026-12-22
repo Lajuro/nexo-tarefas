@@ -21,6 +21,8 @@ import { FolgaPorPeriodo, LancarDias } from "@/components/jornada/LancarDias";
 import { LinhaDoDia } from "@/components/jornada/LinhaDoDia";
 import { PainelDaJornada } from "@/components/jornada/PainelDaJornada";
 import { AvisoDeExtra, FocosSemHorario } from "@/components/jornada/Paineis";
+import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
+import { encaixarFocos } from "@/lib/carga-do-dia";
 import { VisaoSemana } from "@/components/jornada/VisaoSemana";
 import { diaCurto } from "@/components/jornada/situacao";
 import { useJornada, useMinuto } from "@/components/jornada/pecas";
@@ -88,7 +90,7 @@ function Conteudo() {
     [blocos, conta.esperado, conta.estado, conta.saidaPrevista, jornada, data, simulada],
   );
   const tarefas = useMemo(() => new Map((dados?.tarefas ?? []).map((t) => [t.id, t])), [dados?.tarefas]);
-  const focos = useMemo(() => (ehHoje ? (dados?.tarefas ?? []).filter((t) => t.focoEm === hoje).sort((a, b) => b.prioridade - a.prioridade) : []), [dados?.tarefas, ehHoje, hoje]);
+  const carga = useCargaDoDia(data);
   const semResposta = useMemo(() => (ehHoje ? blocosSemResposta(blocos, agora) : []), [blocos, ehHoje, agora]);
   const paraLancar = useMemo(() => diasParaLancar(jornada, hoje), [jornada, hoje]);
   const situacao = useMemo(() => situacaoDoDia(jornada, data, hoje), [jornada, data, hoje]);
@@ -113,7 +115,13 @@ function Conteudo() {
       action: { label: "Virar registro", onClick: () => void registrar({ ...b, feito: true }) },
     });
   };
-  const encaixar = (t: Tarefa) => novoNoVago({ tipo: "tarefa", tarefaId: t.id, titulo: t.titulo });
+  // o horário sugerido já vem do tamanho que o foco pede (4.3), no primeiro lugar em que ele cabe
+  const encaixar = (t: Tarefa) => {
+    const lugar = encaixarFocos(carga, jornada, t.id).blocos[0];
+    const bloco = { tipo: "tarefa" as const, tarefaId: t.id, titulo: t.titulo };
+    if (lugar) novo({ ...bloco, inicio: lugar.inicio, fim: lugar.fim });
+    else novoNoVago(bloco);
+  };
 
   const copiarPara = async (destino: string) => {
     if (blocosDoDia(jornada, destino).blocos.length && jornada.dias.get(destino)?.planejado && !(await confirmar({ titulo: `Trocar o plano de ${diaCurto(destino)}?`, descricao: "Esse dia já tem um plano montado, e ele dá lugar a uma cópia deste. Dá para desfazer.", confirmar: "Trocar" }))) return;
@@ -264,7 +272,8 @@ function Conteudo() {
             {ehHoje && !dia.folga && <PainelComoFoi data={data} blocos={semResposta} />}
             <PainelDaJornada {...{ jornada, data, dia, conta, situacao, hoje, agora, blocos, resumo }} aoSimular={setSimulada} aoAjustar={() => setAjustando(data)} />
             <AvisoDeExtra resumo={resumo} esperado={conta.esperado} />
-            <FocosSemHorario blocos={blocos} focos={focos} aoEncaixar={encaixar} />
+            {data >= hoje && (carga.focos.length > 0 || carga.estado === "nao-cabe") && <BarraDaCarga carga={carga} reservar={false} />}
+            {data >= hoje && <FocosSemHorario carga={carga} aoEncaixar={encaixar} />}
           </aside>
         </div>
       )}

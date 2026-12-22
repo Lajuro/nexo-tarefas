@@ -38,6 +38,7 @@ export function ProgressoDoDia({ resumo }: { resumo: ResumoDia }) {
     for (const r of t.registros) for (const p of r.proximosPassos) if (p.feito && dataLocal(p.feitoEm) === hoje) feitosNosFocos++;
   const totalNosFocos = feitosNosFocos + resumo.passosDosFocos.length;
   const { estado: jogo } = useJogo();
+  const alvo = jogo?.hoje.alvo;
 
   return (
     <Painel titulo="Progresso de hoje" icone={<TrendingUp />} className="[&_h3]:truncate"
@@ -51,24 +52,28 @@ export function ProgressoDoDia({ resumo }: { resumo: ResumoDia }) {
         {jogo ? (
           <>
             <div data-slot="meta-hoje" className="flex items-center gap-3.5">
-              {/* um arco por avanço da meta: "faltam 2" se vê antes de se ler (3.40) */}
-              <Anel parte={jogo.hoje.avancos / jogo.hoje.meta} tamanho={56} espessura={5.5} partes={jogo.hoje.meta}>
+              {/* um arco por unidade da meta: "faltam 2" se vê antes de se ler (3.40). Com foco escolhido, a unidade é o foco (4.3) */}
+              <Anel parte={alvo!.feitos / alvo!.total} tamanho={56} espessura={5.5} partes={alvo!.total}>
                 {jogo.hoje.bateu ? <Check className="size-5 text-sucesso" strokeWidth={3} /> : (
                   <span className="tabular-nums">
-                    <span className="text-[15px] font-semibold">{jogo.hoje.avancos}</span>
-                    <span className="text-[11px] text-muted-foreground">/{jogo.hoje.meta}</span>
+                    <span className="text-[15px] font-semibold">{alvo!.feitos}</span>
+                    <span className="text-[11px] text-muted-foreground">/{alvo!.total}</span>
                   </span>
                 )}
               </Anel>
               <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">
-                {jogo.hoje.bateu
-                  ? <><span className="font-medium text-foreground">Meta do dia batida.</span> O que vier agora é bônus.</>
+                {alvo!.tipo === "focos"
+                  ? jogo.hoje.bateu
+                    ? <><span className="font-medium text-foreground">{alvo!.total === 1 ? "O foco de hoje andou." : `Os ${alvo!.total} focos de hoje andaram.`}</span> O combinado do dia está cumprido.</>
+                    : <><span className="font-medium text-foreground">{alvo!.total - alvo!.feitos === 1 ? "Falta 1 foco andar" : `Faltam ${alvo!.total - alvo!.feitos} focos andarem`}.</span> A meta de hoje é o que você escolheu.</>
+                  : jogo.hoje.bateu
+                  ? <><span className="font-medium text-foreground">Meta do dia batida.</span> Sem foco para hoje, ela conta os seus avanços.</>
                   : jogo.hoje.avancos === 0
                     ? frase(total)
                     : <><span className="font-medium text-foreground">{jogo.hoje.meta - jogo.hoje.avancos === 1 ? "Falta 1 avanço" : `Faltam ${jogo.hoje.meta - jogo.hoje.avancos} avanços`}</span> para a meta do dia.</>}
               </p>
             </div>
-            <SemanaEmAneis dias={jogo.ultimosDias.slice(-7)} meta={jogo.hoje.meta} />
+            <SemanaEmAneis dias={jogo.ultimosDias.slice(-7)} meta={jogo.hoje.meta} alvo={alvo!} />
           </>
         ) : (
           <p className="text-[13px] leading-snug text-muted-foreground">{frase(total)}</p>
@@ -95,8 +100,10 @@ export function ProgressoDoDia({ resumo }: { resumo: ResumoDia }) {
 }
 
 /** Os últimos sete dias, um anel por dia: quanto da meta saiu em cada um. Hoje é o último, em destaque. */
-function SemanaEmAneis({ dias, meta }: { dias: EstadoDoJogo["ultimosDias"]; meta: number }) {
-  const batidas = dias.filter((d) => d.avancos >= meta).length;
+function SemanaEmAneis({ dias, meta, alvo }: { dias: EstadoDoJogo["ultimosDias"]; meta: number; alvo: EstadoDoJogo["hoje"]["alvo"] }) {
+  // hoje responde pela meta de hoje (os focos, se há); os dias que passaram, pela contagem de avanços
+  const parteDe = (d: (typeof dias)[number], i: number) => (i === dias.length - 1 ? alvo.feitos / alvo.total : d.avancos / meta);
+  const batidas = dias.filter((d, i) => parteDe(d, i) >= 1).length;
   return (
     <div data-slot="semana-em-aneis" className="mt-3.5">
       <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
@@ -108,9 +115,9 @@ function SemanaEmAneis({ dias, meta }: { dias: EstadoDoJogo["ultimosDias"]; meta
         {dias.map((d, i) => {
           const hoje = i === dias.length - 1;
           return (
-            <Dica key={d.data} texto={`${hoje ? "Hoje" : DIA_CURTO[diaDaSemana(d.data)]}, ${dataCurta(d.data)}: ${d.avancos === 0 ? "nenhum avanço" : d.avancos === 1 ? "1 avanço" : `${d.avancos} avanços`}${d.avancos >= meta ? ", meta batida" : ""}`}>
+            <Dica key={d.data} texto={`${hoje ? "Hoje" : DIA_CURTO[diaDaSemana(d.data)]}, ${dataCurta(d.data)}: ${d.avancos === 0 ? "nenhum avanço" : d.avancos === 1 ? "1 avanço" : `${d.avancos} avanços`}${parteDe(d, i) >= 1 ? ", meta batida" : ""}`}>
               <span data-dia={d.data} data-avancos={d.avancos} className="flex flex-col items-center gap-1 sem-selecao">
-                <AnelMini parte={d.avancos / meta} className={hoje ? "size-5" : "size-[18px]"} />
+                <AnelMini parte={parteDe(d, i)} className={hoje ? "size-5" : "size-[18px]"} />
                 <span className={cn("text-[11px] leading-none", hoje ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {DIA_CURTO[diaDaSemana(d.data)].charAt(0).toUpperCase()}
                 </span>

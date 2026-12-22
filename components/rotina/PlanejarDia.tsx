@@ -12,6 +12,7 @@ import { AnimatePresence, motion, type Variants } from "motion/react";
 import { ArrowLeft, Sunrise } from "lucide-react";
 import { useMarcarDia } from "@/components/assistente/useHabito";
 import { useNexo } from "@/components/Provider";
+import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
 import { Button } from "@/components/ui/button";
 import { CampoSwitch } from "@/components/ui/controles";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
@@ -118,6 +119,7 @@ function Ritual({ encerrar, registrarAvancar }: { encerrar: () => void; registra
     () => tarefas.filter((t) => aberta(t) && ehFoco(t)).sort((a, b) => b.prioridade - a.prioridade),
     [tarefas, ehFoco],
   );
+  const carga = useCargaDoDia(hoje, useMemo(() => focos.map((t) => t.id), [focos]));
   const contagem = contarPendencias(pendencias, tarefas, hoje);
 
   const corpo = useRef<HTMLDivElement>(null);
@@ -198,14 +200,19 @@ function Ritual({ encerrar, registrarAvancar }: { encerrar: () => void; registra
               <EtapaAtras pendencias={pendencias} contagem={contagem} tarefas={tarefas} categorias={categorias} hoje={hoje} abrirTarefa={abrirTarefa} />
             )}
             {etapa === 1 && (
-              <EtapaFocos candidatos={candidatos ?? []} tarefas={tarefas} categorias={categorias} ehFoco={ehFoco} alternar={alternarFoco} total={focos.length} />
+              <EtapaFocos candidatos={candidatos ?? []} tarefas={tarefas} categorias={categorias} ehFoco={ehFoco} alternar={alternarFoco} total={focos.length} carga={carga} />
             )}
             {etapa === 2 && (
-              <EtapaPronto focos={focos} tarefas={tarefas} categorias={categorias} contagem={contagem} escolherFocos={() => ir(1)} />
+              <EtapaPronto focos={focos} tarefas={tarefas} categorias={categorias} contagem={contagem} escolherFocos={() => ir(1)} carga={carga} />
             )}
           </motion.div>
         </AnimatePresence>
       </DialogBody>
+
+      {/* fora da rolagem: a conta responde a cada marca, com a lista em qualquer altura (4.3) */}
+      {etapa >= 1 && (etapa === 1 || focos.length > 0) && (
+        <BarraDaCarga carga={carga} moldura={false} reservar={ultima} aoDeixar={etapa === 1 ? alternarFoco : undefined} className="shrink-0 border-t bg-muted/35 px-5 py-3" />
+      )}
 
       <DialogFooter className="justify-between gap-4">
         <CampoSwitch

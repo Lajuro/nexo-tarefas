@@ -24,6 +24,7 @@
 //
 // Função pura: o dia e o minuto de agora são parâmetros. Testada em testes/proxima-acao.test.mjs.
 
+import { passoQueCabe } from "./carga-do-dia";
 import type { Desfecho } from "./desfecho";
 import { diasDaEspera, esperasAtivas } from "./espera";
 import { MINUTOS_ANTES_DA_REUNIAO, duracao, emMinutos, reunioesDoDia } from "./jornada";
@@ -240,10 +241,18 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
     });
   }
 
-  // 5. o próximo passo do usuário em cada tarefa em foco
+  // 5. o próximo passo do usuário em cada tarefa em foco. Com um compromisso perto (4.3), se o próximo passo não cabe
+  // no tempo que falta e a tarefa tem outro que cabe, vai o que cabe: começar 2h de trabalho a 20 min da reunião não anda
+  const seguinte = [...e.blocos].filter((b) => !b.feito && !b.naoDeu && emMinutos(b.inicio) > e.agoraMin).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
+  const janela = seguinte ? emMinutos(seguinte.inicio) - e.agoraMin : Infinity;
+  const antesDe = seguinte ? `antes de “${seguinte.titulo || (seguinte.tipo === "pausa" ? "Pausa" : "o próximo bloco")}”, às ${seguinte.inicio}` : "";
   for (const t of focos) {
     if (jaTem.has(t.id)) continue;
-    const p = proximoPassoMeu(t);
+    const primeiro = proximoPassoMeu(t);
+    const naoCabe = !!primeiro?.passo.tamanhoMin && primeiro.passo.tamanhoMin > janela;
+    const cabe = naoCabe ? passoQueCabe(t, janela) : null;
+    const p = cabe ?? primeiro;
+    const tamanho = p?.passo.tamanhoMin ? cabe ? ` Leva ${duracao(p.passo.tamanhoMin)}: cabe ${antesDe}.` : naoCabe ? ` Leva ${duracao(p.passo.tamanhoMin)} e só há ${duracao(janela)} ${antesDe}: dá para começar.` : ` Leva ${duracao(p.passo.tamanhoMin)}.` : "";
     const cobrar = p ? null : cobrancaDaTarefa(t);
     // foco parado na mão de alguém: o que dá para fazer é cobrar. Já cobrou: não há nada a fazer nela agora
     if (cobrar) { jaTem.add(t.id); candidatas.push(cobrar); continue; }
@@ -252,7 +261,7 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
     candidatas.push(
       p
         ? {
-            chave: `passo:${p.passo.id}`, tipo: "passo", titulo: p.passo.texto, motivo: `É o próximo passo do seu foco de hoje: ${t.titulo}.`,
+            chave: `passo:${p.passo.id}`, tipo: "passo", titulo: p.passo.texto, motivo: `${cabe ? "É um passo" : "É o próximo passo"} do seu foco de hoje: ${t.titulo}.${tamanho}`,
             tarefaId: t.id, tarefaTitulo: t.titulo,
             comando: { tipo: "concluir_passo", tarefaId: t.id, registroId: p.registro.id, passoId: p.passo.id }, rotulo: "Concluir o passo",
             outro: { comando: abrir(t.id), rotulo: "Abrir a tarefa" },

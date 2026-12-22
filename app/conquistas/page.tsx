@@ -89,13 +89,17 @@ export default function Conquistas() {
 
           <div className="flex min-w-0 flex-col gap-4">
             <section data-slot="meta-do-dia" className="flex items-center gap-4 rounded-xl border bg-card p-4 elevado">
-              <Anel parte={hoje.avancos / hoje.meta} tamanho={68} espessura={6} partes={hoje.meta}>
-                {hoje.bateu ? <Check className="size-6 text-sucesso" strokeWidth={3} /> : <span className="text-base font-semibold tabular-nums">{hoje.avancos}<span className="text-muted-foreground">/{hoje.meta}</span></span>}
+              <Anel parte={hoje.alvo.feitos / hoje.alvo.total} tamanho={68} espessura={6} partes={hoje.alvo.total}>
+                {hoje.bateu ? <Check className="size-6 text-sucesso" strokeWidth={3} /> : <span className="text-base font-semibold tabular-nums">{hoje.alvo.feitos}<span className="text-muted-foreground">/{hoje.alvo.total}</span></span>}
               </Anel>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight"><Target className="size-3.5 text-primary" /> Meta de hoje</p>
                 <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-                  {hoje.bateu
+                  {hoje.alvo.tipo === "focos"
+                    ? hoje.bateu
+                      ? `${hoje.alvo.total === 1 ? "O foco de hoje andou" : `Os ${hoje.alvo.total} focos de hoje andaram`}. Já são ${hoje.avancos} ${hoje.avancos === 1 ? "avanço" : "avanços"} e ${hoje.xp} XP no dia.`
+                      : `Com foco escolhido, a meta é cada um andar: registrar algo nele, concluir um passo ou cumprir o bloco dele. ${hoje.alvo.total - hoje.alvo.feitos === 1 ? "Falta 1" : `Faltam ${hoje.alvo.total - hoje.alvo.feitos}`}.`
+                    : hoje.bateu
                     ? `Batida, com ${hoje.avancos} ${hoje.avancos === 1 ? "avanço" : "avanços"} e ${hoje.xp} XP. O que vier agora é bônus.`
                     : hoje.avancos === 0
                       ? `Faça ${hoje.meta} avanços hoje: concluir um passo, registrar o que aconteceu ou fechar uma tarefa.`

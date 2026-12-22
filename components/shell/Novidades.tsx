@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { Bot, ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gavel, Hash, HeartPulse, History, Inbox, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow, CornerUpRight } from "lucide-react";
+import { Bot, ArrowRight, BookText, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gauge, Gavel, Hash, HeartPulse, History, Inbox, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow, CornerUpRight } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "4.2";
+export const VERSAO_NOVIDADES = "4.3";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "4.3", icone: Gauge, titulo: "O dia que cabe", texto: "O Nexo agora diz se o que você escolheu para hoje cabe no que resta do expediente, antes de o dia estourar. E a meta do dia passou a ser o combinado, não o movimento.", href: "/", rotulo: "Ver a tela Hoje",
+    pontos: [
+      "Cada passo seu pode ter um tamanho: 15 min, 30 min, 1h, 2h, 4h ou outro. É opcional, e basta um chute honesto.",
+      "A barra do dia mostra os compromissos, os focos e o que sobra. Não cabe? Ela diz qual tarefa deixar para depois resolve.",
+      "Planejar o dia responde a cada tarefa que você marca, com o tempo de cada uma ali mesmo.",
+      "Reservar horários põe os focos nos horários vagos da Rotina de uma vez, com Desfazer.",
+      "Com foco escolhido, a meta do dia é cada foco andar. Cinco passos soltos não batem mais a meta sozinhos.",
+    ] },
   { versao: "4.2", icone: CircleCheckBig, titulo: "O dia que se corrige", texto: "Quando um bloco da rotina termina, o Nexo pergunta como foi e arruma o resto do dia. E a Próxima ação passou a trazer só o que depende de você.", href: "/", rotulo: "Ver a tela Hoje",
     pontos: [
       "No fim de cada bloco, um clique resolve: Fiz, Continuar ou Não deu. A pergunta aparece no aviso, na tela Hoje, na Rotina e no balão da barra.",

@@ -5,7 +5,8 @@
 
 import { sequencia } from "./diario";
 import { sequenciaDoHabito } from "./habito";
-import { lerJornada } from "./jornada";
+import { metaDosFocos } from "./carga-do-dia";
+import { blocosDoDia, lerJornada } from "./jornada";
 import { dataLocal } from "./lembretes";
 import type { Dados } from "./tipos";
 
@@ -60,7 +61,11 @@ export interface Conquista {
 export interface EstadoDoJogo {
   xp: number;
   nivel: ReturnType<typeof nivelDoXp>;
-  hoje: { avancos: number; xp: number; meta: number; bateu: boolean };
+  /**
+   * `avancos` e `meta` são a contagem de sempre. Desde a 4.3, com foco escolhido a meta do dia é outra: fazer cada foco
+   * andar. `alvo` diz qual está valendo e quanto falta, e `bateu` responde por ela.
+   */
+  hoje: { avancos: number; xp: number; meta: number; bateu: boolean; alvo: { tipo: "focos" | "avancos"; feitos: number; total: number } };
   sequencia: { atual: number; melhor: number };
   /** Dia com mais avanços até hoje. */
   recorde: { data: string; avancos: number } | null;
@@ -161,6 +166,18 @@ const MOLDES: Molde[] = [
   { id: "pessoa-10", grupo: "organizacao", nome: "Rede de contatos", descricao: "Cadastrar 10 pessoas.", icone: "pessoas", alvo: 10, valor: (c) => c.pessoas },
 ];
 
+type HojeNoJogo = EstadoDoJogo["hoje"];
+
+/**
+ * A meta foi batida por algo que a pessoa fez, e não porque o alvo encolheu? Levar os focos para amanhã devolve a
+ * meta aos avanços, e tirar do dia o foco que faltava deixa os outros completos: nenhum dos dois é para comemorar (4.3).
+ */
+export function metaBatidaDeVerdade(antes: HojeNoJogo | null, agora: HojeNoJogo): boolean {
+  if (!agora.bateu) return false;
+  if (!antes) return true;
+  return agora.avancos > antes.avancos || (agora.alvo.tipo === antes.alvo.tipo && agora.alvo.feitos > antes.alvo.feitos);
+}
+
 export function calcularJogo(dados: Dados, hoje: string, meta: number = META_PADRAO): EstadoDoJogo {
   const alvoDoDia = Math.min(META_MAXIMA, Math.max(1, Math.round(meta) || META_PADRAO));
   const eventos = eventosQuePontuam(dados, hoje);
@@ -206,10 +223,14 @@ export function calcularJogo(dados: Dados, hoje: string, meta: number = META_PAD
   });
 
   const doDia = porDia.get(hoje) ?? { xp: 0, avancos: 0 };
+  const focos = metaDosFocos(dados.tarefas, blocosDoDia(lerJornada(dados.jornada), hoje).blocos, hoje);
+  const alvo = focos.total
+    ? { tipo: "focos" as const, feitos: focos.andaram.length, total: focos.total }
+    : { tipo: "avancos" as const, feitos: doDia.avancos, total: alvoDoDia };
   return {
     xp,
     nivel: nivelDoXp(xp),
-    hoje: { avancos: doDia.avancos, xp: doDia.xp, meta: alvoDoDia, bateu: doDia.avancos >= alvoDoDia },
+    hoje: { avancos: doDia.avancos, xp: doDia.xp, meta: alvoDoDia, bateu: alvo.feitos >= alvo.total, alvo },
     sequencia: seq,
     recorde,
     totais: {

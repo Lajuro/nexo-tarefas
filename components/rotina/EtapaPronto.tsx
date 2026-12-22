@@ -3,12 +3,16 @@
 // Etapa 3 do ritual: o plano do dia em uma tela, com o próximo passo de cada foco.
 
 import { motion } from "motion/react";
-import { CornerDownRight, Sunrise, Target } from "lucide-react";
+import { CalendarClock, CornerDownRight, Sunrise, Target } from "lucide-react";
 import { CatTag, PrazoTag } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/diversos";
 import { plural } from "@/components/hoje/apoio";
 import { itemLista, lista } from "@/lib/animacoes";
+import type { CargaDoDia } from "@/lib/carga-do-dia";
+import { TempoDoFoco } from "@/components/carga/Tempo";
+import { useJornada } from "@/components/jornada/pecas";
+import { blocosDoDia } from "@/lib/jornada";
 import { passoEhMeu, resumoDoDia } from "@/lib/lembretes";
 import { Categoria, Tarefa, passosAbertos } from "@/lib/tipos";
 import type { ContagemPendencias } from "./EtapaAtras";
@@ -20,11 +24,13 @@ function proximoPasso(t: Tarefa) {
 }
 
 export function EtapaPronto({
-  focos, tarefas, categorias, contagem, escolherFocos,
+  focos, tarefas, categorias, contagem, escolherFocos, carga,
 }: {
-  focos: Tarefa[]; tarefas: Tarefa[]; categorias: Categoria[]; contagem: ContagemPendencias; escolherFocos: () => void;
+  focos: Tarefa[]; tarefas: Tarefa[]; categorias: Categoria[]; contagem: ContagemPendencias; escolherFocos: () => void; carga: CargaDoDia;
 }) {
   const resumo = resumoDoDia(tarefas);
+  const { jornada } = useJornada();
+  const reservados = blocosDoDia(jornada, carga.data).blocos.filter((b) => b.tipo === "tarefa" && !b.naoDeu && !b.feito);
   const temAbertas = resumo.totalAbertas > 0;
   const passosHoje = resumo.passosDoDia.length;
   const radar = [
@@ -65,6 +71,8 @@ export function EtapaPronto({
         <motion.ol variants={lista} initial="escondido" animate="visivel" className="flex flex-col gap-2">
           {focos.map((t, i) => {
             const passo = proximoPasso(t);
+            const foco = carga.focos.find((x) => x.tarefa.id === t.id);
+            const horarios = reservados.filter((b) => b.tarefaId === t.id);
             return (
               <motion.li key={t.id} variants={itemLista} data-slot="foco-escolhido" className="flex items-start gap-3 rounded-xl border bg-card px-3.5 py-3 elevado">
                 <span className="mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-solido text-xs font-semibold text-primary-foreground tabular-nums">
@@ -87,6 +95,14 @@ export function EtapaPronto({
                       <span>Sem próximo passo definido. Vale registrar qual é a próxima ação.</span>
                     )}
                   </div>
+                  {foco && (
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
+                      <TempoDoFoco foco={foco} data={carga.data} className="-ml-1.5" />
+                      {horarios.length > 0 && (
+                        <span data-slot="horario-do-foco" className="inline-flex items-center gap-1"><CalendarClock className="size-3.5 text-primary" aria-hidden /> {horarios.map((b) => `${b.inicio} às ${b.fim}`).join(" e ")}</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </motion.li>
             );

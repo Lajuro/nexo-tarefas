@@ -3,6 +3,7 @@
 import { ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, ClipboardPaste, History, ListChecks, Mail, PencilLine, RefreshCw, Undo2, WandSparkles, X } from "lucide-react";
+import { TamanhoDoPasso } from "@/components/carga/Tempo";
 import { useNexo } from "./Provider";
 import { useConfirmar } from "./Raiz";
 import { Campo, ChipsInput, IconeTipo, LinhaCampos, Modal, SeletorPrioridade, opcoesStatus } from "./comum";
@@ -30,6 +31,7 @@ import {
   Passo, Registro, Status, TIPOS_REGISTRO, Tarefa, TipoRegistro, agoraISO, dataCurta, formatarDataHora, hojeISO, nomeStatus,
   normalizarPasso, normalizarRegistro, novoId, passosAbertos,
 } from "@/lib/tipos";
+import { passoEhMeu } from "@/lib/lembretes";
 import { cn } from "@/lib/utils";
 
 /** Campos que a resposta da IA pode preencher (para o destaque rápido depois de "Preencher campos"). */
@@ -281,7 +283,7 @@ export function RegistroEditor({
     relogioRealce.current = setTimeout(() => setRealce({ campos: [], passos: [] }), 2400);
   }
 
-  function mudarPasso(i: number, campo: keyof Passo, v: string | boolean | null) {
+  function mudarPasso(i: number, campo: keyof Passo, v: string | boolean | number | null) {
     setR((x) => ({
       ...x,
       proximosPassos: x.proximosPassos.map((p, j) =>
@@ -615,6 +617,7 @@ export function RegistroEditor({
                               placeholder="Quem" aria-label="Responsável" className="w-[104px] shrink-0" />
                             <SeletorData compacto prazo valor={p.prazo ?? ""} aoMudar={(v) => mudarPasso(i, "prazo", v || null)}
                               placeholder="Prazo" aria-label="Prazo do passo" className={cn("shrink-0", p.prazo && "text-foreground")} />
+                            {passoEhMeu(p) && <TamanhoDoPasso valor={p.tamanhoMin} aoMudar={(v) => mudarPasso(i, "tamanhoMin", v)} />}
                             <Dica texto="Remover passo">
                               <Button variant="ghost" size="icon-sm" aria-label="Remover passo" className="shrink-0"
                                 onClick={() => set("proximosPassos", r.proximosPassos.filter((_, j) => j !== i))}>

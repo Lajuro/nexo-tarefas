@@ -124,7 +124,7 @@ nexo nada_mudou --tarefa <id>
 ```
 
 **"Me ajuda a escolher o que fazer hoje"**
-Leia o `resumo`, proponha até 3 tarefas e, quando ele concordar: `nexo focar --tarefa <id>` em cada uma. Para tirar: `--dia nenhum`.
+Leia o `resumo`, proponha até 3 tarefas e, quando ele concordar: `nexo focar --tarefa <id>` em cada uma. Para tirar: `--dia nenhum`. Se ele disser quanto tempo quer dar a cada uma, mande `--tempo_min 60`. Depois confira `ver_dia`: em `carga`, `cabe` diz se tudo cabe no que resta do dia e `deixando_esta_para_depois_o_dia_cabe` traz a tarefa que resolve, se houver. Não cabe? Conte para ele e deixe que ele escolha.
 
 **"Vamos planejar o dia"**
 ```bash
@@ -222,6 +222,15 @@ nexo mover_passo --tarefa "Adoção da Ferramenta X" --passo "Pedir o acesso ao 
 ```
 
 O passo sai das pendências da primeira tarefa (fica guardado lá, com o destino) e entra em aberto na outra, com o mesmo responsável e prazo. Se a outra já tinha o mesmo passo em aberto, nada é criado e a resposta diz `"juntou_com_um_que_ja_existia": true`. Não use `descartar_passo` seguido de `adicionar_passo` para isso: perde a história de onde o passo veio.
+
+**"Isso leva uma meia hora"** (o tamanho de um passo, em minutos)
+
+```bash
+nexo adicionar_passo --tarefa "Adoção da Ferramenta X" --texto "Escrever o guia rápido" --tamanho_min 30
+nexo editar_passo --tarefa "Adoção da Ferramenta X" --passo "Escrever o guia rápido" --tamanho_min 60
+```
+
+Nos `proximos_passos` de um registro o campo é o mesmo (`"tamanho_min": 30`). Não invente tamanho: mande quando ele disser ou quando perguntar e ele confirmar.
 
 **A etapa do checklist passou a depender de alguém**
 

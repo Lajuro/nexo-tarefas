@@ -15,6 +15,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, CalendarCheck2, CircleCheckBig, CircleMinus, CircleSlash, ClipboardCopy, LogOut, Moon, OctagonAlert, Sparkles, Target, CalendarClock } from "lucide-react";
 import { useMarcarDia } from "@/components/assistente/useHabito";
 import { pedirMomentoDoDia } from "@/components/assistente/plano";
+import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
 import { useNexo } from "@/components/Provider";
 import { CatTag, ItemPasso, PrioBadge, copiarTexto } from "@/components/comum";
 import { LinkParaODestino, ListaComoFoi } from "@/components/jornada/ComoFoi";
@@ -140,6 +141,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   const focos = focosDaAbertura.map((id) => tarefas.find((t) => t.id === id)).filter((t): t is Tarefa => !!t);
   const levados = focos.filter((t) => t.focoEm === f.proximo);
+  const cargaDeAmanha = useCargaDoDia(f.proximo);
   const daily = dailyDoFechamento(f, levados);
   const feitos = linhasDoQueFoiFeito(f.feitos);
   const proximoNome = tituloDoDia(f.proximo).split(",")[0];
@@ -222,6 +224,8 @@ function Conteudo({ fechar }: { fechar: () => void }) {
               {focos.length > 1 && levados.length < focos.length && (
                 <Button variant="ghost" size="sm" className="self-start" onClick={levarTodos}><ArrowRight /> Levar todos para {proximoNome}</Button>
               )}
+              {/* o que se leva também tem de caber lá (4.3): melhor saber hoje do que amanhã às 9h */}
+              {levados.length > 0 && <BarraDaCarga carga={cargaDeAmanha} nomeDoDia={proximoNome} reservar={false} className="mt-1" />}
             </div>
           </Bloco>
         )}

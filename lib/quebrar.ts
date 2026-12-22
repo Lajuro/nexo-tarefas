@@ -243,7 +243,7 @@ export function quebraDaTarefa(original: Tarefa, l: LeituraDaQuebra, escolhas: E
       for (const ref of p.passos) {
         const antigo = achar(ref);
         if (!antigo) continue;
-        const novo = normalizarPasso({ id: novoId("p"), texto: antigo.texto, feito: false, responsavel: antigo.responsavel ?? "", prazo: antigo.prazo ?? null });
+        const novo = normalizarPasso({ id: novoId("p"), texto: antigo.texto, feito: false, responsavel: antigo.responsavel ?? "", prazo: antigo.prazo ?? null, ...(antigo.tamanhoMin ? { tamanhoMin: antigo.tamanhoMin } : {}) });
         passos.push(novo);
         destinos.push({ ...ref, para: { tarefaId: id, registroId: notaId, passoId: novo.id } });
       }
