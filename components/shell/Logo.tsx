@@ -7,8 +7,8 @@ export function Logo({ className, tamanho = 28 }: { className?: string; tamanho?
     <svg width={tamanho} height={tamanho} viewBox="0 0 32 32" fill="none" aria-hidden className={cn("shrink-0", className)}>
       <defs>
         <linearGradient id="nexo-g" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
-          <stop style={{ stopColor: "oklch(0.62 calc(0.21 * var(--croma, 1)) calc(var(--matiz, 275) + 10))" }} />
-          <stop offset="1" style={{ stopColor: "oklch(0.47 calc(0.22 * var(--croma, 1)) calc(var(--matiz, 275) - 7))" }} />
+          <stop style={{ stopColor: "oklch(0.72 calc(0.2 * var(--croma, 0.44)) calc(var(--matiz, 205) - 8))" }} />
+          <stop offset="1" style={{ stopColor: "oklch(0.46 calc(0.2 * var(--croma, 0.44)) calc(var(--matiz, 205) + 12))" }} />
         </linearGradient>
       </defs>
       <rect width="32" height="32" rx="8.5" fill="url(#nexo-g)" />

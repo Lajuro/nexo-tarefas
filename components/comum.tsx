@@ -31,7 +31,7 @@ import { Desenho, type NomeDoDesenho } from "@/components/ui/desenhos";
  * e o corpo com rolagem própria. O Shell dá a altura; quem rola é o corpo, não a janela.
  */
 export function Pagina({
-  titulo, descricao, acoes, barra, children, voltar, antes, semRolagem, estreita, quebrarTitulo, className,
+  titulo, descricao, acoes, barra, children, voltar, antes, semRolagem, estreita, quebrarTitulo, ceu, className,
 }: {
   titulo: ReactNode;
   descricao?: ReactNode;
@@ -50,14 +50,29 @@ export function Pagina({
   estreita?: boolean;
   /** Título longo quebra em até duas linhas em vez de virar reticências numa linha só (página da tarefa). */
   quebrarTitulo?: boolean;
+  /**
+   * O desenho atrás do cabeçalho (o horizonte da tela Hoje, 4.0). `faixa` é a altura que ele ocupa embaixo do
+   * texto; ao rolar a tela ela se recolhe, para o conteúdo ganhar o espaço. `escopo` é a classe das cores do texto.
+   */
+  ceu?: { desenho: ReactNode; faixa: number; escopo?: string };
   className?: string;
 }) {
+  const [recolhido, setRecolhido] = useState(false);
+  const aoRolar = (e: React.UIEvent<HTMLDivElement>) => {
+    if (!ceu) return;
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    // Recolher aumenta a área que rola: só vale se ainda sobrar rolagem depois, senão a tela ficaria indo e voltando.
+    if (!recolhido && scrollTop > 40 && scrollHeight - clientHeight > ceu.faixa + 60) setRecolhido(true);
+    else if (recolhido && scrollTop < 4) setRecolhido(false);
+  };
   const largura = estreita ? "max-w-[920px]" : "max-w-[1360px]";
   return (
     <div data-slot="pagina" className="flex h-full min-h-0 flex-col">
       {/* O cabeçalho é um contêiner: as ações podem encolher para só ícone conforme a largura dele (@container/cabecalho). */}
-      <header className="@container/cabecalho shrink-0 border-b bg-background/80 backdrop-blur-sm">
-        <div className={cn("mx-auto flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3.5", largura)}>
+      <header data-recolhido={(ceu && recolhido) || undefined} className={cn("@container/cabecalho relative z-10 shrink-0", ceu && "overflow-hidden transition-[padding] duration-300 ease-out")}
+        style={ceu ? { paddingTop: 48, paddingBottom: recolhido ? 4 : ceu.faixa } : undefined}>
+        {ceu?.desenho}
+        <div data-slot="cabecalho-texto" className={cn("relative mx-auto flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-1 text-foreground", ceu ? cn("pb-1", ceu.escopo) : "pb-4", largura)}>
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             {voltar && (
               <Dica texto={`Voltar para ${voltar.rotulo}`}>
@@ -68,8 +83,8 @@ export function Pagina({
             )}
             {antes}
             <div className="min-w-0">
-              <h1 className={cn(quebrarTitulo ? "text-lg font-semibold tracking-tight" : "text-2xl font-[650] tracking-[-0.025em]", "leading-tight", quebrarTitulo ? "line-clamp-2 [overflow-wrap:anywhere]" : "truncate")}>{titulo}</h1>
-              {descricao && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{descricao}</p>}
+              <h1 className={cn(quebrarTitulo ? "text-[21px]" : "text-[28px]", "titulo leading-[1.15]", quebrarTitulo ? "line-clamp-2 text-balance [overflow-wrap:anywhere]" : "truncate")}>{titulo}</h1>
+              {descricao && <p className="mt-1 truncate text-[13px] text-muted-foreground">{descricao}</p>}
             </div>
           </div>
           {acoes && <div className="flex shrink-0 flex-wrap items-center gap-2">{acoes}</div>}
@@ -79,12 +94,12 @@ export function Pagina({
       {semRolagem ? (
         <div className={cn("min-h-0 flex-1", className)}>{children}</div>
       ) : (
-        <div data-slot="pagina-corpo" className="min-h-0 flex-1 overflow-y-auto">
+        <div data-slot="pagina-corpo" onScroll={ceu ? aoRolar : undefined} className="min-h-0 flex-1 overflow-y-auto">
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={suave}
-            className={cn("mx-auto w-full px-6 pt-5 pb-12", largura, className)}
+            className={cn("mx-auto w-full px-6 pt-2 pb-14", largura, className)}
           >
             {children}
           </motion.div>
@@ -104,7 +119,7 @@ export function Secao({
     <section data-slot="secao" className={cn("mt-8 first:mt-0", className)}>
       <div className="mb-3 flex items-center gap-2">
         {icone && <span className="text-muted-foreground [&_svg]:size-4">{icone}</span>}
-        <h2 className="text-[15px] leading-tight font-semibold tracking-[-0.01em]">{titulo}</h2>
+        <h2 className="text-[17px] leading-tight titulo">{titulo}</h2>
         {contagem !== undefined && <Contador n={contagem} />}
         {acoes && <div className="ml-auto flex items-center gap-1.5">{acoes}</div>}
       </div>
@@ -126,14 +141,14 @@ export function Painel({
   return (
     <section data-slot="painel" className={cn("rounded-xl border bg-card elevado", className)}>
       {(titulo || acoes) && (
-        <header className={cn("flex min-h-10 items-center gap-2 px-3.5 py-1.5", temCorpo && "border-b")}>
+        <header className={cn("flex min-h-11 items-center gap-2 px-4 py-1.5")}>
           {icone && <span className="text-muted-foreground [&_svg]:size-3.5">{icone}</span>}
-          <h3 className="text-[13px] font-semibold tracking-tight">{titulo}</h3>
+          <h3 className="text-sm titulo tracking-[-0.012em]">{titulo}</h3>
           {contagem !== undefined && <Contador n={contagem} />}
           {acoes && <div className="ml-auto flex items-center gap-1">{acoes}</div>}
         </header>
       )}
-      {temCorpo && <div className={cn("p-3.5", corpoClassName)}>{children}</div>}
+      {temCorpo && <div className={cn("px-4 pt-1 pb-4", !(titulo || acoes) && "pt-4", corpoClassName)}>{children}</div>}
     </section>
   );
 }
@@ -207,11 +222,11 @@ export function Estatistica({
         <span className="truncate text-xs text-muted-foreground">{rotulo}</span>
         {icone && <span className={cn("[&_svg]:size-3.5", valor && tom !== "neutro" ? TONS[tom] : "text-muted-foreground")}>{icone}</span>}
       </div>
-      <NumeroAnimado valor={valor} className={cn("mt-1.5 block text-[28px] leading-none numero-grande", valor ? TONS[tom] : "text-muted-foreground")} />
+      <NumeroAnimado valor={valor} className={cn("mt-1.5 block text-[30px] leading-none numero-grande", valor ? TONS[tom] : "text-muted-foreground")} />
     </>
   );
   const classe = cn(
-    "block rounded-xl border bg-card px-3.5 py-3 text-left elevado transition-[border-color,box-shadow,transform] duration-150",
+    "block rounded-xl border bg-card px-4 py-3.5 text-left elevado transition-[border-color,box-shadow,transform] duration-150",
     (href || aoClicar) && "hover:border-ring/40 hover:elevado-alto active:scale-[0.99]",
     ativo && "border-primary/60 ring-2 ring-primary/15",
   );
@@ -280,7 +295,7 @@ export function StatusBadge({ status, className }: { status: Status; className?:
   const v = STATUS_VISUAL[status];
   return (
     <span data-slot="status" data-status={status}
-      className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 sem-selecao", v.fundo, v.texto, className)}>
+      className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium whitespace-nowrap transition-colors duration-200 sem-selecao", v.fundo, v.texto, className)}>
       <v.icone className="size-3" />
       {nomeStatus(status)}
     </span>
@@ -301,7 +316,7 @@ export function SeletorStatus({
       <DropdownMenuTrigger asChild disabled={disabled}>
         <button type="button" data-slot="seletor-status" data-status={status} aria-label={`Status: ${nomeStatus(status)}. Clique para mudar.`}
           className={cn(
-            "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap transition-[filter,box-shadow] outline-none sem-selecao hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/35 dark:hover:brightness-125",
+            "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-[filter,box-shadow] outline-none sem-selecao hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/35 dark:hover:brightness-125",
             v.fundo, v.texto, className,
           )}>
           <v.icone className="size-3.5" />
@@ -384,7 +399,7 @@ export function SeletorPrioridade({ valor, aoMudar, className }: { valor: number
         data-slot="seletor-prioridade"
         data-valor={valor}
         data-nivel={atual}
-        className="flex h-8 items-center rounded-md border border-input bg-card p-0.5 shadow-xs sem-selecao dark:bg-input/20"
+        className="flex h-9 items-center rounded-lg border border-input bg-card p-0.5 shadow-xs sem-selecao dark:bg-input/20"
         onKeyDown={(e) => {
           if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); aoMudar(Math.min(10, valor + 1)); }
           if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); aoMudar(Math.max(1, valor - 1)); }

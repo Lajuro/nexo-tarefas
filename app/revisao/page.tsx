@@ -200,7 +200,7 @@ export default function Revisao() {
                   <CalendarCheck2 className="size-6" />
                 </span>
                 <div className="min-w-64 flex-1">
-                  <h2 className="text-lg font-semibold tracking-tight">
+                  <h2 className="text-lg titulo">
                     {abertas.length ? "Hora de passar por tudo" : "Nada em aberto para revisar"}
                   </h2>
                   <p data-slot="ultima-revisao" className="mt-1 min-h-5 text-[13px] text-muted-foreground">
@@ -381,7 +381,7 @@ function Fechamento({
           >
             <PartyPopper className="size-7" />
           </motion.span>
-          <h2 className="mt-3 text-xl font-semibold tracking-tight">Revisão concluída</h2>
+          <h2 className="mt-3 text-xl titulo">Revisão concluída</h2>
           <p className="mt-1 max-w-md text-[13px] text-muted-foreground">
             Você passou por {plural(resultado.length, "tarefa aberta", "tarefas abertas")}. A próxima revisão fica para{" "}
             <strong className="font-semibold text-foreground">{dataCurta(somarDias(hojeISO(), 7))}</strong>.

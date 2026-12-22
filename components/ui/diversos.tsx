@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 // ---------- Badge ----------
 
 const badgeVariants = cva(
-  "inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap sem-selecao [&_svg]:size-3",
+  "inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium whitespace-nowrap sem-selecao [&_svg]:size-3",
   {
     variants: {
       variant: {
@@ -134,7 +134,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   );
 }
 function THead({ className, ...props }: React.ComponentProps<"thead">) {
-  return <thead className={cn("bg-muted/50 [&_tr]:border-b", className)} {...props} />;
+  return <thead className={cn("bg-muted/40 [&_tr]:border-b", className)} {...props} />;
 }
 function TBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />;
@@ -143,10 +143,10 @@ function Tr({ className, ...props }: React.ComponentProps<"tr">) {
   return <tr className={cn("border-b transition-colors hover:bg-muted/40", className)} {...props} />;
 }
 function Th({ className, ...props }: React.ComponentProps<"th">) {
-  return <th className={cn("h-8 px-3 text-left text-[11px] font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase", className)} {...props} />;
+  return <th className={cn("h-9 px-3.5 text-left text-[11px] font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase", className)} {...props} />;
 }
 function Td({ className, ...props }: React.ComponentProps<"td">) {
-  return <td className={cn("px-3 py-2 align-middle", className)} {...props} />;
+  return <td className={cn("px-3.5 py-2.5 align-middle", className)} {...props} />;
 }
 
 // ---------- Toasts (Sonner com o tema do app) ----------
@@ -164,9 +164,9 @@ function Toaster({ tema }: { tema: "light" | "dark" }) {
           // com pointer-events: none) e o aviso herdava isso: o "Desfazer" ou "Deixar como código" de um aviso dado
           // com a janela aberta aparecia e não clicava (3.31). A janela, do lado dela, não fecha com esse clique.
           toast:
-            "!pointer-events-auto !rounded-lg !border !border-border !bg-popover !text-popover-foreground !shadow-lg !font-sans !text-[13px] !py-3 !px-3.5 !gap-2.5",
+            "!pointer-events-auto !rounded-xl !border !border-borda-cartao !bg-popover !text-popover-foreground !shadow-lg !font-sans !text-[13px] !py-3 !px-3.5 !gap-2.5",
           description: "!text-muted-foreground",
-          actionButton: "!bg-primary-solido !text-primary-foreground !rounded-md !h-6 !text-xs !font-medium",
+          actionButton: "!bg-primary-solido !text-primary-foreground !rounded-lg !h-7 !px-2.5 !text-xs !font-medium",
           cancelButton: "!bg-muted !text-muted-foreground !rounded-md",
           success: "[&_[data-icon]]:!text-sucesso",
           error: "[&_[data-icon]]:!text-destructive",

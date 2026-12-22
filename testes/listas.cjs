@@ -10,6 +10,7 @@
 //
 // Uso (num servidor de teste, NUNCA no de uso diário), com o cenário de testes/semear.mjs numa pasta descartável:
 //   NEXO_URL=http://127.0.0.1:3312 node testes/listas.cjs [trecho do nome do contexto]
+// Com vírgulas, a lista é de nomes inteiros ("rotina,notas,link"): serve para dividir a suíte em partes, cada uma no seu servidor.
 // Acrescenta à pasta 30 categorias e 40 pessoas (ids com "lst"), para as listas ficarem longas como no uso real.
 // Sai com código 1 se alguma lista não aparecer inteira. Fotos dos casos ruins em NEXO_LISTAS_SAIDA.
 const { chromium } = require("playwright");
@@ -251,7 +252,7 @@ function contextos(d) {
     // revisar a semana com o Copilot (3.38): a janela como abre (o seletor do limite, quando o prompt passa dele)
     { nome: "assistente-revisao", rota: "/revisao", escopo: "dialogo", abrir: evento("nexo:assistente", { tipo: "revisao" }) },
     { nome: "importar-pessoas", rota: "/pessoas", escopo: "dialogo", abrir: async (pg) => { await pg.getByRole("button", { name: /Importar do Outlook/ }).first().click(); await pg.locator("[role=dialog]").first().waitFor(); } },
-  ].filter((c) => !filtro || c.nome.includes(filtro));
+  ].filter((c) => !filtro || filtro.split(",").some((f) => (filtro.includes(",") ? c.nome === f : c.nome.includes(f))));
 }
 
 // ---------- abrir um gatilho, medir e fechar ----------

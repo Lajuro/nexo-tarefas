@@ -155,7 +155,7 @@ function Calendario({
                   onClick={() => aoMudar(iso)}
                   onKeyDown={(e) => teclas(e, iso)}
                   className={cn(
-                    "relative mx-auto inline-flex size-8 items-center justify-center rounded-md text-[13px] tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                    "relative mx-auto inline-flex size-8 items-center justify-center rounded-full text-[13px] tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                     fora && "text-muted-foreground/80",
                     !sel && "hover:bg-accent",
                     sel && "bg-primary-solido font-semibold text-primary-foreground shadow-xs",

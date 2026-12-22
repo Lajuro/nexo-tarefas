@@ -56,8 +56,8 @@ function rodarScript(guardado) {
   return { estilo, dataset };
 }
 const PADRAO_APLICADO = {
-  estilo: { "--matiz": "275", "--croma": "1", "--radius": "0.625rem" },
-  dataset: { fonte: "geist", movimento: "completo", lateral: "solida", fundo: "liso", neutros: "frio", escuro: "padrao" },
+  estilo: { "--matiz": "205", "--croma": "0.44", "--radius": "0.75rem" },
+  dataset: { fonte: "nexo", movimento: "completo", lateral: "tinta", fundo: "liso", neutros: "mar", escuro: "padrao" },
 };
 
 // ---------- aparência ----------
@@ -70,8 +70,8 @@ teste("aparência: lixo vira o padrão", () => {
 teste("aparência: valores válidos são mantidos e os desconhecidos caem no padrão", () => {
   const a = A.normalizarAparencia({ acento: "verde", cantos: "redondos", fonte: "sistema", movimento: "sutil", lateral: "vidro", fundo: "aurora", extra: "x" });
   // o que a 3.12 guardou continua valendo; os campos novos (3.13) entram com o padrão
-  assert.deepEqual(a, { acento: "verde", matiz: 275, intensidade: 1, neutros: "frio", escuro: "padrao", cantos: "redondos", fonte: "sistema", movimento: "sutil", lateral: "vidro", fundo: "aurora" });
-  assert.equal(A.normalizarAparencia({ acento: "neon" }).acento, "indigo");
+  assert.deepEqual(a, { v: 4, acento: "verde", matiz: 205, intensidade: 1, neutros: "mar", escuro: "padrao", cantos: "redondos", fonte: "sistema", movimento: "sutil", lateral: "vidro", fundo: "aurora" });
+  assert.equal(A.normalizarAparencia({ acento: "neon" }).acento, "petroleo");
   assert.equal(A.normalizarAparencia({ cantos: "__proto__" }).cantos, "suaves");
 });
 
@@ -93,9 +93,9 @@ teste("script do head: sem nada guardado aplica o padrão", () => {
 teste("script do head: aplica a escolha guardada", () => {
   const r = rodarScript(JSON.stringify({ acento: "verde", cantos: "retos", fonte: "serifada", movimento: "nenhum", lateral: "colorida", fundo: "pontilhado" }));
   assert.deepEqual(r.estilo, { "--matiz": "155", "--croma": "0.72", "--radius": "0.3rem" });
-  assert.deepEqual(r.dataset, { fonte: "serifada", movimento: "nenhum", lateral: "colorida", fundo: "pontilhado", neutros: "frio", escuro: "padrao" });
+  assert.deepEqual(r.dataset, { fonte: "serifada", movimento: "nenhum", lateral: "colorida", fundo: "pontilhado", neutros: "mar", escuro: "padrao" });
   const novo = rodarScript(JSON.stringify({ neutros: "quente", escuro: "profundo", fundo: "grade" }));
-  assert.deepEqual(novo.dataset, { fonte: "geist", movimento: "completo", lateral: "solida", fundo: "grade", neutros: "quente", escuro: "profundo" });
+  assert.deepEqual(novo.dataset, { fonte: "nexo", movimento: "completo", lateral: "tinta", fundo: "grade", neutros: "quente", escuro: "profundo" });
 });
 
 teste("script do head: o mesmo resultado de aplicarAparencia()", () => {
@@ -145,6 +145,22 @@ const aplicar = (a) => {
   return { estilo, dataset };
 };
 
+teste("visual novo (4.0): o que ainda era o padrão antigo segue o novo, e o que a pessoa escolheu fica", () => {
+  // quem só trocou os cantos na 3.x tem o resto do padrão antigo gravado junto, sem nunca ter escolhido
+  const antiga = { acento: "indigo", matiz: 275, intensidade: 1, neutros: "frio", escuro: "padrao", cantos: "redondos", fonte: "geist", movimento: "sutil", lateral: "solida", fundo: "aurora" };
+  const lida = A.normalizarAparencia(antiga);
+  assert.deepEqual(lida, { ...A.APARENCIA_PADRAO, matiz: 275, cantos: "redondos", movimento: "sutil", fundo: "aurora" });
+  const escolhida = A.normalizarAparencia({ ...antiga, acento: "verde", neutros: "quente", fonte: "serifada", lateral: "vidro" });
+  assert.deepEqual([escolhida.acento, escolhida.neutros, escolhida.fonte, escolhida.lateral], ["verde", "quente", "serifada", "vidro"]);
+  // depois de gravada pela 4.0, o índigo de antes é uma escolha: não é trocado de novo
+  const classico = A.normalizarAparencia({ ...antiga, v: 4 });
+  assert.deepEqual([classico.acento, classico.neutros, classico.fonte, classico.lateral], ["indigo", "frio", "geist", "solida"]);
+  // ler não muda o objeto recebido, e o script de antes da primeira pintura chega ao mesmo lugar
+  assert.equal(antiga.acento, "indigo");
+  for (const a of [antiga, { ...antiga, v: 4 }, { ...antiga, acento: "verde" }, { ...antiga, v: "4" }])
+    assert.deepEqual(rodarScript(JSON.stringify(a)), aplicar(A.normalizarAparencia(a)), JSON.stringify(a));
+});
+
 teste("cor livre: a tabela de teto tem um valor por dezena de matiz, sempre entre 0 e 1", () => {
   assert.equal(A.TETO_DE_CROMA.length, 36);
   for (const v of A.TETO_DE_CROMA) assert.ok(typeof v === "number" && v > 0.2 && v <= 1, String(v));
@@ -174,7 +190,7 @@ teste("cor livre: números fora da faixa, quebrados ou que não são número cae
   assert.equal(n({ intensidade: -1 }).intensidade, 0);
   assert.equal(n({ intensidade: 0.456 }).intensidade, 0.46);
   for (const ruim of ["120", null, NaN, Infinity, {}, [], true]) {
-    assert.equal(n({ matiz: ruim }).matiz, 275, String(ruim));
+    assert.equal(n({ matiz: ruim }).matiz, 205, String(ruim));
     assert.equal(n({ intensidade: ruim }).intensidade, 1, String(ruim));
   }
 });
@@ -203,7 +219,7 @@ teste("temas prontos: ids únicos, visual válido e reconhecidos depois de aplic
     // o tema não mexe no movimento e só usa valores das listas fechadas
     assert.ok(!("movimento" in t.visual), t.id);
     const aplicado = A.normalizarAparencia({ ...A.APARENCIA_PADRAO, movimento: "sutil", ...t.visual });
-    assert.deepEqual(aplicado, { ...t.visual, movimento: "sutil" }, t.id);
+    assert.deepEqual(aplicado, { ...t.visual, v: A.GERACAO_DO_VISUAL, movimento: "sutil" }, t.id);
     for (const escuro of [false, true]) {
       const achado = A.temaProntoAtual(aplicado, escuro);
       if (!t.tema || (t.tema === "escuro") === escuro) assert.equal(achado?.id, t.id, `${t.id} ${escuro}`);

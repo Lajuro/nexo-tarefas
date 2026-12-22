@@ -108,7 +108,7 @@ export function EtapaAtras({
         >
           <Check className="size-6" strokeWidth={2.5} />
         </motion.span>
-        <strong className="text-[15px] font-semibold tracking-tight">Nada atrasado</strong>
+        <strong className="text-[15px] titulo">Nada atrasado</strong>
         <p className="max-w-sm text-[13px] text-muted-foreground">
           Nenhum prazo vencido, lembrete de voltar ou passo atrasado. Pode seguir direto para escolher os focos de hoje.
         </p>

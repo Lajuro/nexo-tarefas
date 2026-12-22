@@ -93,7 +93,7 @@ function LinhaDepois({ acao, executar }: { acao: Acao; executar: (c: Comando) =>
   const v = VISUAL[acao.tipo];
   return (
     <li data-slot="depois-disso" data-chave={acao.chave} className="flex items-center gap-2 rounded-lg px-1.5">
-      <span className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded [&_svg]:size-3", v.tom)}><v.icone /></span>
+      <span className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-lg [&_svg]:size-3.5", v.tom)}><v.icone /></span>
       <span className="min-w-0 flex-1 truncate text-[13px]">
         {acao.titulo}
         <span className="text-xs text-muted-foreground"> · {acao.motivo}</span>
@@ -149,23 +149,23 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
       {pausa && <FaixaDaPausa pausa={pausa} />}
       {/* A ação nova entra com um deslize curto, mas a antiga sai NA HORA: com animação de saída, o botão velho
           continuava clicável por um instante e um segundo clique rápido em "Agora não" caía nele. */}
-        <motion.div key={agora.chave} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={suave} className="flex items-start gap-3.5 px-4 py-3.5">
-          <span className={cn("mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:size-5", v.tom)}><v.icone /></span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase sem-selecao">{pausa ? "Quando voltar" : "Próxima ação"}</span>
-              <Button variant="ghost" size="sm" data-slot="agora-nao" className="-my-1 ml-auto shrink-0 text-muted-foreground" onClick={() => dispensar(agora.chave)}>Agora não</Button>
+        <motion.div key={agora.chave} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={suave} className="@container/acao px-5 py-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <span className={cn("inline-flex size-12 shrink-0 items-center justify-center self-start rounded-2xl [&_svg]:size-[22px]", v.tom)}><v.icone /></span>
+            <div className="min-w-0 flex-1 basis-64">
+              <span className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase sem-selecao">{pausa ? "Quando voltar" : "Próxima ação"}</span>
+              <h2 data-slot="proxima-acao-titulo" className="mt-0.5 text-xl leading-tight titulo [overflow-wrap:anywhere]">{agora.titulo}</h2>
+              <p data-slot="proxima-acao-motivo" className="mt-1 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{agora.motivo}</p>
             </div>
-            <h2 data-slot="proxima-acao-titulo" className="mt-0.5 text-[17px] leading-snug font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">{agora.titulo}</h2>
-            <p data-slot="proxima-acao-motivo" className="mt-0.5 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{agora.motivo}</p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <Button data-slot="proxima-acao-botao" disabled={somenteLeitura && grava(agora.comando)} onClick={() => executar(agora.comando)}>{agora.rotulo}</Button>
-              {agora.outro && <Button variant="outline" data-slot="proxima-acao-outro" onClick={() => executar(agora.outro!.comando)}>{agora.outro.rotulo}</Button>}
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button variant="ghost" data-slot="agora-nao" onClick={() => dispensar(agora.chave)}>Agora não</Button>
+              {agora.outro && <Button variant="outline" size="lg" data-slot="proxima-acao-outro" onClick={() => executar(agora.outro!.comando)}>{agora.outro.rotulo}</Button>}
+              <Button size="lg" data-slot="proxima-acao-botao" disabled={somenteLeitura && grava(agora.comando)} onClick={() => executar(agora.comando)}>{agora.rotulo}</Button>
             </div>
           </div>
         </motion.div>
       {depois.length > 0 && (
-        <div className="border-t px-2.5 py-1.5">
+        <div className="mx-2.5 border-t border-borda-cartao px-1 py-1.5">
           <p className="sr-only">Depois disso</p>
           <ul className="flex flex-col">
             {depois.map((a) => <LinhaDepois key={a.chave} acao={a} executar={(c) => (somenteLeitura && grava(c) ? undefined : executar(c))} />)}

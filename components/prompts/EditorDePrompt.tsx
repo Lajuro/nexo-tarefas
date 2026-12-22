@@ -243,7 +243,7 @@ export function EditorDePrompt({ prompt, modoInicial, aoCriar, aoAbrir, aoExclui
           </div>
         ) : (
           <div className="mt-2.5">
-            <h2 className="text-lg leading-snug font-semibold" data-slot="titulo-do-prompt">{campos.titulo || "Prompt sem nome"}</h2>
+            <h2 className="text-lg leading-snug titulo" data-slot="titulo-do-prompt">{campos.titulo || "Prompt sem nome"}</h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               {campos.quando && <span className="text-[13px]">{campos.quando}</span>}
               {prompt.tags.map((t) => <span key={t} className="rounded-md bg-muted px-1.5 py-0.5">{t}</span>)}

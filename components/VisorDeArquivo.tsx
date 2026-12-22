@@ -351,7 +351,7 @@ function Corpo({ pedido, jeito, conteudo, aba, aoMudarAba, cru, quebrar }: {
           {slides.map((s) => (
             <li key={s.numero} data-slot="slide" className="rounded-xl border bg-card px-5 py-4 elevado">
               <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase sem-selecao">Slide {s.numero}</p>
-              {s.titulo && <h3 className="mt-0.5 text-[15px] leading-snug font-semibold tracking-tight">{s.titulo}</h3>}
+              {s.titulo && <h3 className="mt-0.5 text-[15px] leading-snug titulo">{s.titulo}</h3>}
               {s.linhas.length > 0 && <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">{s.linhas.map((l, i) => <li key={i}>{l}</li>)}</ul>}
               {!s.titulo && s.linhas.length === 0 && <p className="mt-1 text-[13px] text-muted-foreground">Sem texto (só imagem ou desenho).</p>}
             </li>

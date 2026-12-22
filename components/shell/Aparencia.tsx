@@ -117,23 +117,34 @@ export function CorLivre() {
 
 // ---------- Temas prontos ----------
 
+/** A cor da mesa em cada estilo, para a miniatura (no app de verdade quem manda é html[data-lateral], em globals.css). */
+const mesaDaMiniatura = (lateral: EstiloLateral, escuro: boolean) =>
+  lateral === "tinta"
+    ? `oklch(${escuro ? 0.132 : 0.262} calc(${escuro ? 0.05 : 0.082} * var(--croma)) calc(var(--matiz) + 14))`
+    : lateral === "colorida" ? "color-mix(in oklch, var(--primary) 13%, var(--background))"
+    : lateral === "vidro" ? "linear-gradient(100deg, color-mix(in oklch, var(--primary) 26%, var(--sidebar)), var(--sidebar) 60%)"
+    : "var(--sidebar)";
+
 /** Miniatura do app com as cores de verdade do tema: as classes tema-claro e tema-escuro recalculam os tokens aqui dentro. */
 function Miniatura({ tema, escuro }: { tema: TemaPronto; escuro: boolean }) {
   const cor = corDeDestaque(tema.visual);
   const v = tema.visual;
+  const naMesa = v.lateral === "tinta" ? "bg-white/30" : "bg-foreground/25";
   return (
     <span aria-hidden data-neutros={v.neutros} data-escuro={v.escuro}
-      style={{ "--matiz": cor.matiz, "--croma": cor.croma, "--radius": CANTOS[v.cantos] } as CSSProperties}
-      className={cn(escuro ? "tema-escuro" : "tema-claro", "flex h-14 w-full overflow-hidden rounded-md border bg-background")}>
-      <span className={cn("flex w-[30%] flex-col gap-1 border-r border-sidebar-border p-1.5",
-        v.lateral === "colorida" ? "bg-[color-mix(in_oklch,var(--primary)_13%,var(--background))]" : v.lateral === "vidro" ? "bg-sidebar bg-linear-to-b from-primary/18 to-transparent" : "bg-sidebar")}>
-        <span className="h-1.5 w-full rounded-sm bg-primary-solido" />
-        <span className="h-1 w-4/5 rounded-full bg-foreground/25" />
-        <span className="h-1 w-3/5 rounded-full bg-foreground/25" />
+      style={{ "--matiz": cor.matiz, "--croma": cor.croma, "--radius": CANTOS[v.cantos], background: mesaDaMiniatura(v.lateral, escuro) } as CSSProperties}
+      className={cn(escuro ? "tema-escuro" : "tema-claro", "flex h-16 w-full overflow-hidden rounded-md shadow-[inset_0_0_0_1px_oklch(0_0_0/0.08)] dark:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.1)]")}>
+      <span className="flex w-[27%] flex-col gap-1.5 px-1.5 py-2">
+        <span className="h-1.5 w-full rounded-full bg-primary-solido" />
+        <span className={cn("h-1 w-4/5 rounded-full", naMesa)} />
+        <span className={cn("h-1 w-3/5 rounded-full", naMesa)} />
       </span>
-      <span className={cn("flex min-w-0 flex-1 flex-col gap-1 p-1.5", v.fundo === "aurora" && "bg-linear-to-br from-primary/12 to-transparent")}>
-        <span className="h-1.5 w-1/2 rounded-full bg-foreground/70" />
-        <span className="flex flex-1 items-end rounded-sm border bg-card p-1"><span className="h-1 w-2/5 rounded-full bg-primary" /></span>
+      <span className={cn("mt-1 mr-1 mb-1 flex min-w-0 flex-1 flex-col gap-1.5 bg-background p-1.5", v.fundo === "aurora" && "bg-linear-to-br from-primary/14 to-transparent")}
+        style={{ borderRadius: `calc(${CANTOS[v.cantos]} * 0.55)` }}>
+        <span className="h-1.5 w-1/2 rounded-full bg-foreground/75" />
+        <span className="flex flex-1 items-end border border-borda-cartao bg-card p-1" style={{ borderRadius: `calc(${CANTOS[v.cantos]} * 0.32)` }}>
+          <span className="h-1 w-2/5 rounded-full bg-primary" />
+        </span>
       </span>
     </span>
   );
@@ -240,6 +251,7 @@ export function OpcoesAparencia() {
           aoMudar={(neutros) => mudarAparencia({ neutros })}
           className="self-start"
           opcoes={[
+            { valor: "mar", rotulo: "Mar" },
             { valor: "frio", rotulo: "Frios" },
             { valor: "neutro", rotulo: "Cinza" },
             { valor: "quente", rotulo: "Quentes" },
@@ -250,27 +262,29 @@ export function OpcoesAparencia() {
       <LinhaOpcao titulo="Cantos">
         <SeletorCantos className="self-start" />
       </LinhaOpcao>
-      <LinhaOpcao titulo="Letra" ajuda="A Geist vem com o Nexo. A do sistema usa a Segoe UI do Windows.">
+      <LinhaOpcao titulo="Letra" ajuda="A do Nexo usa uma letra larga nos títulos e nos números e outra, mais leve, no texto. A do sistema é a Segoe UI do Windows.">
         <Segmentado<Fonte>
           aria-label="Letra"
           valor={aparencia.fonte}
           aoMudar={(fonte) => mudarAparencia({ fonte })}
           className="self-start"
           opcoes={[
+            { valor: "nexo", rotulo: "Nexo" },
             { valor: "geist", rotulo: "Geist" },
             { valor: "sistema", rotulo: "Do sistema" },
             { valor: "serifada", rotulo: "Serifada" },
           ]}
         />
       </LinhaOpcao>
-      <LinhaOpcao titulo="Barra lateral" ajuda="Sólida é neutra. Vidro tem um brilho da cor de destaque. Colorida é tingida por ela.">
+      <LinhaOpcao titulo="Barra lateral" ajuda="Vale para tudo em volta da folha. Tinta é escura, na sua cor. Clara é neutra. Vidro tem um brilho da cor de destaque. Colorida é tingida por ela.">
         <Segmentado<EstiloLateral>
           aria-label="Estilo da barra lateral"
           valor={aparencia.lateral}
           aoMudar={(lateral) => mudarAparencia({ lateral })}
           className="self-start"
           opcoes={[
-            { valor: "solida", rotulo: "Sólida" },
+            { valor: "tinta", rotulo: "Tinta" },
+            { valor: "solida", rotulo: "Clara" },
             { valor: "vidro", rotulo: "Vidro" },
             { valor: "colorida", rotulo: "Colorida" },
           ]}

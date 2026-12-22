@@ -63,8 +63,8 @@ export function AbasAcompanhar() {
   }, [atual, setUltima]);
 
   return (
-    <nav aria-label="Acompanhar" data-slot="abas-acompanhar" className="@container/abas shrink-0 border-b bg-background">
-      <div className="mx-auto flex h-10 w-full max-w-[1360px] items-stretch gap-1 overflow-x-auto px-6 sem-selecao">
+    <nav aria-label="Acompanhar" data-slot="abas-acompanhar" className="@container/abas shrink-0">
+      <div className="mx-auto flex h-10 w-full max-w-[1360px] items-center gap-0.5 overflow-x-auto px-6 sem-selecao">
         <span className="mr-2 hidden items-center gap-1.5 text-xs font-medium text-muted-foreground @[34rem]/abas:flex">
           <ITEM_ACOMPANHAR.icone aria-hidden className="size-3.5" />
           Acompanhar
@@ -76,8 +76,8 @@ export function AbasAcompanhar() {
           return (
             <Link key={n.href} href={n.href} data-slot="aba-acompanhar" data-href={n.href} aria-current={ativa ? "page" : undefined}
               className={cn(
-                "group/aba relative flex shrink-0 items-center gap-1.5 px-2 text-[13px] font-medium transition-colors outline-none",
-                "focus-visible:after:absolute focus-visible:after:inset-x-0 focus-visible:after:inset-y-1.5 focus-visible:after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/35",
+                "group/aba relative isolate flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors outline-none",
+                "focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-full focus-visible:after:ring-[3px] focus-visible:after:ring-ring/35",
                 ativa ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               )}>
               <n.icone aria-hidden className={cn("size-3.5 shrink-0", ativa ? "text-primary" : "opacity-80")} />
@@ -88,7 +88,7 @@ export function AbasAcompanhar() {
                   <span className="sr-only">(atrasada)</span>
                 </>
               )}
-              {ativa && <motion.span layoutId="aba-acompanhar" transition={mola} className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-primary" />}
+              {ativa && <motion.span layoutId="aba-acompanhar" transition={mola} className="absolute inset-0 -z-10 rounded-full border border-borda-cartao bg-card shadow-sm" />}
             </Link>
           );
         })}

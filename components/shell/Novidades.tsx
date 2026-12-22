@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "3.46";
+export const VERSAO_NOVIDADES = "4.0";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "4.0", icone: Sunrise, titulo: "O Nexo de cara nova", texto: "O app inteiro foi redesenhado: letras novas, cores novas, a tela como uma folha pousada na mesa e, no topo da tela Hoje, o horizonte do seu dia. Tudo continua onde estava.", href: "/", rotulo: "Ver a tela Hoje",
+    pontos: [
+      "Na tela Hoje, o céu acompanha a hora: amanhece, entardece e fica de noite com você. A sua rotina corre pelo fio embaixo dele, com um ponto marcando agora.",
+      "A barra lateral e o rodapé viraram uma superfície só, e as linhas que cortavam a tela saíram.",
+      "Títulos e números ganharam uma letra própria, mais larga, e o texto ficou mais confortável de ler.",
+      "Há doze temas prontos em Configurações > Aparência. Preferia como era? O tema Clássico traz o visual de antes com um clique.",
+      "O que você já tinha escolhido (cor, cantos, letra) foi mantido. O horizonte se desliga em Personalizar > Hoje.",
+    ] },
   { versao: "3.46", icone: CornerUpRight, titulo: "Pontas soltas amarradas", texto: "Quatro pedidos antigos de uma vez: mover um passo para outra tarefa, transformar uma etapa do checklist em passo, levar um bloco cumprido da Rotina para a linha do tempo da tarefa, e avisos mais calmos no Assistente e no Radar.", href: "/pendencias", rotulo: "Abrir Pendências",
     pontos: [
       "Passo anotado na tarefa errada? No menu \"...\" do passo, Mover para outra tarefa. Ele chega com o responsável e o prazo, e a tarefa de origem guarda para onde foi.",
@@ -469,7 +477,7 @@ export function Novidades() {
               <article key={n.titulo} data-slot="novidade-atual" className="rounded-xl border border-primary/25 bg-primary/6 p-4">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-solido text-primary-foreground"><n.icone className="size-[18px]" /></span>
-                  <p className="min-w-0 text-[15px] leading-snug font-semibold tracking-tight">{n.titulo}</p>
+                  <p className="min-w-0 text-[15px] leading-snug titulo">{n.titulo}</p>
                 </div>
                 {n.pontos?.length ? (
                   <ul className="mt-3 flex flex-col gap-2">

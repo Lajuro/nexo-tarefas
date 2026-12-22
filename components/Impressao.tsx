@@ -41,7 +41,7 @@ function FolhaDaTarefa({ t, cat }: { t: Tarefa; cat?: Categoria | null }) {
   const registros = ordenarRegistros(t.registros);
   return (
     <article>
-      <h1 className="text-2xl font-semibold">{t.titulo}</h1>
+      <h1 className="text-2xl titulo">{t.titulo}</h1>
       <table className="mt-3 text-[13px]">
         <tbody>
           <Linha rotulo="Categoria">{cat?.nome ?? "Sem categoria"}</Linha>
@@ -57,13 +57,13 @@ function FolhaDaTarefa({ t, cat }: { t: Tarefa; cat?: Categoria | null }) {
       {/* o último panorama da IA (3.26): o texto guardado já tem saúde, situação, pendências, riscos e a mensagem */}
       {t.panoramaIA?.texto && (
         <section className="mt-5 break-inside-avoid">
-          <h2 className="mb-1 text-base font-semibold">Panorama da IA, de {formatarData(dataLocal(t.panoramaIA.geradoEm))}</h2>
+          <h2 className="mb-1 text-base titulo">Panorama da IA, de {formatarData(dataLocal(t.panoramaIA.geradoEm))}</h2>
           <TextoRico texto={t.panoramaIA.texto} className="text-[12.5px]" />
         </section>
       )}
       {checklistDe(t).length > 0 && (
         <section className="mt-5">
-          <h2 className="mb-1 text-base font-semibold">Checklist</h2>
+          <h2 className="mb-1 text-base titulo">Checklist</h2>
           <ul className="text-[13px]">
             {checklistDe(t).map((i) => <li key={i.id}>{i.feito ? "[x]" : "[ ]"} {i.texto}</li>)}
           </ul>
@@ -71,14 +71,14 @@ function FolhaDaTarefa({ t, cat }: { t: Tarefa; cat?: Categoria | null }) {
       )}
       {abertos.length > 0 && (
         <section className="mt-5">
-          <h2 className="mb-1 text-base font-semibold">Próximos passos em aberto</h2>
+          <h2 className="mb-1 text-base titulo">Próximos passos em aberto</h2>
           <ul className="list-disc pl-5 text-[13px]">
             {abertos.map(({ passo }) => <li key={passo.id}>{passo.texto}{passo.responsavel ? ` (${passo.responsavel})` : ""}{passo.prazo ? `, até ${formatarData(passo.prazo)}` : ""}</li>)}
           </ul>
         </section>
       )}
       <section className="mt-5">
-        <h2 className="mb-2 text-base font-semibold">Linha do tempo</h2>
+        <h2 className="mb-2 text-base titulo">Linha do tempo</h2>
         {registros.map((r) => (
           <div key={r.id} className="mb-3 break-inside-avoid border-l-2 pl-3">
             <h3 className="text-[13px] font-semibold">
@@ -107,11 +107,11 @@ function FolhaDaCategoria({ cat, tarefas }: { cat: Categoria; tarefas: Tarefa[] 
   const referencias = tarefas.flatMap((t) => t.registros.filter((r) => r.referencia).map((r) => ({ t, r })));
   return (
     <article>
-      <h1 className="text-2xl font-semibold">{cat.nome}</h1>
+      <h1 className="text-2xl titulo">{cat.nome}</h1>
       {cat.descricao && <TextoRico texto={cat.descricao} className="mt-2 text-[13px]" />}
       <p className="mt-2 text-[12px]">{abertas.length} {abertas.length === 1 ? "tarefa aberta" : "tarefas abertas"} · {tarefas.length - abertas.length} encerradas</p>
       <section className="mt-5">
-        <h2 className="mb-2 text-base font-semibold">Tarefas abertas</h2>
+        <h2 className="mb-2 text-base titulo">Tarefas abertas</h2>
         {abertas.length === 0 && <p className="text-[13px]">Nenhuma.</p>}
         {abertas.map((t) => {
           const prox = passosAbertos(t)[0]?.passo.texto;
@@ -129,7 +129,7 @@ function FolhaDaCategoria({ cat, tarefas }: { cat: Categoria; tarefas: Tarefa[] 
       </section>
       {referencias.length > 0 && (
         <section className="mt-5">
-          <h2 className="mb-2 text-base font-semibold">Referência do assunto</h2>
+          <h2 className="mb-2 text-base titulo">Referência do assunto</h2>
           {referencias.map(({ t, r }) => (
             <div key={r.id} className="mb-3 break-inside-avoid">
               <h3 className="text-[13px] font-semibold">{r.titulo || tipoInfo(r.tipo).nome} <span className="font-normal">({t.titulo}, {formatarData(r.data)})</span></h3>
@@ -140,7 +140,7 @@ function FolhaDaCategoria({ cat, tarefas }: { cat: Categoria; tarefas: Tarefa[] 
       )}
       {fechadas.length > 0 && (
         <section className="mt-5">
-          <h2 className="mb-2 text-base font-semibold">Encerradas</h2>
+          <h2 className="mb-2 text-base titulo">Encerradas</h2>
           <ul className="list-disc pl-5 text-[12.5px]">
             {fechadas.map((t) => <li key={t.id}>{t.titulo} ({nomeStatus(t.status).toLowerCase()}{t.concluidaEm ? ` em ${formatarData(t.concluidaEm)}` : ""})</li>)}
           </ul>

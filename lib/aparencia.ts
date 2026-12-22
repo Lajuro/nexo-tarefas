@@ -6,7 +6,7 @@
 //   --radius             → cantos
 //   data-fonte           → família tipográfica
 //   data-movimento       → "nenhum" zera transições e animações em CSS
-//   data-lateral         → estilo da barra lateral
+//   data-lateral         → estilo da mesa (a barra lateral e o rodapé, em volta da folha)
 //   data-fundo           → fundo da área de trabalho (liso, aurora, pontilhado, grade)
 //   data-neutros         → tom dos fundos, bordas e texto (frio, neutro, quente ou puxado para a cor de destaque)
 //   data-escuro          → "profundo" deixa os fundos do tema escuro mais perto do preto
@@ -14,7 +14,11 @@
 // Fica fora dos arquivos "use client" porque o layout (servidor) precisa da string do script
 // que aplica isso antes da primeira pintura, para a tela não piscar na cor padrão.
 
+/** A geração do visual. Sobe quando o padrão de fábrica muda: ver `semOPadraoAntigo()`. */
+export const GERACAO_DO_VISUAL = 4;
+
 export const ACENTOS = [
+  { id: "petroleo", nome: "Petróleo", matiz: 205, croma: 0.44 },
   { id: "indigo", nome: "Índigo", matiz: 275, croma: 1 },
   { id: "azul", nome: "Azul", matiz: 252, croma: 0.95 },
   { id: "ciano", nome: "Ciano", matiz: 215, croma: 0.6 },
@@ -31,22 +35,24 @@ export type IdAcento = (typeof ACENTOS)[number]["id"];
 export const ACENTO_LIVRE = "livre";
 export type Acento = IdAcento | typeof ACENTO_LIVRE;
 
-export const CANTOS = { retos: "0.3rem", suaves: "0.625rem", redondos: "0.95rem" } as const;
+export const CANTOS = { retos: "0.3rem", suaves: "0.75rem", redondos: "1.05rem" } as const;
 export type Cantos = keyof typeof CANTOS;
-export const FONTES = ["geist", "sistema", "serifada"] as const;
+export const FONTES = ["nexo", "geist", "sistema", "serifada"] as const;
 export type Fonte = (typeof FONTES)[number];
 export const MOVIMENTOS = ["completo", "sutil", "nenhum"] as const;
 export type Movimento = (typeof MOVIMENTOS)[number];
-export const ESTILOS_LATERAL = ["solida", "vidro", "colorida"] as const;
+export const ESTILOS_LATERAL = ["tinta", "solida", "vidro", "colorida"] as const;
 export type EstiloLateral = (typeof ESTILOS_LATERAL)[number];
 export const FUNDOS = ["liso", "aurora", "pontilhado", "grade"] as const;
 export type Fundo = (typeof FUNDOS)[number];
-export const NEUTROS = ["frio", "neutro", "quente", "destaque"] as const;
+export const NEUTROS = ["mar", "frio", "neutro", "quente", "destaque"] as const;
 export type Neutros = (typeof NEUTROS)[number];
 export const ESCUROS = ["padrao", "profundo"] as const;
 export type Escuro = (typeof ESCUROS)[number];
 
 export interface Aparencia {
+  /** Geração do visual em que foi gravada (a partir da 4.0). Sem ela, a preferência é de antes. */
+  v: typeof GERACAO_DO_VISUAL;
   acento: Acento;
   /** Só vale com acento "livre": matiz da cor de destaque, de 0 a 359. */
   matiz: number;
@@ -63,9 +69,24 @@ export interface Aparencia {
 }
 
 export const APARENCIA_PADRAO: Aparencia = {
-  acento: "indigo", matiz: 275, intensidade: 1, neutros: "frio", escuro: "padrao",
-  cantos: "suaves", fonte: "geist", movimento: "completo", lateral: "solida", fundo: "liso",
+  v: GERACAO_DO_VISUAL, acento: "petroleo", matiz: 205, intensidade: 1, neutros: "mar", escuro: "padrao",
+  cantos: "suaves", fonte: "nexo", movimento: "completo", lateral: "tinta", fundo: "liso",
 };
+
+/**
+ * O que vinha de fábrica até a 3.46. A preferência é gravada inteira na primeira mudança, então quem só trocou os
+ * cantos tem "indigo", "geist" e os outros gravados sem nunca os ter escolhido. Ao ler uma preferência de antes da
+ * 4.0, o campo que ainda está no valor antigo de fábrica segue o padrão novo; o que a pessoa mudou fica como ela pôs.
+ * Quem quiser o visual de antes tem o tema pronto "Clássico".
+ */
+const PADRAO_ANTIGO = { acento: "indigo", neutros: "frio", fonte: "geist", lateral: "solida" } as const;
+
+function semOPadraoAntigo(a: Partial<Record<keyof Aparencia, unknown>>): Partial<Record<keyof Aparencia, unknown>> {
+  if (a.v === GERACAO_DO_VISUAL) return a;
+  const novo = { ...a };
+  for (const k of Object.keys(PADRAO_ANTIGO) as (keyof typeof PADRAO_ANTIGO)[]) if (novo[k] === PADRAO_ANTIGO[k]) delete novo[k];
+  return novo;
+}
 
 // ---------- Cor livre: até onde cada matiz pode ir ----------
 //
@@ -126,8 +147,9 @@ const dentro = <T extends string>(lista: readonly T[], v: unknown, padrao: T): T
 
 /** Aceita qualquer coisa que venha do localStorage e devolve uma aparência válida. */
 export function normalizarAparencia(x: unknown): Aparencia {
-  const a = (x && typeof x === "object" ? x : {}) as Partial<Record<keyof Aparencia, unknown>>;
+  const a = semOPadraoAntigo((x && typeof x === "object" ? x : {}) as Partial<Record<keyof Aparencia, unknown>>);
   return {
+    v: GERACAO_DO_VISUAL,
     acento: dentro([...ACENTOS.map((c) => c.id), ACENTO_LIVRE] as Acento[], a.acento, APARENCIA_PADRAO.acento),
     matiz: Math.round(numero(a.matiz, 0, 359, APARENCIA_PADRAO.matiz)),
     intensidade: Math.round(numero(a.intensidade, 0, 1, APARENCIA_PADRAO.intensidade) * 100) / 100,
@@ -161,7 +183,7 @@ export function aplicarAparencia(a: Aparencia, raiz: HTMLElement = document.docu
  * (consulta com hasOwnProperty, para "constructor" e afins não escaparem pela cadeia de protótipos)
  * e, na cor livre, números conferidos e limitados (matiz de 0 a 359, intensidade de 0 a 1, teto da tabela).
  */
-export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem("nexo:aparencia")||"{}");if(!a||typeof a!=="object")a={};var C=${JSON.stringify(
+export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem("nexo:aparencia")||"{}");if(!a||typeof a!=="object")a={};if(a.v!==${GERACAO_DO_VISUAL}){var V=${JSON.stringify(PADRAO_ANTIGO)};for(var q in V)if(a[q]===V[q])delete a[q]}var C=${JSON.stringify(
   Object.fromEntries(ACENTOS.map((c) => [c.id, [c.matiz, c.croma]])),
 )},R=${JSON.stringify(CANTOS)},T=${JSON.stringify(TETO_DE_CROMA)},h=document.documentElement,tem=function(o,k){return typeof k==="string"&&Object.prototype.hasOwnProperty.call(o,k)},de=function(l,v,p){return typeof v==="string"&&l.indexOf(v)>=0?v:p},nu=function(v,a,b,p){return typeof v==="number"&&isFinite(v)?Math.min(b,Math.max(a,v)):p},c=tem(C,a.acento)?C[a.acento]:C.${APARENCIA_PADRAO.acento};if(a.acento==="${ACENTO_LIVRE}"){var m=Math.round(nu(a.matiz,0,359,${APARENCIA_PADRAO.matiz})),i=Math.round(nu(a.intensidade,0,1,${APARENCIA_PADRAO.intensidade})*100)/100,k=Math.floor(m/10)%36;c=[m,Math.round(i*Math.min(T[k],T[(k+1)%36])*1000)/1000]}h.style.setProperty("--matiz",c[0]);h.style.setProperty("--croma",c[1]);h.style.setProperty("--radius",tem(R,a.cantos)?R[a.cantos]:R.${APARENCIA_PADRAO.cantos});h.dataset.fonte=de(${JSON.stringify(
   FONTES,
@@ -174,7 +196,7 @@ export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.g
 // ---------- Temas prontos ----------
 
 /** O que um tema pronto define: tudo o que é visual, menos o movimento (que é conforto, não gosto). */
-export type VisualDoTema = Omit<Aparencia, "movimento">;
+export type VisualDoTema = Omit<Aparencia, "movimento" | "v">;
 
 export interface TemaPronto {
   id: string;
@@ -185,19 +207,22 @@ export interface TemaPronto {
 }
 
 const visual = (v: Partial<VisualDoTema>): VisualDoTema => {
-  const { movimento: _fica, ...padrao } = APARENCIA_PADRAO;
+  const { movimento: _fica, v: _geracao, ...padrao } = APARENCIA_PADRAO;
   return { ...padrao, ...v };
 };
 
 export const TEMAS_PRONTOS: readonly TemaPronto[] = [
   { id: "nexo", nome: "Nexo", visual: visual({}) },
-  { id: "grafite", nome: "Grafite", visual: visual({ acento: "grafite", neutros: "neutro", cantos: "retos" }) },
-  { id: "oceano", nome: "Oceano", visual: visual({ acento: "azul", lateral: "vidro", fundo: "aurora" }) },
-  { id: "floresta", nome: "Floresta", visual: visual({ acento: "verde", neutros: "destaque", lateral: "colorida" }) },
-  { id: "por-do-sol", nome: "Pôr do sol", visual: visual({ acento: "laranja", neutros: "quente", cantos: "redondos", lateral: "vidro", fundo: "aurora" }) },
-  { id: "papel", nome: "Papel", tema: "claro", visual: visual({ acento: "ambar", neutros: "quente", fonte: "serifada", fundo: "pontilhado" }) },
-  { id: "ameixa", nome: "Ameixa", visual: visual({ acento: "roxo", neutros: "destaque", cantos: "redondos", lateral: "colorida" }) },
-  { id: "meia-noite", nome: "Meia-noite", tema: "escuro", visual: visual({ acento: "azul", escuro: "profundo", lateral: "vidro", fundo: "aurora" }) },
+  { id: "classico", nome: "Clássico", visual: visual({ acento: "indigo", neutros: "frio", fonte: "geist", lateral: "solida" }) },
+  { id: "nanquim", nome: "Nanquim", visual: visual({ acento: "grafite", neutros: "neutro" }) },
+  { id: "oceano", nome: "Oceano", visual: visual({ acento: "azul", neutros: "frio", fundo: "aurora" }) },
+  { id: "floresta", nome: "Floresta", visual: visual({ acento: "verde", neutros: "destaque" }) },
+  { id: "alvorada", nome: "Alvorada", visual: visual({ acento: "rosa", neutros: "quente", cantos: "redondos", lateral: "vidro", fundo: "aurora" }) },
+  { id: "por-do-sol", nome: "Pôr do sol", visual: visual({ acento: "laranja", neutros: "quente", cantos: "redondos", fundo: "aurora" }) },
+  { id: "papel", nome: "Papel", tema: "claro", visual: visual({ acento: "ambar", neutros: "quente", fonte: "serifada", lateral: "solida", fundo: "pontilhado" }) },
+  { id: "grafite", nome: "Grafite", visual: visual({ acento: "grafite", neutros: "neutro", cantos: "retos", lateral: "solida" }) },
+  { id: "ameixa", nome: "Ameixa", visual: visual({ acento: "roxo", neutros: "destaque", cantos: "redondos" }) },
+  { id: "meia-noite", nome: "Meia-noite", tema: "escuro", visual: visual({ acento: "azul", neutros: "frio", escuro: "profundo", lateral: "vidro", fundo: "aurora" }) },
   { id: "terminal", nome: "Terminal", tema: "escuro", visual: visual({ acento: "verde", neutros: "neutro", escuro: "profundo", cantos: "retos", fonte: "sistema", fundo: "grade" }) },
 ];
 

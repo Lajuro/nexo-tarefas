@@ -8,9 +8,9 @@ import { buttonVariants } from "./button";
 import { haListaFlutuanteAberta } from "./flutuante";
 
 const fundo =
-  "fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200";
+  "fixed inset-0 z-50 bg-[oklch(0.16_calc(0.05*var(--croma))_calc(var(--matiz)+14)/0.5)] backdrop-blur-[3px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200";
 const caixa =
-  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-3rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[state=open]:slide-in-from-top-[49%] data-[state=closed]:slide-out-to-top-[49%]";
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-3rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-borda-cartao bg-popover text-popover-foreground shadow-xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[state=open]:slide-in-from-top-[49%] data-[state=closed]:slide-out-to-top-[49%]";
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -46,7 +46,7 @@ function DialogContent({
         {!semFechar && (
           <DialogPrimitive.Close
             aria-label="Fechar"
-            className="absolute top-3 right-3 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40"
+            className="absolute top-4 right-4 inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40"
           >
             <X className="size-4" />
           </DialogPrimitive.Close>
@@ -57,25 +57,25 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-header" className={cn("flex flex-col gap-1 border-b px-5 py-4 pr-12", className)} {...props} />;
+  return <div data-slot="dialog-header" className={cn("flex flex-col gap-1 px-6 pt-5 pb-3 pr-14", className)} {...props} />;
 }
 
 function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-body" className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", className)} {...props} />;
+  return <div data-slot="dialog-body" className={cn("esmaece-topo-y min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-5", className)} {...props} />;
 }
 
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex items-center justify-end gap-2 border-t bg-muted/40 px-5 py-3", className)}
+      className={cn("flex items-center justify-end gap-2 border-t border-borda-cartao bg-muted/35 px-6 py-3.5", className)}
       {...props}
     />
   );
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("text-[15px] leading-tight font-semibold tracking-tight", className)} {...props} />;
+  return <DialogPrimitive.Title className={cn("text-lg leading-tight titulo", className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
@@ -90,13 +90,13 @@ function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof
   return (
     <AlertPrimitive.Portal>
       <AlertPrimitive.Overlay className={fundo} />
-      <AlertPrimitive.Content data-slot="alert-dialog" className={cn(caixa, "max-w-md gap-4 p-5", className)} {...props} />
+      <AlertPrimitive.Content data-slot="alert-dialog" className={cn(caixa, "max-w-md gap-4 p-6", className)} {...props} />
     </AlertPrimitive.Portal>
   );
 }
 
 function AlertDialogTitle({ className, ...props }: React.ComponentProps<typeof AlertPrimitive.Title>) {
-  return <AlertPrimitive.Title className={cn("text-[15px] font-semibold tracking-tight", className)} {...props} />;
+  return <AlertPrimitive.Title className={cn("text-[17px] leading-snug titulo", className)} {...props} />;
 }
 
 function AlertDialogDescription({ className, ...props }: React.ComponentProps<typeof AlertPrimitive.Description>) {

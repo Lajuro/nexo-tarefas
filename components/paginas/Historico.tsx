@@ -142,7 +142,7 @@ export function Historico({
             ) : (
               <>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <h3 data-slot="titulo-da-versao" className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{conteudo.titulo || "Página sem título"}</h3>
+                  <h3 data-slot="titulo-da-versao" className="min-w-0 flex-1 truncate text-base titulo">{conteudo.titulo || "Página sem título"}</h3>
                   {atual && (
                     <Segmentado<"ver" | "comparar"> tamanho="sm" valor={modo} aoMudar={setModo} aria-label="Ver a versão ou comparar com agora"
                       opcoes={[{ valor: "ver", rotulo: "Ver a versão" }, { valor: "comparar", rotulo: "Comparar com agora" }]} />

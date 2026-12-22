@@ -21,6 +21,8 @@ import { AguardandoRetorno, BloqueadasEParadas, ProgressoDoDia } from "@/compone
 import { PrecisaDeVoce } from "@/components/hoje/PrecisaDeVoce";
 import { PrimeirosPassos, usePrimeirosPassos } from "@/components/hoje/PrimeirosPassos";
 import { BlocoDoAgente, temOQueMostrar, useCaixaDoAgente } from "@/components/agente/CaixaDoAgente";
+import { FAIXA_DO_HORIZONTE, Horizonte } from "@/components/hoje/Horizonte";
+import { useCeu } from "@/components/hoje/ceu";
 import { ProximaAcao } from "@/components/hoje/ProximaAcao";
 import { ReunioesDeHoje, useReunioesDeHoje } from "@/components/hoje/ReunioesDeHoje";
 import { Semana } from "@/components/hoje/Semana";
@@ -52,6 +54,9 @@ export default function Hoje() {
   // A caixa do agente e o que ele fez hoje (3.45): o bloco só existe quando há algo.
   const agente = useCaixaDoAgente();
   const temAgente = mostra("agente") && temOQueMostrar(agente.caixa);
+  // O céu da hora, com a rotina de hoje no fio (4.0).
+  const { escopo } = useCeu();
+  const ceu = mostra("horizonte") ? { desenho: <Horizonte />, faixa: FAIXA_DO_HORIZONTE, escopo } : undefined;
   const titulo = telaHoje.nome ? `${saudacao(agora)}, ${telaHoje.nome}` : saudacao(agora);
 
   const tarefas = useMemo(() => dados?.tarefas ?? [], [dados?.tarefas]);
@@ -97,7 +102,7 @@ export default function Hoje() {
 
   if (tarefas.length === 0) {
     return (
-      <Pagina titulo={titulo} descricao={dataLonga(hoje)} acoes={acoes}>
+      <Pagina titulo={titulo} descricao={dataLonga(hoje)} acoes={acoes} ceu={ceu}>
         {primeiros.visivel && <div className="@container mb-4"><PrimeirosPassos /></div>}
         {/* sem tarefa nenhuma, o agente já pode ter deixado uma pergunta (é comum começar o Nexo por ele) */}
         {temAgente && agente.caixa && (
@@ -152,6 +157,7 @@ export default function Hoje() {
         </span>
       }
       acoes={acoes}
+      ceu={ceu}
     >
       <motion.div data-slot="hoje" variants={lista} initial="escondido" animate="visivel" className="@container flex flex-col gap-4">
         {/* uma coisa a fazer agora, com o motivo: é por onde o dia anda (3.21) */}

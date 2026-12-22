@@ -788,7 +788,7 @@ Por segurança, o editor nunca carrega imagem de fora nem executa nada do que fo
 
 O botão de ajustes no rodapé da barra lateral (ou "Personalizar" na paleta, `Ctrl K`) abre um painel ao lado do app. Tudo muda na hora, enquanto você olha.
 
-- **Aparência**: tema claro, escuro ou do sistema, **cor de destaque** (dez opções), cantos retos, suaves ou redondos, letra (Geist, a do Windows ou serifada), estilo da barra lateral (sólida, vidro ou colorida), fundo das telas (liso, aurora ou pontilhado) e quanto a interface se mexe (completo, sutil ou nenhum).
+- **Aparência**: tema claro, escuro ou do sistema, doze temas prontos (o "Clássico" é o visual de antes da 4.0), **cor de destaque** (onze opções ou a sua), cantos retos, suaves ou redondos, letra (a do Nexo, Geist, a do Windows ou serifada), estilo da barra lateral (tinta, sólida, vidro ou colorida), fundo das telas (liso, aurora ou pontilhado) e quanto a interface se mexe (completo, sutil ou nenhum).
 - **Barra lateral**: arraste os itens para mudar a ordem, desligue o que não usa, escolha quais seções aparecem (Foco de hoje, Fixadas, Recentes, Assuntos). A largura se ajusta arrastando a borda direita da barra. Clique no título de uma seção para recolher. "Mostrar as telas de acompanhar separadas no menu" troca o item Acompanhar por Radar, Diário, Decisões, Revisão semanal, Relatórios e Conquistas soltos.
 - **Barra superior**: escolha as ferramentas que ficam à mão.
   - **Agenda**: o dia. Ao clicar, a hora e os prazos, passos com data e lembretes das próximas duas semanas.

@@ -76,7 +76,7 @@ export function CartaoRevisao({ tarefa: t, antes, categoria }: { tarefa: Tarefa;
           </Dica>
           <div className="min-w-0 flex-1">
             <CatTag cat={categoria} />
-            <h2 className="mt-1 text-xl leading-snug font-semibold tracking-tight">
+            <h2 className="mt-1 text-xl leading-snug titulo">
               <Dica texto="Abrir a tarefa em outra aba">
                 <a
                   href={`/tarefas/${t.id}`}

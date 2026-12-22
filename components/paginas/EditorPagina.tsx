@@ -184,7 +184,7 @@ export function EditorPagina({
                 </SeletorDeIcone>
               )}
               {lendo ? (
-                <h1 data-slot="titulo-da-pagina" className="min-w-0 flex-1 py-1 text-[26px] leading-tight font-semibold tracking-tight">{nomeDaPagina({ titulo, texto: valor.texto })}</h1>
+                <h1 data-slot="titulo-da-pagina" className="min-w-0 flex-1 py-1 text-[26px] leading-tight titulo">{nomeDaPagina({ titulo, texto: valor.texto })}</h1>
               ) : (
                 <Textarea
                   data-slot="titulo-da-pagina"
@@ -198,7 +198,7 @@ export function EditorPagina({
                   maxLength={200}
                   placeholder="Título da página"
                   aria-label="Título da página"
-                  className="min-h-0 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-[26px] leading-tight font-semibold tracking-tight shadow-none [field-sizing:content] placeholder:font-normal placeholder:text-muted-foreground/80 hover:border-0 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+                  className="min-h-0 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-[26px] leading-tight titulo shadow-none [field-sizing:content] placeholder:font-normal placeholder:text-muted-foreground/80 hover:border-0 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
                 />
               )}
             </div>

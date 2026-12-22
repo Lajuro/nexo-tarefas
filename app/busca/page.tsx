@@ -625,7 +625,7 @@ function Convite({ sugestoes, aoEscolher }: { sugestoes: string[]; aoEscolher: (
       <motion.span variants={itemLista} className="inline-flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary dark:bg-primary/20">
         <Search className="size-5" />
       </motion.span>
-      <motion.h2 variants={itemLista} className="mt-4 text-base font-semibold tracking-tight">O que você quer achar?</motion.h2>
+      <motion.h2 variants={itemLista} className="mt-4 text-base titulo">O que você quer achar?</motion.h2>
       <motion.p variants={itemLista} className="mt-1 max-w-md text-[13px] text-muted-foreground">
         Digite um nome, um sistema, uma decisão ou qualquer pedaço de anotação. Não precisa de acento nem de maiúscula.
       </motion.p>

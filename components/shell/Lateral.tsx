@@ -31,7 +31,7 @@ import { useDestinoAcompanhar, useRevisaoAtrasada } from "./Acompanhar";
 import { Logo } from "./Logo";
 
 const foco = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35";
-const rotulo = "text-[11px] font-semibold tracking-wider text-muted-foreground uppercase sem-selecao";
+const rotulo = "text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase sem-selecao";
 
 /** Número que troca com um pequeno deslize, para a mudança ser notada sem chamar atenção demais. */
 function Contagem({ n, tom }: { n: number; tom?: "perigo" | "alerta" }) {
@@ -65,15 +65,17 @@ function Linha({
       data-ativo={ativo || undefined}
       aria-current={ativo ? "page" : undefined}
       className={cn(
-        "group/nav relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium transition-colors sem-selecao",
+        "group/nav relative flex h-8 items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium transition-colors sem-selecao",
         foco,
         ativo ? "font-semibold text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
         recolhida && "justify-center px-0",
       )}
     >
       {ativo && (
-        <motion.span layoutId="nav-ativo" transition={mola} className="absolute inset-0 rounded-md bg-sidebar-accent shadow-xs">
-          <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-primary" />
+        // O nó do fio (4.0): a tela em que você está é um nó ligado ao fio que corre ao lado do menu, e ele desliza
+        // de um item para o outro.
+        <motion.span layoutId="nav-ativo" transition={mola} className="absolute inset-0 rounded-lg bg-sidebar-accent shadow-[inset_0_1px_0_oklch(1_0_0/0.07)]">
+          <span className={cn("absolute top-1/2 -translate-y-1/2 rounded-full bg-primary ring-[3px] ring-sidebar", recolhida ? "-left-[7px] size-1.5" : "-left-[9px] size-[7px]")} />
         </motion.span>
       )}
       <span className="relative z-10 inline-flex">
@@ -295,33 +297,34 @@ export function Lateral({
   return (
     <motion.aside
       data-slot="lateral"
+      data-mesa=""
       data-recolhida={recolhida || undefined}
       data-arrastando={arrasto ? "" : undefined}
       initial={false}
       animate={{ width: largura }}
       transition={arrasto ? { duration: 0 } : mola}
-      className="relative flex h-full shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
+      className="relative flex h-full shrink-0 flex-col overflow-hidden text-sidebar-foreground"
     >
-      <div className={cn("flex h-11 shrink-0 items-center gap-2.5 px-3", recolhida && "justify-center px-0")}>
+      <div className={cn("flex h-14 shrink-0 items-center gap-2.5 px-3 pt-1", recolhida && "justify-center px-0")}>
         <Link href="/" aria-label="Nexo, ir para Hoje" className={cn("group/logo flex items-center gap-2.5 rounded-md", foco)}>
           <span className="inline-flex transition-transform duration-300 ease-out group-hover/logo:scale-105 group-hover/logo:-rotate-6 group-active/logo:scale-95">
-            <Logo tamanho={26} />
+            <Logo tamanho={28} />
           </span>
           {!recolhida && (
             <span className="flex flex-col leading-none sem-selecao">
-              <strong className="text-[15px] font-[650] tracking-[-0.02em] text-foreground">Nexo</strong>
-              <span className="mt-0.5 text-[11px] text-muted-foreground">cérebro de tarefas</span>
+              <strong className="text-[17px] leading-none text-foreground titulo">Nexo</strong>
+              <span className="mt-1 text-[11px] text-muted-foreground">cérebro de tarefas</span>
             </span>
           )}
         </Link>
       </div>
 
-      <div className={cn("flex shrink-0 flex-col gap-1.5 px-2.5 pt-1 pb-2", recolhida && "items-center px-0")}>
+      <div className={cn("flex shrink-0 flex-col gap-2 px-2.5 pt-1.5 pb-3", recolhida && "items-center px-0")}>
         {recolhida ? (
           <>
             <Dica texto="Nova tarefa" atalho="N" side="right">
               <button type="button" aria-label="Nova tarefa" onClick={novaTarefa}
-                className="inline-flex size-8 items-center justify-center rounded-md bg-primary-solido text-primary-foreground shadow-xs transition-transform outline-none hover:bg-primary-solido/90 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-95">
+                className="inline-flex size-9 items-center justify-center rounded-lg bg-primary-solido text-primary-foreground shadow-botao transition-transform outline-none hover:bg-primary-solido/90 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-95">
                 <Plus className="size-4" />
               </button>
             </Dica>
@@ -337,9 +340,9 @@ export function Lateral({
         ) : (
           <>
             {/* Um botão em duas partes: a tarefa, que é o que mais se cria, e a setinha para criar o resto sem trocar de tela. */}
-            <div className="flex h-8 rounded-md bg-primary-solido text-primary-foreground shadow-xs dark:shadow-[inset_0_1px_0_oklch(1_0_0/0.14)]">
+            <div className="flex h-9 rounded-lg bg-primary-solido text-primary-foreground shadow-botao">
               <button type="button" onClick={novaTarefa} data-slot="nova-tarefa"
-                className="group/nova flex min-w-0 flex-1 items-center gap-2 rounded-l-md px-2.5 text-[13px] font-medium transition-[background-color,transform] outline-none sem-selecao hover:bg-black/10 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-[0.98]">
+                className="group/nova flex min-w-0 flex-1 items-center gap-2 rounded-l-lg px-3 text-[13px] font-medium transition-[background-color,transform] outline-none sem-selecao hover:bg-black/10 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-[0.98]">
                 <Plus className="size-4 transition-transform duration-300 ease-out group-hover/nova:rotate-90" />
                 <span className="flex-1 truncate text-left">Nova tarefa</span>
                 <kbd className="rounded border border-white/25 bg-black/12 px-1 font-mono text-[11px]">N</kbd>
@@ -348,7 +351,7 @@ export function Lateral({
                 <Dica texto="Criar outra coisa: categoria, página, link, pessoa..." side="right">
                   <DropdownMenuTrigger asChild>
                     <button type="button" aria-label="Criar outra coisa" data-slot="criar-outra-coisa"
-                      className="inline-flex w-7 shrink-0 items-center justify-center rounded-r-md border-l border-white/20 transition-colors outline-none hover:bg-black/10 focus-visible:ring-[3px] focus-visible:ring-ring/40 data-[state=open]:bg-black/15">
+                      className="inline-flex w-7 shrink-0 items-center justify-center rounded-r-lg border-l border-white/20 transition-colors outline-none hover:bg-black/10 focus-visible:ring-[3px] focus-visible:ring-ring/40 data-[state=open]:bg-black/15">
                       <ChevronDown className="size-3.5" />
                     </button>
                   </DropdownMenuTrigger>
@@ -360,7 +363,7 @@ export function Lateral({
               </DropdownMenu>
             </div>
             <button type="button" onClick={abrirPaleta} data-slot="abrir-busca"
-              className={cn("flex h-8 items-center gap-2 rounded-md border border-sidebar-border bg-background/60 px-2.5 text-[13px] text-muted-foreground transition-colors sem-selecao hover:border-ring/40 hover:text-foreground", foco)}>
+              className={cn("flex h-9 items-center gap-2 rounded-lg border border-sidebar-border bg-background/45 px-3 text-[13px] text-muted-foreground transition-colors sem-selecao hover:border-ring/40 hover:text-foreground", foco)}>
               <Search className="size-3.5" />
               <span className="flex-1 truncate text-left">Buscar...</span>
               <span className="flex gap-0.5"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
@@ -375,7 +378,9 @@ export function Lateral({
           // Grupo de um item só com o mesmo nome ("Acompanhar"): o título repetiria o item, então vira só um traço.
           const comTitulo = !recolhida && moldura.titulosDeGrupo && !(g.itens.length === 1 && g.itens[0].nome === g.grupo);
           return (
-            <div key={g.grupo} className="flex flex-col gap-0.5">
+            <div key={g.grupo} className="relative flex flex-col gap-0.5">
+              {/* o fio do grupo, na margem à esquerda dos itens */}
+              <span aria-hidden className={cn("absolute bottom-2 w-px rounded-full bg-sidebar-border", recolhida ? "-left-1 top-2" : "-left-1.5", !recolhida && (comTitulo ? "top-8" : i > 0 ? "top-4" : "top-2"))} />
               {comTitulo && <span className={cn("px-2 pb-1", rotulo)}>{g.grupo}</span>}
               {!comTitulo && i > 0 && <span aria-hidden className="mx-2 mb-1.5 h-px bg-sidebar-border" />}
               {g.itens.map((item) => {
@@ -404,10 +409,10 @@ export function Lateral({
             })}
       </nav>
 
-      <div className="shrink-0 border-t border-sidebar-border pt-2">
+      <div className="shrink-0 pt-2">
         <NivelLateral recolhida={recolhida} />
       </div>
-      <div className={cn("flex shrink-0 items-center gap-1 px-2.5 pb-2.5", recolhida && "flex-col px-2")}>
+      <div className={cn("flex shrink-0 items-center gap-1 px-2.5 pb-1.5", recolhida && "flex-col px-2")}>
         <div className="min-w-0 flex-1 self-stretch">
           <Linha item={NAV_CONFIG} ativo={rotaAtiva(pathname, NAV_CONFIG.href)} recolhida={recolhida} />
         </div>

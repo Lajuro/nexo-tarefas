@@ -8,6 +8,7 @@
 //   - título da tela cortado, travessão no texto, imagem sem alt;
 //   - texto com contraste abaixo de 4,5:1 (3:1 no texto grande), medido contra o fundo de verdade;
 //   - erro de script ou de console.
+// O texto por cima do céu da tela Hoje (horizonte do dia, 4.0) é medido à parte, na foto: ver medirOCeu().
 // Fundo com gradiente ou imagem e texto esmaecido de propósito (opacidade) ficam de fora: não dá para medir.
 // É uma régua, não um teste de comportamento: o que ela não vê (alinhamento, hierarquia, gosto) continua pedindo as fotos.
 //
@@ -162,6 +163,7 @@ const AUDITORIA = () => {
     const t = n.nodeValue.trim();
     const e = n.parentElement;
     if (t.length < 2 || !e || !visivel(e) || e.closest("[aria-hidden=true], [disabled], [aria-disabled=true], [data-disabled], .sr-only, kbd")) continue;
+    if (e.closest("[data-slot=barra-superior][data-ceu], [data-slot=cabecalho-texto]") && document.querySelector("[data-slot=horizonte]")) continue; // por cima do céu: medirOCeu()
     const s = getComputedStyle(e);
     let op = 1;
     for (let x = e; x; x = x.parentElement) op *= Number(getComputedStyle(x).opacity);
@@ -180,6 +182,77 @@ const AUDITORIA = () => {
   achados.push(...[...baixos.values()].slice(0, 12));
   return achados;
 };
+
+// O céu muda de cor com a hora, e o texto fica por cima de um desenho, então a conta é na foto: acerta o relógio da
+// página em cada hora, guarda a cor de cada texto, apaga os textos, fotografa e compara com o que ficou atrás (o
+// pixel mais desfavorável, fora os 5% extremos: estrelas e bordas).
+const HORAS_DO_CEU = ["03:10", "06:15", "08:20", "10:30", "14:30", "17:20", "18:30", "20:15"];
+async function medirOCeu(navegador, tema, hora) {
+  const ctx = await navegador.newContext({ viewport: { width: 1366, height: 768 }, locale: "pt-BR" });
+  await ctx.addInitScript(([t, v]) => {
+    localStorage.setItem("nexo:tema", JSON.stringify(t));
+    localStorage.setItem("nexo:novidadesVistas", JSON.stringify(v));
+    localStorage.setItem("nexo:boasVindas", JSON.stringify("feito"));
+    localStorage.setItem("nexo:jornadaAvisos", JSON.stringify(false));
+    localStorage.setItem("nexo:rotina", JSON.stringify({ ultimoPlanejamento: "", ultimaRevisao: "", abrirSozinho: false }));
+  }, [tema, VERSAO]);
+  const pg = await ctx.newPage();
+  try {
+    const d = new Date();
+    d.setHours(Number(hora.slice(0, 2)), Number(hora.slice(3)), 0, 0);
+    await pg.clock.install({ time: d });
+    await pg.goto(B + "/");
+    await pg.locator("[data-slot=horizonte]").waitFor();
+    await pg.clock.runFor(2500);
+    await pg.addStyleTag({ content: "*,*::before,*::after{transition:none!important}" });
+    await pg.waitForTimeout(400);
+    const textos = await pg.evaluate(() => {
+      const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const lista = [];
+      for (const raiz of document.querySelectorAll("[data-slot=barra-superior], [data-slot=cabecalho-texto], [data-slot=horizonte]")) {
+        const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const e = n.parentElement;
+          const f = document.createRange();
+          f.selectNodeContents(n);
+          const q = f.getBoundingClientRect();
+          if (n.nodeValue.trim().length < 2 || q.width < 2 || q.height < 4 || e.closest(".sr-only, kbd")) continue;
+          const s = getComputedStyle(e);
+          c.clearRect(0, 0, 1, 1); c.fillStyle = s.color; c.fillRect(0, 0, 1, 1);
+          lista.push({ texto: n.nodeValue.trim().slice(0, 40), x: q.x, y: q.y, w: q.width, h: q.height, cor: [...c.getImageData(0, 0, 1, 1).data], grande: parseFloat(s.fontSize) >= 24 });
+        }
+      }
+      return lista;
+    });
+    await pg.addStyleTag({ content: "*{-webkit-text-fill-color:transparent!important;text-shadow:none!important}" });
+    await pg.waitForTimeout(150);
+    const foto = (await pg.screenshot()).toString("base64");
+    return await pg.evaluate(async ([foto, textos]) => {
+      const im = new Image();
+      im.src = "data:image/png;base64," + foto;
+      await im.decode();
+      const tela = document.createElement("canvas");
+      tela.width = im.width; tela.height = im.height;
+      const c = tela.getContext("2d", { willReadFrequently: true });
+      c.drawImage(im, 0, 0);
+      const lum = (p) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]); };
+      const achados = [];
+      if (textos.length < 12) achados.push(`o céu tem só ${textos.length} textos para medir`);
+      for (const t of textos) {
+        const d = c.getImageData(Math.max(0, Math.floor(t.x)), Math.floor(t.y), Math.ceil(t.w), Math.ceil(t.h)).data;
+        const razoes = [];
+        for (let i = 0; i < d.length; i += 16) {
+          const fundo = [d[i], d[i + 1], d[i + 2]], op = t.cor[3] / 255;
+          const a = lum(t.cor.slice(0, 3).map((v, j) => v * op + fundo[j] * (1 - op))), b = lum(fundo);
+          razoes.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+        }
+        const razao = razoes.sort((x, y) => x - y)[Math.floor(razoes.length * 0.05)];
+        if (razao < (t.grande ? 3 : 4.5)) achados.push(`contraste ${razao.toFixed(2)}:1 por cima do céu: "${t.texto}"`);
+      }
+      return achados;
+    }, [foto, textos]);
+  } catch (e) { return [`não mediu: ${String(e.message).split("\n")[0]}`]; } finally { await ctx.close(); }
+}
 
 (async () => {
   const dados = await (await fetch(B + "/api/dados")).json();
@@ -370,6 +443,14 @@ const AUDITORIA = () => {
     }
     await esvaziarACaixa(pg).catch(() => {});
     await ctx.close();
+    if (!filtro || "ceu".includes(filtro)) {
+      const nome = tema === "dark" ? "escuro" : "claro";
+      for (let i = 0; i < HORAS_DO_CEU.length; i += 4) {
+        const grupo = HORAS_DO_CEU.slice(i, i + 4);
+        const medidas = await Promise.all(grupo.map((h) => medirOCeu(navegador, nome, h)));
+        grupo.forEach((h, k) => relatorio.push({ tela: `céu às ${h}`, tema: nome, achados: medidas[k] }));
+      }
+    }
   }
   await navegador.close();
   const linhas = [];

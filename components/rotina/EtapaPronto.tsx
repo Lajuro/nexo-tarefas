@@ -46,7 +46,7 @@ export function EtapaPronto({
         >
           <Sunrise className="size-6" />
         </motion.span>
-        <h3 className="text-[15px] font-semibold tracking-tight">{focos.length ? "Seu dia está montado" : "Dia revisado"}</h3>
+        <h3 className="text-[15px] titulo">{focos.length ? "Seu dia está montado" : "Dia revisado"}</h3>
         <p className="mt-1 max-w-md text-[13px] text-muted-foreground">
           {focos.length
             ? `${plural(focos.length, "foco", "focos")} para hoje. Comece pelo primeiro; a tela Hoje guarda o resto para você.`

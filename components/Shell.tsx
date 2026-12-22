@@ -31,6 +31,7 @@ import { Dica } from "@/components/ui/popover";
 import { suave } from "@/lib/animacoes";
 import { aberta, passosAbertosDe } from "@/lib/lembretes";
 import { abrirPersonalizar, registrarRecente, useMoldura } from "@/lib/moldura";
+import { useTelaHoje } from "@/lib/tela-hoje";
 import { usePref, useRotina } from "@/lib/preferencias";
 import { useHoje } from "./useHoje";
 import { MoverEJuntar } from "./MoverEJuntar";
@@ -84,6 +85,7 @@ const temAlgoAberto = () =>
 export function Shell({ children }: { children: ReactNode }) {
   const { estado, dados, erro, recarregar, toast } = useNexo();
   const pathname = usePathname();
+  const { telaHoje } = useTelaHoje();
   const router = useRouter();
   const [nova, setNova] = useState<{ aberto: boolean; cat?: string | null; modelo?: string | null }>({ aberto: false });
   const [ritual, setRitual] = useState(false);
@@ -250,8 +252,10 @@ export function Shell({ children }: { children: ReactNode }) {
   if (estado.erro || erro) return <TelaErro mensagem={estado.erro || erro || ""} pasta={estado.dataDir} tentar={recarregar} />;
   if (!dados) return <Carregando texto="Lendo seus dados..." />;
 
+  // Na tela Hoje o céu (4.0) começa atrás da barra superior: a tela sobe até o alto da folha.
+  const ceu = pathname === "/" && !telaHoje.ocultos.includes("horizonte");
   return (
-    <div data-slot="app" className="flex h-screen w-screen overflow-hidden bg-background">
+    <div data-slot="app" className="flex h-screen w-screen overflow-hidden bg-mesa">
       <Lateral
         recolhida={recolhida}
         alternar={() => setRecolhida((r) => !r)}
@@ -260,7 +264,10 @@ export function Shell({ children }: { children: ReactNode }) {
         planejarDia={() => setRitual(true)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* A folha (4.0): tudo o que é tela mora nela, pousada na mesa. O rodapé fica na mesa, embaixo. */}
+      <div className={cn("flex min-w-0 flex-1 flex-col pt-2 pr-2", !moldura.barraStatus && "pb-2")}>
+        <div data-slot="folha" className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+        <Avisos />
         <BarraSuperior
           recolhida={recolhida}
           alternarLateral={() => setRecolhida((r) => !r)}
@@ -270,13 +277,13 @@ export function Shell({ children }: { children: ReactNode }) {
           telaCheia={telaCheia}
           planejarDia={() => setRitual(true)}
         />
-        <Avisos />
         {/* Radar, Diário, Revisão, Relatórios e Conquistas: abas em comum no topo (o menu tem um item só para elas). */}
         {ehAcompanhar(pathname) && <AbasAcompanhar />}
-        <main data-slot="conteudo" className="relative min-h-0 flex-1 overflow-hidden">{children}</main>
+        <main data-slot="conteudo" className={cn("relative min-h-0 flex-1 overflow-hidden", ceu && "-mt-12")}>{children}</main>
+        </div>
         <AnimatePresence initial={false}>
           {moldura.barraStatus && (
-            <motion.div key="status" initial={{ height: 0, opacity: 0 }} animate={{ height: 24, opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={suave}
+            <motion.div key="status" initial={{ height: 0, opacity: 0 }} animate={{ height: 28, opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={suave}
               className="shrink-0 overflow-hidden">
               <BarraStatus />
             </motion.div>
@@ -387,9 +394,9 @@ function BarraStatus() {
   const abertas = tarefas.filter(aberta).length;
   const pend = passosAbertosDe(tarefas).length;
   const hora = ultimaGravacao ? new Date(ultimaGravacao).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : null;
-  const item = "flex h-full items-center gap-1.5 px-2 transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent";
+  const item = "flex h-full items-center gap-1.5 px-2 transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline";
   return (
-    <footer data-slot="barra-status" className="flex h-6 shrink-0 items-center border-t bg-sidebar text-xs text-muted-foreground sem-selecao">
+    <footer data-slot="barra-status" data-mesa className="flex h-7 shrink-0 items-center px-1 text-xs text-muted-foreground sem-selecao">
       <Dica texto="Seus dados ficam só nesta pasta. Clique para copiar o caminho." side="top" align="start">
         <button type="button" className={cn(item, "min-w-0")}
           onClick={async () => (await copiarTexto(estado?.dataDir ?? "")) && toast("Caminho copiado. Cole no Explorer para abrir.", "info")}>

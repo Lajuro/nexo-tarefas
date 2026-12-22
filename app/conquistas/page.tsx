@@ -57,7 +57,7 @@ export default function Conquistas() {
                 </span>
               </Anel>
               <div className="min-w-0 flex-1">
-                <p className="text-lg font-semibold tracking-tight">{nivel.nome}</p>
+                <p className="text-lg titulo">{nivel.nome}</p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
                   <span data-slot="xp" className="font-medium text-foreground tabular-nums"><NumeroAnimado valor={estado.xp} /></span> XP no total.
                   Faltam <span className="font-medium text-foreground tabular-nums">{nivel.falta}</span> para o nível {nivel.n + 1}.

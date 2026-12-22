@@ -65,11 +65,11 @@ export function Ajuda({ aberta, fechar }: { aberta: boolean; fechar: () => void 
             e.preventDefault();
             (e.currentTarget as HTMLElement).focus();
           }}
-          className="fixed inset-y-0 right-0 z-40 flex w-[384px] max-w-[calc(100vw-3rem)] flex-col border-l bg-popover text-popover-foreground shadow-2xl outline-none duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-8 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-right-8"
+          className="fixed inset-y-2 right-2 z-40 flex w-[376px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[calc(var(--radius)+6px)] border border-borda-cartao bg-popover text-popover-foreground shadow-xl outline-none duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-8 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-right-8"
         >
           <header className="flex shrink-0 items-start gap-2 border-b px-4 pt-3.5 pb-3 pr-11">
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="text-[15px] leading-tight font-semibold tracking-tight">Ajuda: {ajuda.titulo}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="text-[15px] leading-tight titulo">Ajuda: {ajuda.titulo}</DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-1 text-[13px] leading-snug text-muted-foreground">{ajuda.paraQue}</DialogPrimitive.Description>
             </div>
             <DialogPrimitive.Close aria-label="Fechar"

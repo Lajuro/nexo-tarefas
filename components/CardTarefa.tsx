@@ -117,8 +117,8 @@ export function CardTarefa({
     "group/card relative flex min-w-0 flex-col overflow-hidden border text-left outline-none sem-selecao",
     "transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out",
     "hover:-translate-y-0.5 hover:border-ring/45 hover:elevado-alto focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30",
-    aberta ? "bg-card shadow-xs" : "bg-muted/45 hover:bg-card",
-    foco && "border-primary/50",
+    aberta ? "bg-card elevado" : "border-transparent bg-muted/60 hover:bg-card",
+    foco && "border-primary/50!",
   );
   // A categoria aparece uma vez só no cartão: o ponto com o nome (CatTag). Antes havia também uma borda
   // colorida à esquerda, que repetia a mesma informação e somava mais uma cor (3.10).

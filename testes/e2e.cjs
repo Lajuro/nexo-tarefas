@@ -636,9 +636,9 @@ async function main() {
   await etapa("focar tarefa aparece em Foco de hoje", async () => {
     await pg.locator("[data-slot=anotada]", { hasText: CAPTURA }).getByRole("button", { name: "Focar hoje" }).click();
     await pg.locator("#foco-hoje", { hasText: CAPTURA }).waitFor();
-    // 3.41: título de página em 24px (era 22px desde a 3.12) e o da seção em 15px, um degrau acima do painel (13px)
-    afirmar((await pg.locator("[data-slot=pagina] h1").evaluate((h) => getComputedStyle(h).fontSize)) === "24px", "o título da tela não está em 24px");
-    afirmar((await pg.locator("[data-slot=secao] h2").first().evaluate((h) => getComputedStyle(h).fontSize)) === "15px", "o título da seção não está em 15px");
+    // 4.0: título de página em 28px (era 24px desde a 3.41) e o da seção em 17px, um degrau acima do painel (14px)
+    afirmar((await pg.locator("[data-slot=pagina] h1").evaluate((h) => getComputedStyle(h).fontSize)) === "28px", "o título da tela não está em 28px");
+    afirmar((await pg.locator("[data-slot=secao] h2").first().evaluate((h) => getComputedStyle(h).fontSize)) === "17px", "o título da seção não está em 17px");
     const semSelo = await pg.locator("[data-slot=lembrete] [data-slot=motivo]").evaluateAll((els) => els.filter((e) => !e.querySelector("[data-slot=badge]")).length);
     afirmar(semSelo === 0, "há motivo de lembrete sem selo na tela Hoje");
   });
@@ -2142,7 +2142,7 @@ async function main() {
     await painel.getByRole("radio", { name: "Verde" }).click();
     await pg.waitForFunction(() => document.documentElement.style.getPropertyValue("--matiz") === "155");
     await painel.getByRole("radio", { name: "Redondos" }).click();
-    await pg.waitForFunction(() => document.documentElement.style.getPropertyValue("--radius") === "0.95rem");
+    await pg.waitForFunction(() => document.documentElement.style.getPropertyValue("--radius") === "1.05rem");
     // a escolha vale depois de recarregar, antes mesmo de o app montar
     await pg.reload();
     await pg.waitForFunction(() => document.documentElement.style.getPropertyValue("--matiz") === "155");
@@ -2153,7 +2153,7 @@ async function main() {
     // as mudanças feitas até aqui são do perfil em uso (Completo): o seletor mostra que ele foi mexido
     await pg.locator("[data-slot=seletor-perfil][data-perfil=completo][data-modificado]").waitFor();
     await voltarAoPadrao(painel);
-    await pg.waitForFunction(() => document.documentElement.style.getPropertyValue("--matiz") === "275");
+    await pg.waitForFunction(() => document.documentElement.style.getPropertyValue("--matiz") === "205");
     await pg.locator("[data-slot=seletor-perfil][data-perfil=completo]:not([data-modificado])").waitFor();
     await pg.locator("[data-slot=ferramenta-agenda]").waitFor();
     // o padrão volta a juntar as telas de acompanhar
@@ -2242,7 +2242,7 @@ async function main() {
     afirmar(codigo.length < 3000 && JSON.parse(codigo).hoje.nome === "Ana", "o código copiado não traz a personalização");
     afirmar(JSON.parse(codigo).v === 2 && JSON.parse(codigo).perfis.ativo === "completo" && !("memoria" in JSON.parse(codigo).perfis), "o código não leva os perfis (ou leva a memória deles)");
     await voltarAoPadrao(painel);
-    await raiz(() => document.documentElement.style.getPropertyValue("--matiz") === "275" && document.documentElement.dataset.neutros === "frio");
+    await raiz(() => document.documentElement.style.getPropertyValue("--matiz") === "205" && document.documentElement.dataset.neutros === "mar");
     await pg.locator("[data-bloco=semana]").waitFor();
     // o nome da saudação é da pessoa, não do perfil nem da aparência: nenhuma das duas voltas apaga
     afirmar((await pg.locator("[data-slot=pagina] h1").innerText()).includes("Ana"), "voltar ao padrão apagou o nome da saudação");
@@ -2256,7 +2256,7 @@ async function main() {
     await campo.fill("isto não é um código");
     await pg.locator("[data-acao=aplicar-personalizacao]").click();
     await pg.getByRole("alert").filter({ hasText: "código de personalização" }).waitFor();
-    afirmar((await pg.evaluate(() => document.documentElement.style.getPropertyValue("--matiz"))) === "275", "um texto qualquer mudou a aparência");
+    afirmar((await pg.evaluate(() => document.documentElement.style.getPropertyValue("--matiz"))) === "205", "um texto qualquer mudou a aparência");
     await campo.fill("segue o código:\n" + codigo);
     await pg.locator("[data-acao=aplicar-personalizacao]").click();
     await raiz(() => document.documentElement.style.getPropertyValue("--matiz") === "0" && document.documentElement.dataset.neutros === "quente" && document.documentElement.classList.contains("dark"));
@@ -2273,7 +2273,7 @@ async function main() {
     await pg.keyboard.press("Enter");
     await voltarAoPadrao(painel);
     await painel.getByRole("radio", { name: "Sistema", exact: true }).click();
-    await raiz(() => !document.documentElement.classList.contains("dark") && document.documentElement.style.getPropertyValue("--matiz") === "275");
+    await raiz(() => !document.documentElement.classList.contains("dark") && document.documentElement.style.getPropertyValue("--matiz") === "205");
     await painel.getByRole("button", { name: "Pronto" }).click();
     await painel.waitFor({ state: "detached" });
   });

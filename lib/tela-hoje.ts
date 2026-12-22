@@ -8,7 +8,7 @@ import { useCallback, useMemo } from "react";
 import { usePref } from "./preferencias";
 
 /** Todos os blocos da tela Hoje, na ordem em que aparecem por padrão. */
-export const BLOCOS_HOJE = ["proxima", "agente", "reunioes", "captura", "precisa", "foco", "rotina", "progresso", "aguardando", "bloqueadas", "semana"] as const;
+export const BLOCOS_HOJE = ["horizonte", "proxima", "agente", "reunioes", "captura", "precisa", "foco", "rotina", "progresso", "aguardando", "bloqueadas", "semana"] as const;
 export type BlocoHoje = (typeof BLOCOS_HOJE)[number];
 /** Os painéis da coluna da direita: são os que o usuário pode reordenar. */
 export const LATERAIS_HOJE = ["rotina", "progresso", "aguardando", "bloqueadas"] as const;
@@ -17,6 +17,7 @@ export const PRIMEIROS_HOJE = ["auto", "precisa", "foco"] as const;
 export type PrimeiroHoje = (typeof PRIMEIROS_HOJE)[number];
 
 export const NOME_BLOCO_HOJE: Record<BlocoHoje, { nome: string; descricao: string }> = {
+  horizonte: { nome: "Horizonte do dia", descricao: "O céu da hora no topo da tela, com a rotina de hoje correndo pelo fio. Desligado, fica só a saudação." },
   proxima: { nome: "Próxima ação", descricao: "Uma coisa a fazer agora, com o motivo, e o que vem depois dela." },
   agente: { nome: "Agente", descricao: "O que o agente de IA deixou esperando você (perguntas e propostas) e o que ele fez hoje. Só aparece quando há algo." },
   reunioes: { nome: "Reuniões de hoje", descricao: "As reuniões marcadas na rotina, com a pauta e o botão de começar. Só aparece em dia que tem reunião." },

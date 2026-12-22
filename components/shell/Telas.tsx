@@ -50,7 +50,7 @@ export function Onboarding() {
     <Palco>
       <div className="rounded-2xl border bg-card p-8 shadow-lg">
         <Logo tamanho={48} />
-        <h1 className="mt-5 text-2xl font-semibold tracking-tight">Bem-vindo ao Nexo</h1>
+        <h1 className="mt-5 text-2xl titulo">Bem-vindo ao Nexo</h1>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
           Seu cérebro de tarefas. Antes de começar, escolha a pasta onde seus dados vão morar.
         </p>
@@ -84,7 +84,7 @@ export function TelaErro({ mensagem, pasta, tentar }: { mensagem: string; pasta:
     <Palco>
       <div className="rounded-2xl border bg-card p-8 shadow-lg">
         <span className="inline-flex size-11 items-center justify-center rounded-full bg-destructive/12 text-destructive"><TriangleAlert className="size-5" /></span>
-        <h1 className="mt-4 text-xl font-semibold tracking-tight">Não consegui abrir seus dados</h1>
+        <h1 className="mt-4 text-xl titulo">Não consegui abrir seus dados</h1>
         <p className="mt-2 text-sm leading-relaxed texto-pre">{mensagem}</p>
         {pasta && <p className="mt-3 text-[13px] text-muted-foreground">Pasta: <code>{pasta}</code></p>}
         <p className="mt-2 text-[13px] text-muted-foreground">

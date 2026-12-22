@@ -17,6 +17,7 @@ import { suave } from "@/lib/animacoes";
 import { IdFerramenta, abrirPersonalizar, useMoldura } from "@/lib/moldura";
 import { cn } from "@/lib/utils";
 import { Agenda, AnotarRapido, FocoRapido, MenuMais } from "./Ferramentas";
+import { useCeu } from "@/components/hoje/ceu";
 import { FerramentaRotina } from "@/components/jornada/Ferramenta";
 import { SeletorDePerfil } from "./Perfis";
 import { SessaoFoco } from "./SessaoFoco";
@@ -106,12 +107,14 @@ export function BarraSuperior({
   const router = useRouter();
   const { gravando } = useNexo();
   const { moldura } = useMoldura();
+  // Na tela Hoje a barra fica por cima do céu (4.0): com o céu escuro, as letras dela ficam claras.
+  const ceu = useCeu();
   // Com a barra lateral aberta, o campo de busca já está nela: o da barra superior só aparece com ela recolhida (3.12).
   const ocultas = recolhida || moldura.ferramentasOcultas.includes("busca") ? moldura.ferramentasOcultas : [...moldura.ferramentasOcultas, "busca" as const];
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <header data-slot="barra-superior" className="@container/barra flex h-11 shrink-0 items-center gap-1 border-b bg-background px-2">
+        <header data-slot="barra-superior" data-ceu={ceu.visivel ? ceu.periodo : undefined} className={cn("@container/barra relative z-20 flex h-12 shrink-0 items-center gap-1 px-2.5 text-foreground", ceu.escopo)}>
           <Dica texto={recolhida ? "Abrir a barra lateral" : "Recolher a barra lateral"} atalho="Ctrl B">
             <Button variant="ghost" size="icon" aria-label="Recolher ou abrir a barra lateral" onClick={alternarLateral}>
               {recolhida ? <PanelLeft /> : <PanelLeftClose />}
@@ -123,7 +126,7 @@ export function BarraSuperior({
           <Dica texto="Avançar">
             <Button variant="ghost" size="icon" aria-label="Avançar" onClick={() => router.forward()}><ChevronRight /></Button>
           </Dica>
-          <div className="mx-1 h-4 w-px shrink-0 bg-border" />
+          <div className="mx-1 h-4 w-px shrink-0 bg-foreground/12" />
           <Migalhas />
           <div className="w-2 shrink-0" />
 
@@ -155,7 +158,7 @@ export function BarraSuperior({
               </button>
             </Vaga>
           </div>
-          <div className="mx-1 h-4 w-px shrink-0 bg-border" />
+          <div className="mx-1 h-4 w-px shrink-0 bg-foreground/12" />
 
           <Sino />
           {/* Tema, tela cheia, atalhos e Personalizar: uso raro, num menu só (3.9). */}

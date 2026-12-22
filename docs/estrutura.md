@@ -9,6 +9,7 @@ app/
   layout.tsx              Provider, Raiz e Shell em todas as páginas; injeta os scripts de tema e aparência no <head>
   template.tsx            entrada animada de cada tela (o Next remonta o template a cada troca de rota)
   globals.css             Tailwind, tokens de cor (claro e escuro), utilitários
+  fontes/                 as duas letras do app (Mona Sans e Figtree, .woff2) e as licenças delas (OFL)
   icon.svg                ícone do app (aba e instalação)
   manifest.ts             manifesto para instalar o Nexo pelo navegador
   page.tsx                Hoje (página inicial)
@@ -125,7 +126,7 @@ components/
                           Acompanhar (abas das telas de acompanhar, última aba, revisão atrasada),
                           SessaoFoco (cronômetro e registro), Personalizar (painel), Aparencia (controles de tema, cor, cantos...),
                           Paleta, Sino, Logo, Telas, navegacao
-  hoje/                   tela Hoje: captura rápida, foco de hoje, precisa de você, semana
+  hoje/                   tela Hoje: horizonte do dia (Horizonte.tsx e ceu.ts, 4.0), captura rápida, foco de hoje, precisa de você, semana
   rotina/                 ritual "Planejar o dia" em 3 etapas e FecharDia (o que saiu, o que fica, daily; useEncerrarDia)
   tarefas/                lista de tarefas: filtros (e visões salvas), grade, lista, quadro (Kanban), ComboCategoria (campo e ListaDeCategorias, com "Criar"), criar (useCriarTarefa), Lote (seleção e ações em lote, com tags), Visoes
   tarefa/                 página da tarefa: propriedades, timeline, passos, Copilot, lateral, Dependencias, Referencias (painel "Links e documentos", useTrava e FaixaTravas),
@@ -193,6 +194,7 @@ lib/
   assuntos.ts             falar com: assuntosCom, contagemPorPessoa, assuntoNovo, comAssuntoResolvido (funções puras)
   diff.ts                 comparação de versões: diffDeTexto (linhas e palavras), comTrechosRecolhidos (função pura)
   notificar.ts            avisos do Windows pelo navegador: preferência, permissão e notificar() (só cliente)
+  horizonte.ts            horizonte do dia (4.0): o céu de cada hora, sol e lua, o pedaço do dia que o fio mostra, a régua e o desenho da crista (funções puras)
   jornada.ts              rotina e ponto: contarPonto (hora de sair, trabalhado, saldo), resumoDoPlano (hora extra), blocoNoInstante, avisosDoMinuto, bancoDeHoras e as mudanças no dia (funções puras)
   transcricao.ts          transcrição de vídeo: lerTranscricao (VTT, SRT, texto com tempos), falaNoInstante, emTrechos, busca e promptDoVideo (funções puras)
   biblioteca-prompts.ts   estúdio de prompts: variáveis {{assim}} e os campos com tipo (inferirVariavel, camposDoPrompt, preencherPrompt,
@@ -324,6 +326,7 @@ testes/agente.test.mjs    testes da porta do agente (3.43): o catálogo (nomes, 
                           parâmetro desconhecido), cada ferramenta como função pura (sem mudar o que recebe), o passo que não se repete, o panorama, viaAgente e a linha de comando
 testes/acabamento.test.mjs testes do acabamento (3.42): toda marca data-enche tem regra e keyframe, a onda e o encher saem no movimento sutil, nada em laço, as listas de passos em aberto usam LinhaDePasso e o clique grava na hora (node testes/acabamento.test.mjs)
 testes/desenhos.test.mjs testes dos desenhos das telas vazias (3.41): toda classe d-* usada está no globals.css, nenhuma cor escrita no desenho, todo desenho="..." de uma tela existe e nenhum desenho ficou sem uso (node testes/desenhos.test.mjs)
+testes/horizonte.test.mjs testes do horizonte do dia (4.0): os seis céus, letra clara ou escura, sol e lua, a janela do fio, a régua e o caminho da crista (node testes/horizonte.test.mjs)
 testes/habito.test.mjs    testes do hábito (3.38): a marca do dia, o que quebra a sequência, a grade dos dias, o mapa das semanas (3.40), a contagem do período, o "em dia" e as conquistas (node testes/habito.test.mjs)
 testes/revisao-semana.test.mjs testes da revisão da semana com o Copilot (3.38): o prompt, a leitura do JSON colado, as recusas, a sugestão que vira passo, a revisão guardada e a página (node testes/revisao-semana.test.mjs)
 testes/copilot.test.mjs   testes do limite do Copilot e do prompt em partes (node testes/copilot.test.mjs)
@@ -348,3 +351,14 @@ testes/transcricao.test.mjs testes da leitura de transcrições e do vídeo da p
 testes/carga.mjs          desempenho com um ano de dados simulados numa pasta vazia; sai com erro se algo passar do teto (--telas mede as telas com Playwright)
 Iniciar Nexo.cmd          abre o Nexo em janela própria (modo aplicativo do Edge) e roda npm start
 ```
+
+## Os instaladores do Git Bash (3.24.1)
+Pedido do dono: cara de CLI (cores, passos, perguntas), flags em inglês com letra curta, e perguntar antes de usar uma pasta que já tem arquivos. O CLI é o mesmo nos dois e mora em `scripts/copia/comum.sh`.
+- **Flags** (`-h` mostra todas): `-f, --force`, `-i, --install` (npm install + build), `-y, --yes`, `-n, --dry-run`, `-q, --quiet`, `-v, --version`, `-h, --help`, `--no-backup`, `--no-color` (ou `NO_COLOR=1`). Só no offline: `-l, --list`. Só no baixar: `-r, --ref`, `-m, --method` (`auto`, `archive`, `api`, `manifest`), `-g, --git`, `-k, --insecure`. Letras juntas valem (`-fi`, `-fm archive`, `-rmain`). **Os nomes antigos em português** (`--forcar`, `--instalar`, `--inseguro`, `--metodo`, `--ajuda`, e os modos `zip` e `lista`) **continuam aceitos**, sem aparecer na ajuda, para comando salvo em algum lugar não quebrar.
+- **Pasta de destino** (`analisar_destino` e `confirmar_destino`): nova ou vazia, segue; com o Nexo, pergunta se atualiza (padrão sim); com outra coisa, pergunta se usa mesmo assim (padrão não); com o mesmo conteúdo (no offline, o carimbo bate com o da instalação), diz que já está em dia e não faz nada. A pergunta lê de `/dev/tty`, então funciona com `curl ... | bash`. **Sem terminal, ou com a variável `CI`, nunca pergunta**: para e ensina o `-f`. `-y` responde sim a tudo.
+- **Atualizar não perde nada**: (1) a versão atual vai para `<pasta>-anterior` antes de qualquer mudança (sem `node_modules`, `.next` e `.git`), o mesmo nome que o PowerShell usa; (2) `node_modules` e `.next` ficam onde estão; (3) os arquivos que saíram do Nexo são retirados (uma rota apagada no repositório continuaria sendo compilada na pasta antiga). A lista do que é do Nexo vem do `.nexo-instalacao`, que cada instalação grava na pasta (versão, commit, carimbo, método e os arquivos; está no `.gitignore`). Sem ele (instalação feita por um script antigo ou pelo PowerShell), só sai o que está nas pastas de código (`app components lib scripts testes .github`) e só com a cópia anterior garantida; (4) caminho com `..` ou que passa por um atalho para fora da pasta é ignorado.
+- **A pasta de dados é sagrada** (`conferir_pasta_de_dados`): lê `NEXO_DATA_DIR` ou o `dataDir` do `~/.nexo/config.json` (no Git Bash, também o de `%USERPROFILE%`, com `cygpath`) e recusa instalar numa pasta que contém a pasta de dados, antes de tocar em qualquer coisa. Mesma regra do app e do PowerShell.
+- **`-i`**: confere o Node antes (`>= 20.9`, o que o Next 16 pede), avisa se o Nexo está aberto (no Windows, o build pode falhar com arquivos travados) e, com `-q`, guarda a saída do npm e mostra o fim dela se falhar.
+- **O offline se defende de cópia ruim**: confere o SHA-256 do pacote, avisa logo de cara quando o arquivo foi cortado ao copiar (a última linha é `# fim do nexo-offline.sh`) e aceita fim de linha do Windows (CRLF, reescrito num temporário).
+- **WSL**: avisa que o Nexo ficaria dentro do Linux do WSL (no Windows, o certo é o Git Bash).
+- **Testes**: `bash testes/copia.test.sh` monta um repositório temporário com o estado da pasta e testa o gerador, o gancho num push de verdade e os dois instaladores, sem rede: o GitHub é de mentira (`file://`), o npm é um script falso e as perguntas são respondidas por um terminal simulado (`script`).

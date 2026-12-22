@@ -147,7 +147,7 @@ export function DetalhePessoa({ entrada }: { entrada: EntradaPessoa }) {
             <span className="truncate text-xs text-muted-foreground">Último contato</span>
             {entrada.ultimoContato && <span className="text-xs text-muted-foreground tabular-nums">{dataCurta(entrada.ultimoContato)}</span>}
           </div>
-          <span className={`mt-1 block truncate text-2xl leading-none font-semibold tracking-tight ${entrada.ultimoContato ? "" : "text-muted-foreground/80"}`}>
+          <span className={`mt-1 block truncate text-2xl leading-none titulo ${entrada.ultimoContato ? "" : "text-muted-foreground/80"}`}>
             {entrada.ultimoContato ? dataRelativa(entrada.ultimoContato) : "sem registro"}
           </span>
         </div>

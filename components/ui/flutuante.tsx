@@ -149,7 +149,7 @@ function Flutuante({
           // o Radix tira os cliques do resto da página enquanto uma janela está aberta (pointer-events: none no body)
           style={{ position: "fixed", pointerEvents: "auto" }}
           className={cn(
-            "z-[60] overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg outline-none data-[lado=bottom]:origin-top data-[lado=top]:origin-bottom",
+            "z-[60] overflow-y-auto overscroll-contain rounded-xl border border-borda-cartao bg-popover p-1 text-popover-foreground shadow-lg outline-none data-[lado=bottom]:origin-top data-[lado=top]:origin-bottom",
             className,
           )}
           onMouseDown={(e) => e.preventDefault()}

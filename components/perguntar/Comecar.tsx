@@ -51,7 +51,7 @@ export function ComecarConversa({ c, tarefas, categorias, aoAlternarTarefa, aoSu
         <AvatarCopilot className="size-12 shadow-lg ring-8 ring-primary/10 [&_svg]:size-5" />
       </motion.div>
       <motion.h2 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.3 }}
-        className="mt-3 text-[22px] leading-tight font-semibold tracking-[-0.02em]">
+        className="mt-3 text-[22px] leading-tight titulo">
         Converse com o Copilot sobre o seu trabalho
       </motion.h2>
       <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14, duration: 0.3 }}

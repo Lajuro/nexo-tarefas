@@ -213,7 +213,7 @@ function AbaHoje() {
       </Bloco>
 
       <Bloco titulo="Topo da tela" ajuda="O que orienta o dia, acima de tudo.">
-        <div className="flex flex-col gap-1">{(["proxima", "agente", "reunioes"] as const).map(fixo)}</div>
+        <div className="flex flex-col gap-1">{(["horizonte", "proxima", "agente", "reunioes"] as const).map(fixo)}</div>
       </Bloco>
 
       <Bloco titulo="Coluna principal" ajuda="No automático, o que pede atenção vem primeiro; com tudo em dia, o foco sobe.">
@@ -352,12 +352,12 @@ export function Personalizar() {
             e.preventDefault();
             (e.currentTarget as HTMLElement).focus();
           }}
-          className="fixed inset-y-0 right-0 z-40 flex w-[384px] max-w-[calc(100vw-3rem)] flex-col border-l bg-popover text-popover-foreground shadow-2xl outline-none duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-8 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-right-8"
+          className="fixed inset-y-2 right-2 z-40 flex w-[376px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-[calc(var(--radius)+6px)] border border-borda-cartao bg-popover text-popover-foreground shadow-xl outline-none duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-8 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-right-8"
         >
           <header className="flex shrink-0 flex-col gap-3 border-b px-4 pt-3.5 pb-3">
             <div className="flex items-start gap-2 pr-8">
               <div className="min-w-0 flex-1">
-                <DialogPrimitive.Title className="text-[15px] leading-tight font-semibold tracking-tight">Personalizar</DialogPrimitive.Title>
+                <DialogPrimitive.Title className="text-[15px] leading-tight titulo">Personalizar</DialogPrimitive.Title>
                 <DialogPrimitive.Description className="mt-0.5 text-xs text-muted-foreground">Mexa à vontade: tudo muda na hora e fica só neste navegador.</DialogPrimitive.Description>
               </div>
             </div>

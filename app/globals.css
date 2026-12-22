@@ -1,7 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* "Escuro" é o tema escuro, um pedaço da tela com .tema-escuro (a miniatura de um tema, o céu da noite na tela Hoje) e,
+   com a mesa em tinta, a barra lateral e o rodapé, que são escuros mesmo no tema claro (4.0). O :where deixa o peso
+   da regra igual ao de sempre. */
+@custom-variant dark (&:is(.dark *, .tema-escuro *, :where(html[data-lateral="tinta"] [data-mesa] *)):not(:where(.tema-claro *)));
 
 /* ------------------------------------------------------------------
    Tokens do tema. Tudo que é cor passa por aqui: nunca escreva um
@@ -11,19 +14,26 @@
 /* Os tokens são declarados no <html> e também em .tema-claro / .tema-escuro: qualquer elemento com uma dessas
    classes recalcula as cores com as variáveis dele (--matiz, --croma, --neutro, --tinta). É assim que as
    miniaturas dos temas prontos mostram as cores de verdade (components/shell/Aparencia.tsx). */
+:root {
+  --radius: 0.75rem;
+  /* Cor de destaque escolhida pelo usuário (lib/aparencia.ts muda estas duas). */
+  --matiz: 205;
+  --croma: 0.44;
+  /* Tom dos neutros (fundos, bordas, texto): matiz e quanto de cor eles levam. Ver [data-neutros] abaixo. */
+  --neutro: 215;
+  --tinta: 1.25;
+  /* Letras (4.0): a dos títulos e números, a largura dela e a do texto. Ver html[data-fonte]. */
+  --letra-titulo: var(--letra-mona), var(--letra-texto);
+  --letra-texto: var(--letra-figtree), "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --largura-titulo: 112%;
+}
+
 :root,
 .tema-claro {
-  --radius: 0.625rem;
-  /* Cor de destaque escolhida pelo usuário (lib/aparencia.ts muda estas duas). */
-  --matiz: 275;
-  --croma: 1;
-  /* Tom dos neutros (fundos, bordas, texto): matiz e quanto de cor eles levam. Ver [data-neutros] abaixo. */
-  --neutro: 265;
-  --tinta: 1;
 
   /* Três níveis de superfície (3.39): a tela (--background) é mais funda que o cartão (--card), e o que fica
      dentro do cartão usa --muted. Antes a tela era quase branca e o cartão só se separava pela borda. */
-  --background: oklch(0.968 calc(0.006 * var(--tinta)) var(--neutro));
+  --background: oklch(0.972 calc(0.0055 * var(--tinta)) var(--neutro));
   --foreground: oklch(0.21 calc(0.02 * var(--tinta)) var(--neutro));
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.21 calc(0.02 * var(--tinta)) var(--neutro));
@@ -44,11 +54,14 @@
   --accent: oklch(0.948 calc(0.014 * var(--croma)) var(--matiz));
   --accent-foreground: oklch(0.25 calc(0.03 * var(--croma)) var(--matiz));
   --destructive: oklch(0.5 0.2 25);
-  --border: oklch(0.918 calc(0.008 * var(--tinta)) var(--neutro));
-  --input: oklch(0.875 calc(0.01 * var(--tinta)) var(--neutro));
+  --border: oklch(0.915 calc(0.009 * var(--tinta)) var(--neutro));
+  --input: oklch(0.872 calc(0.01 * var(--tinta)) var(--neutro));
   --ring: oklch(0.51 calc(0.215 * var(--croma)) var(--matiz));
 
-  --sidebar: oklch(0.955 calc(0.008 * var(--tinta)) var(--neutro));
+  /* A mesa (4.0): o que fica em volta da folha (barra lateral e rodapé). --mesa é a cor dela; o estilo "tinta" a
+     troca pela cor de destaque quase preta, ver html[data-lateral] mais abaixo. */
+  --mesa: var(--sidebar);
+  --sidebar: oklch(0.945 calc(0.01 * var(--tinta)) var(--neutro));
   --sidebar-foreground: oklch(0.36 calc(0.02 * var(--tinta)) var(--neutro));
   --sidebar-accent: oklch(0.925 calc(0.014 * var(--croma)) var(--matiz));
   --sidebar-border: oklch(0.9 calc(0.01 * var(--tinta)) var(--neutro));
@@ -67,41 +80,47 @@
   --st-cancelada: oklch(0.5 calc(0.01 * var(--tinta)) var(--neutro));
 
   --marca-texto: oklch(0.9 0.16 95);
-  --sombra-cor: 250 30% 20%;
+  --sombra-cor: 200 45% 14%;
   /* Sombra do cartão (utilitário `elevado`): curta e nítida embaixo, larga e fraca em volta. */
-  --sombra-cartao: 0 1px 2px hsl(var(--sombra-cor) / 0.05), 0 3px 10px -2px hsl(var(--sombra-cor) / 0.07);
-  --sombra-cartao-alta: 0 1px 2px hsl(var(--sombra-cor) / 0.06), 0 8px 22px -6px hsl(var(--sombra-cor) / 0.14);
+  --sombra-cartao: 0 1px 1px hsl(var(--sombra-cor) / 0.035), 0 2px 4px -1px hsl(var(--sombra-cor) / 0.04), 0 8px 20px -10px hsl(var(--sombra-cor) / 0.1);
+  --sombra-cartao-alta: 0 1px 1px hsl(var(--sombra-cor) / 0.04), 0 4px 10px -3px hsl(var(--sombra-cor) / 0.08), 0 18px 36px -14px hsl(var(--sombra-cor) / 0.2);
+  /* A borda do cartão: mais leve que a de um campo, porque a sombra já separa. */
+  --borda-cartao: oklch(0.9 calc(0.012 * var(--tinta)) var(--neutro) / 0.75);
+  /* O botão principal: um fio de luz em cima e a sombra da própria cor embaixo. */
+  --sombra-botao: inset 0 1px 0 oklch(1 0 0 / 0.18), 0 1px 2px hsl(var(--sombra-cor) / 0.2), 0 6px 14px -6px color-mix(in oklch, var(--primary-solido) 60%, transparent);
   /* O tingido do bloco de destaque (utilitário `superficie-destaque`), no ponto mais forte. */
   --tinta-destaque: color-mix(in oklch, var(--primary) 8%, transparent);
   color-scheme: light;
 }
 
 .dark,
-.tema-escuro {
-  --background: oklch(0.148 calc(0.012 * var(--tinta)) var(--neutro));
+.tema-escuro,
+html[data-lateral="tinta"] [data-mesa] {
+  --background: oklch(0.188 calc(0.013 * var(--tinta)) var(--neutro));
   --foreground: oklch(0.945 calc(0.006 * var(--tinta)) var(--neutro));
-  --card: oklch(0.205 calc(0.015 * var(--tinta)) var(--neutro));
+  --card: oklch(0.235 calc(0.015 * var(--tinta)) var(--neutro));
   --card-foreground: oklch(0.945 calc(0.006 * var(--tinta)) var(--neutro));
-  --popover: oklch(0.228 calc(0.016 * var(--tinta)) var(--neutro));
+  --popover: oklch(0.26 calc(0.017 * var(--tinta)) var(--neutro));
   --popover-foreground: oklch(0.945 calc(0.006 * var(--tinta)) var(--neutro));
   --primary: oklch(0.63 calc(0.2 * var(--croma)) var(--matiz));
   --primary-foreground: oklch(0.99 0.005 var(--matiz));
   --primary-solido: oklch(0.52 calc(0.2 * var(--croma)) var(--matiz));
   --primary-texto: color-mix(in oklch, var(--primary) 68%, var(--foreground));
-  --secondary: oklch(0.255 calc(0.016 * var(--tinta)) var(--neutro));
+  --secondary: oklch(0.29 calc(0.017 * var(--tinta)) var(--neutro));
   --secondary-foreground: oklch(0.93 calc(0.006 * var(--tinta)) var(--neutro));
-  --muted: oklch(0.245 calc(0.015 * var(--tinta)) var(--neutro));
-  --muted-foreground: oklch(0.69 calc(0.02 * var(--tinta)) var(--neutro));
-  --accent: oklch(0.262 calc(0.026 * var(--croma)) var(--matiz));
+  --muted: oklch(0.278 calc(0.016 * var(--tinta)) var(--neutro));
+  --muted-foreground: oklch(0.73 calc(0.02 * var(--tinta)) var(--neutro));
+  --accent: oklch(0.298 calc(0.03 * var(--croma)) var(--matiz));
   --accent-foreground: oklch(0.96 calc(0.006 * var(--tinta)) var(--neutro));
-  --destructive: oklch(0.66 0.2 22);
+  --destructive: oklch(0.7 0.185 22);
   --border: oklch(1 0 0 / 0.09);
   --input: oklch(1 0 0 / 0.14);
   --ring: oklch(0.66 calc(0.19 * var(--croma)) var(--matiz));
 
-  --sidebar: oklch(0.128 calc(0.012 * var(--tinta)) var(--neutro));
+  --mesa: var(--sidebar);
+  --sidebar: oklch(0.13 calc(0.012 * var(--tinta)) var(--neutro));
   --sidebar-foreground: oklch(0.76 calc(0.015 * var(--tinta)) var(--neutro));
-  --sidebar-accent: oklch(0.235 calc(0.024 * var(--croma)) var(--matiz));
+  --sidebar-accent: oklch(0.24 calc(0.024 * var(--croma)) var(--matiz));
   --sidebar-border: oklch(1 0 0 / 0.07);
 
   --sucesso: oklch(0.74 0.16 152);
@@ -122,12 +141,53 @@
   --sombra-cartao-alta: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 1px 2px oklch(0 0 0 / 0.35), 0 10px 26px -6px oklch(0 0 0 / 0.45);
   /* No escuro o tingido não pode clarear o cartão (o texto colorido perderia contraste): quase a mesma
      luminosidade do cartão, só com a cor de destaque. */
-  --tinta-destaque: oklch(0.218 calc(0.05 * var(--croma)) var(--matiz));
+  --tinta-destaque: oklch(0.262 calc(0.07 * var(--croma)) var(--matiz));
+  --borda-cartao: oklch(1 0 0 / 0.075);
+  --sombra-botao: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 1px 2px oklch(0 0 0 / 0.4), 0 6px 16px -6px color-mix(in oklch, var(--primary-solido) 55%, transparent);
   color-scheme: dark;
+}
+
+/* Mesa em tinta (4.0): a barra lateral e o rodapé são a cor de destaque quase preta, nos dois temas, e a tela é uma
+   folha pousada em cima. O matiz anda um pouco para o azul, que é o que faz a tinta parecer funda em vez de suja. */
+html[data-lateral="tinta"] {
+  --mesa: oklch(0.262 calc(0.082 * var(--croma)) calc(var(--matiz) + 14));
+}
+html.dark[data-lateral="tinta"] {
+  --mesa: oklch(0.132 calc(0.05 * var(--croma)) calc(var(--matiz) + 14));
+}
+html[data-lateral="tinta"] [data-mesa] {
+  --mesa: inherit;
+  --sidebar: oklch(0.262 calc(0.082 * var(--croma)) calc(var(--matiz) + 14));
+  --sidebar-foreground: oklch(0.86 calc(0.02 * var(--croma)) var(--matiz));
+  --muted-foreground: oklch(0.755 calc(0.035 * var(--croma)) var(--matiz));
+  --sidebar-accent: oklch(0.345 calc(0.1 * var(--croma)) calc(var(--matiz) + 10));
+  --sidebar-border: oklch(1 0 0 / 0.11);
+  --card: oklch(0.305 calc(0.085 * var(--croma)) calc(var(--matiz) + 12));
+  --background: oklch(0.225 calc(0.07 * var(--croma)) calc(var(--matiz) + 14));
+  --muted: oklch(0.345 calc(0.08 * var(--croma)) calc(var(--matiz) + 12));
+  --accent: oklch(0.345 calc(0.1 * var(--croma)) calc(var(--matiz) + 10));
+  --primary: oklch(0.8 calc(0.17 * var(--croma)) var(--matiz));
+  --primary-solido: oklch(0.55 calc(0.2 * var(--croma)) var(--matiz));
+  --destructive: oklch(0.76 0.15 22);
+}
+html.dark[data-lateral="tinta"] [data-mesa] {
+  --sidebar: oklch(0.132 calc(0.05 * var(--croma)) calc(var(--matiz) + 14));
+  --sidebar-foreground: oklch(0.8 calc(0.02 * var(--croma)) var(--matiz));
+  --muted-foreground: oklch(0.69 calc(0.03 * var(--croma)) var(--matiz));
+  --sidebar-accent: oklch(0.232 calc(0.07 * var(--croma)) calc(var(--matiz) + 10));
+  --sidebar-border: oklch(1 0 0 / 0.075);
+  --card: oklch(0.182 calc(0.055 * var(--croma)) calc(var(--matiz) + 12));
+  --background: oklch(0.105 calc(0.04 * var(--croma)) calc(var(--matiz) + 14));
+  --muted: oklch(0.235 calc(0.05 * var(--croma)) calc(var(--matiz) + 12));
+  --accent: oklch(0.232 calc(0.07 * var(--croma)) calc(var(--matiz) + 10));
 }
 
 /* Tons neutros (aparencia.neutros). Só o matiz e a saturação mudam: a luminosidade de cada token fica igual,
    então o contraste do texto não depende desta escolha. Vem depois dos tokens para valer também nas miniaturas. */
+[data-neutros="mar"] {
+  --neutro: 215;
+  --tinta: 1.25;
+}
 [data-neutros="frio"] {
   --neutro: 265;
   --tinta: 1;
@@ -148,8 +208,8 @@
    então o contraste só aumenta. */
 .dark[data-escuro="profundo"],
 .tema-escuro[data-escuro="profundo"] {
-  --background: oklch(0.105 calc(0.01 * var(--tinta)) var(--neutro));
-  --card: oklch(0.15 calc(0.012 * var(--tinta)) var(--neutro));
+  --background: oklch(0.118 calc(0.01 * var(--tinta)) var(--neutro));
+  --card: oklch(0.155 calc(0.012 * var(--tinta)) var(--neutro));
   --popover: oklch(0.178 calc(0.014 * var(--tinta)) var(--neutro));
   --secondary: oklch(0.205 calc(0.014 * var(--tinta)) var(--neutro));
   --muted: oklch(0.192 calc(0.013 * var(--tinta)) var(--neutro));
@@ -160,7 +220,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--letra-texto);
+  --font-titulo: var(--letra-titulo);
   --font-mono: var(--font-geist-mono), "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --color-background: var(--background);
@@ -197,6 +258,8 @@
   --color-st-concluida: var(--st-concluida);
   --color-st-cancelada: var(--st-cancelada);
   --color-marca-texto: var(--marca-texto);
+  --color-mesa: var(--mesa);
+  --color-borda-cartao: var(--borda-cartao);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -204,11 +267,12 @@
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
 
+  --shadow-botao: var(--sombra-botao);
   --shadow-xs: 0 1px 2px hsl(var(--sombra-cor) / 0.05);
   --shadow-sm: 0 1px 2px hsl(var(--sombra-cor) / 0.06), 0 1px 3px hsl(var(--sombra-cor) / 0.05);
   --shadow-md: 0 2px 4px hsl(var(--sombra-cor) / 0.05), 0 6px 16px hsl(var(--sombra-cor) / 0.08);
-  --shadow-lg: 0 4px 8px hsl(var(--sombra-cor) / 0.06), 0 16px 40px hsl(var(--sombra-cor) / 0.14);
-  --shadow-xl: 0 8px 16px hsl(var(--sombra-cor) / 0.08), 0 32px 80px hsl(var(--sombra-cor) / 0.22);
+  --shadow-lg: 0 2px 6px hsl(var(--sombra-cor) / 0.06), 0 18px 44px -8px hsl(var(--sombra-cor) / 0.22);
+  --shadow-xl: 0 6px 16px hsl(var(--sombra-cor) / 0.08), 0 40px 90px -16px hsl(var(--sombra-cor) / 0.38);
 
   --animate-recolher-abrir: recolher-abrir 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-recolher-fechar: recolher-fechar 0.18s cubic-bezier(0.22, 1, 0.36, 1);
@@ -242,7 +306,6 @@
   }
   body {
     @apply bg-background text-foreground font-sans text-sm antialiased;
-    font-feature-settings: "ss01", "cv11";
     overflow: hidden;
   }
   ::selection {
@@ -288,11 +351,20 @@
 /* ------------------------------------------------------------------
    Aparência escolhida pelo usuário (lib/aparencia.ts põe os atributos no <html>).
    ------------------------------------------------------------------ */
+html[data-fonte="geist"] {
+  --letra-texto: var(--font-geist-sans), "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --letra-titulo: var(--letra-texto);
+  --largura-titulo: 100%;
+}
 html[data-fonte="sistema"] {
-  --font-geist-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --letra-texto: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --letra-titulo: "Segoe UI Variable Display", var(--letra-texto);
+  --largura-titulo: 100%;
 }
 html[data-fonte="serifada"] {
-  --font-geist-sans: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --letra-texto: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --letra-titulo: var(--letra-texto);
+  --largura-titulo: 100%;
 }
 /* "Nenhum": nada anima, nem em CSS. O motion recebe a mesma ordem em components/Raiz.tsx. */
 html[data-movimento="nenhum"] *,
@@ -304,18 +376,33 @@ html[data-movimento="nenhum"] *::after {
   scroll-behavior: auto !important;
 }
 
-/* Barra lateral: três estilos. A cor base continua vindo dos tokens --sidebar*. */
-html[data-lateral="vidro"] [data-slot="lateral"] {
+/* Os outros estilos da mesa. "Tinta" (o padrão) está junto dos tokens; "solida" é a mesa clara, sem nada. */
+html[data-lateral="vidro"] [data-slot="app"] {
   background:
-    radial-gradient(120% 60% at 0% 0%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 60%),
-    radial-gradient(90% 50% at 100% 100%, color-mix(in oklch, var(--primary) 9%, transparent), transparent 65%),
-    var(--sidebar);
+    radial-gradient(60vw 70vh at 0% 0%, color-mix(in oklch, var(--primary) 20%, transparent), transparent 65%),
+    radial-gradient(50vw 60vh at 0% 100%, color-mix(in oklch, var(--primary) 12%, transparent), transparent 65%),
+    var(--mesa);
 }
-html[data-lateral="colorida"] [data-slot="lateral"] {
-  --sidebar: color-mix(in oklch, var(--primary) 9%, var(--background));
-  --sidebar-accent: color-mix(in oklch, var(--primary) 17%, var(--background));
-  --sidebar-border: color-mix(in oklch, var(--primary) 16%, var(--border));
-  background: linear-gradient(180deg, color-mix(in oklch, var(--primary) 13%, var(--background)), var(--sidebar) 45%);
+html[data-lateral="colorida"] {
+  --mesa: color-mix(in oklch, var(--primary) 13%, var(--background));
+}
+html[data-lateral="colorida"] [data-mesa] {
+  --sidebar: color-mix(in oklch, var(--primary) 13%, var(--background));
+  --sidebar-accent: color-mix(in oklch, var(--primary) 24%, var(--background));
+  --sidebar-border: color-mix(in oklch, var(--primary) 18%, var(--border));
+}
+
+/* A folha (4.0): a tela inteira é uma folha de canto redondo pousada na mesa. Quem tem borda é a mesa clara; na
+   tinta, o contraste já desenha o canto. */
+[data-slot="folha"] {
+  border-radius: calc(var(--radius) + 6px);
+  box-shadow: 0 0 0 1px var(--border), 0 12px 32px -18px hsl(var(--sombra-cor) / 0.35);
+}
+html[data-lateral="tinta"] [data-slot="folha"] {
+  box-shadow: 0 0 0 1px oklch(0 0 0 / 0.12), 0 20px 50px -20px oklch(0 0 0 / 0.55);
+}
+html.dark [data-slot="folha"] {
+  box-shadow: 0 0 0 1px oklch(1 0 0 / 0.07), 0 20px 50px -20px oklch(0 0 0 / 0.7);
 }
 
 /* ------------------------------------------------------------------
@@ -928,6 +1015,148 @@ html[data-vt="perfil"]::view-transition-new(root) {
   animation-delay: 135ms;
 }
 
+/* ---------- Horizonte do dia (4.0) ----------
+   As cores do céu de cada hora, do alto até o horizonte. O céu não segue a cor de destaque (céu é céu), mas de dia
+   os morros sim: são a cor escolhida vista de longe, na névoa, o de trás mais claro que o da frente. */
+[data-ceu] {
+  --estrelas: 0;
+  --morro-longe: oklch(0.87 calc(0.105 * var(--croma)) var(--matiz));
+  --morro-meio: oklch(0.775 calc(0.15 * var(--croma)) calc(var(--matiz) + 6));
+}
+[data-ceu="madrugada"] {
+  --morro-longe: oklch(0.38 0.065 248);
+  --morro-meio: oklch(0.29 0.055 258);
+  --ceu-1: oklch(0.22 0.055 268);
+  --ceu-2: oklch(0.31 0.068 258);
+  --ceu-3: oklch(0.45 0.075 238);
+  --astro: oklch(0.95 0.02 235);
+  --brilho: oklch(0.82 0.06 235 / 0.4);
+  --estrelas: 0.95;
+}
+[data-ceu="alvorada"] {
+  --morro-longe: oklch(0.6 0.095 22);
+  --morro-meio: oklch(0.42 0.075 330);
+  --ceu-1: oklch(0.31 0.07 268);
+  --ceu-2: oklch(0.43 0.095 300);
+  --ceu-3: oklch(0.74 0.12 45);
+  --astro: oklch(0.92 0.1 78);
+  --brilho: oklch(0.82 0.13 58 / 0.42);
+  --estrelas: 0.35;
+}
+[data-ceu="manha"] {
+  --ceu-1: oklch(0.9 0.05 226);
+  --ceu-2: oklch(0.945 0.03 212);
+  --ceu-3: oklch(0.965 0.045 88);
+  --astro: oklch(0.88 0.14 88);
+  --brilho: oklch(0.93 0.12 92 / 0.75);
+}
+[data-ceu="tarde"] {
+  --ceu-1: oklch(0.855 0.072 236);
+  --ceu-2: oklch(0.915 0.046 226);
+  --ceu-3: oklch(0.965 0.022 200);
+  --astro: oklch(0.97 0.07 95);
+  --brilho: oklch(0.985 0.05 95 / 0.8);
+}
+[data-ceu="entardecer"] {
+  --morro-longe: oklch(0.765 0.095 28);
+  --morro-meio: oklch(0.635 0.085 356);
+  --ceu-1: oklch(0.845 0.055 285);
+  --ceu-2: oklch(0.885 0.068 35);
+  --ceu-3: oklch(0.89 0.105 68);
+  --astro: oklch(0.76 0.17 46);
+  --brilho: oklch(0.86 0.15 58 / 0.7);
+}
+[data-ceu="noite"] {
+  --morro-longe: oklch(0.37 0.08 298);
+  --morro-meio: oklch(0.275 0.065 285);
+  --ceu-1: oklch(0.21 0.05 272);
+  --ceu-2: oklch(0.29 0.07 282);
+  --ceu-3: oklch(0.44 0.09 305);
+  --astro: oklch(0.95 0.03 95);
+  --brilho: oklch(0.85 0.06 300 / 0.4);
+  --estrelas: 0.9;
+}
+/* No tema escuro o céu desce uns tons: continua sendo o da hora, sem acender a tela inteira. */
+.dark [data-ceu] {
+  --morro-longe: oklch(0.375 calc(0.09 * var(--croma)) calc(var(--matiz) + 6));
+  --morro-meio: oklch(0.275 calc(0.075 * var(--croma)) calc(var(--matiz) + 10));
+}
+.dark [data-ceu="madrugada"] {
+  --morro-longe: oklch(0.265 0.05 250);
+  --morro-meio: oklch(0.21 0.04 258);
+  --ceu-1: oklch(0.135 0.035 268);
+  --ceu-2: oklch(0.2 0.05 258);
+  --ceu-3: oklch(0.32 0.06 238);
+}
+.dark [data-ceu="alvorada"] {
+  --morro-longe: oklch(0.4 0.085 18);
+  --morro-meio: oklch(0.275 0.06 325);
+  --ceu-1: oklch(0.18 0.05 268);
+  --ceu-2: oklch(0.29 0.075 300);
+  --ceu-3: oklch(0.52 0.11 42);
+}
+.dark [data-ceu="manha"] {
+  --ceu-1: oklch(0.24 0.05 236);
+  --ceu-2: oklch(0.32 0.055 222);
+  --ceu-3: oklch(0.47 0.055 200);
+  --astro: oklch(0.9 0.12 88);
+  --brilho: oklch(0.84 0.12 88 / 0.45);
+}
+.dark [data-ceu="tarde"] {
+  --ceu-1: oklch(0.235 0.06 246);
+  --ceu-2: oklch(0.315 0.065 236);
+  --ceu-3: oklch(0.46 0.06 220);
+  --astro: oklch(0.92 0.09 92);
+  --brilho: oklch(0.85 0.09 92 / 0.42);
+}
+.dark [data-ceu="entardecer"] {
+  --morro-longe: oklch(0.4 0.085 22);
+  --morro-meio: oklch(0.275 0.06 345);
+  --ceu-1: oklch(0.21 0.055 285);
+  --ceu-2: oklch(0.32 0.085 10);
+  --ceu-3: oklch(0.52 0.115 48);
+}
+.dark [data-ceu="noite"] {
+  --morro-longe: oklch(0.26 0.06 298);
+  --morro-meio: oklch(0.21 0.045 285);
+  --ceu-1: oklch(0.13 0.035 272);
+  --ceu-2: oklch(0.195 0.05 282);
+  --ceu-3: oklch(0.32 0.075 305);
+}
+.ceu {
+  background: linear-gradient(to bottom in oklab, var(--ceu-1), var(--ceu-2) 52%, var(--ceu-3) 82%);
+}
+.ceu-brilho {
+  background: radial-gradient(320px 84px at var(--no-astro), var(--brilho), transparent), radial-gradient(circle at var(--no-astro), var(--brilho), transparent 46px);
+}
+/* O texto calmo por cima do céu precisa de mais peso que sobre a tela: o fundo muda de cor o dia todo. */
+[data-slot="barra-superior"][data-ceu],
+[data-slot="horizonte"] ~ [data-slot="cabecalho-texto"] {
+  --muted-foreground: oklch(0.37 0.03 var(--neutro));
+}
+:is(.dark, .tema-escuro)[data-slot="barra-superior"][data-ceu],
+.dark [data-slot="barra-superior"][data-ceu],
+[data-slot="horizonte"] ~ .tema-escuro[data-slot="cabecalho-texto"],
+.dark [data-slot="horizonte"] ~ [data-slot="cabecalho-texto"] {
+  --muted-foreground: oklch(0.9 0.018 var(--neutro));
+}
+.ceu-astro {
+  fill: var(--astro);
+  transition: fill 1.6s;
+}
+.ceu-estrelas {
+  opacity: var(--estrelas);
+  transition: opacity 1.6s;
+}
+.morro-longe {
+  fill: var(--morro-longe);
+  transition: fill 1.6s;
+}
+.morro-meio {
+  fill: var(--morro-meio);
+  transition: fill 1.6s;
+}
+
 /* O cabeçalho da tela ganha uma sombra assim que o conteúdo rola por baixo dele. */
 @supports (animation-timeline: scroll()) and (timeline-scope: --a) {
   [data-slot="pagina"] {
@@ -946,7 +1175,7 @@ html[data-vt="perfil"]::view-transition-new(root) {
 }
 @keyframes nexo-sombra-rolagem {
   to {
-    box-shadow: 0 10px 18px -16px oklch(0 0 0 / 0.5);
+    box-shadow: 0 1px 0 var(--border), 0 12px 20px -18px oklch(0 0 0 / 0.45);
   }
 }
 
@@ -959,6 +1188,13 @@ html[data-vt="perfil"]::view-transition-new(root) {
   initial-value: 0px;
 }
 @supports (animation-timeline: scroll()) {
+  /* O topo de uma janela esmaece assim que o conteúdo rola por baixo do título (4.0: a linha dali saiu). */
+  .esmaece-topo-y {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--nexo-esmaece));
+    animation: nexo-esmaece-topo linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0 24px;
+  }
   .esmaece-fim-y {
     mask-image: linear-gradient(to bottom, #000 calc(100% - var(--nexo-esmaece)), transparent);
     animation: nexo-esmaece linear both;
@@ -968,6 +1204,14 @@ html[data-vt="perfil"]::view-transition-new(root) {
     mask-image: linear-gradient(to right, #000 calc(100% - var(--nexo-esmaece)), transparent);
     animation: nexo-esmaece linear both;
     animation-timeline: scroll(self inline);
+  }
+}
+@keyframes nexo-esmaece-topo {
+  from {
+    --nexo-esmaece: 0px;
+  }
+  to {
+    --nexo-esmaece: 1.25rem;
   }
 }
 @keyframes nexo-esmaece {
@@ -1164,6 +1408,7 @@ body:has([data-slot="lateral"][data-arrastando]) {
    Tailwind, para o anel de foco e de seleção (ring-*) continuar aparecendo junto; lib/utils.ts põe os dois no
    grupo de sombra do tailwind-merge. */
 @utility elevado {
+  border-color: var(--borda-cartao);
   --tw-shadow: var(--sombra-cartao);
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
@@ -1304,9 +1549,20 @@ html[data-movimento="sutil"] [data-enche] {
 }
 
 @utility numero-grande {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-family: var(--letra-titulo);
+  font-stretch: var(--largura-titulo);
+  /* Número sozinho no bloco não alinha com ninguém, e o zero tabular da letra é cortado. Por isso, proporcional. */
+  font-variant-numeric: lining-nums proportional-nums !important;
+  font-weight: 620;
   letter-spacing: -0.035em;
+}
+
+/* A letra dos títulos (4.0): Mona Sans um pouco mais larga que o normal. O tamanho fica com quem usa. */
+@utility titulo {
+  font-family: var(--letra-titulo);
+  font-stretch: var(--largura-titulo);
+  font-weight: 640;
+  letter-spacing: -0.022em;
 }
 
 @utility texto-pre {

@@ -27,7 +27,7 @@ export function NivelLateral({ recolhida }: { recolhida: boolean }) {
     return (
       <Dica texto={dica} side="right">
         <Link href="/conquistas" data-slot="nivel-lateral" aria-label="Conquistas"
-          className="mx-auto mb-1 inline-flex rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35">
+          className="mx-auto mb-1 flex w-fit rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35">
           {anel}
         </Link>
       </Dica>
@@ -35,7 +35,7 @@ export function NivelLateral({ recolhida }: { recolhida: boolean }) {
   return (
     <Dica texto={dica} side="right">
       <Link href="/conquistas" data-slot="nivel-lateral"
-        className="group/nivel @container/nivel mx-2.5 mb-2 flex items-center gap-2.5 rounded-lg border border-sidebar-border bg-background/50 px-2.5 py-2 transition-colors outline-none sem-selecao hover:border-primary/40 hover:bg-sidebar-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/35">
+        className="group/nivel @container/nivel mx-2.5 mb-2 flex items-center gap-2.5 rounded-xl border border-sidebar-border bg-background/45 px-3 py-2.5 transition-colors outline-none sem-selecao hover:border-primary/40 hover:bg-sidebar-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/35">
         {anel}
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">

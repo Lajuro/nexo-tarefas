@@ -36,7 +36,7 @@ function Checkbox({
       }}
       className={cn(
         "peer relative inline-flex size-[18px] shrink-0 items-center after:absolute after:-inset-1 after:content-[''] justify-center border border-input bg-card shadow-xs transition-[background-color,border-color,box-shadow,transform] duration-150 outline-none hover:border-primary/70 focus-visible:ring-[3px] focus-visible:ring-ring/35 active:scale-90 disabled:pointer-events-none disabled:opacity-50 data-[state=checked]:border-primary-solido data-[state=checked]:bg-primary-solido data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary-solido data-[state=indeterminate]:bg-primary-solido data-[state=indeterminate]:text-primary-foreground dark:data-[state=unchecked]:bg-input/20",
-        redondo ? "rounded-full" : "rounded-[5px]",
+        redondo ? "rounded-full" : "rounded-[6px]",
         className,
       )}
       {...props}
@@ -68,7 +68,7 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent bg-input shadow-xs transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35 disabled:opacity-50 data-[state=checked]:bg-primary dark:data-[state=unchecked]:bg-input/60",
+        "peer inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent bg-input shadow-[inset_0_1px_2px_hsl(var(--sombra-cor)/0.12)] transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35 disabled:opacity-50 data-[state=checked]:bg-primary dark:data-[state=unchecked]:bg-input/60",
         className,
       )}
       {...props}
@@ -148,7 +148,7 @@ function Segmentado<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       data-slot="segmentado"
-      className={cn("inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5 sem-selecao", className)}
+      className={cn("inline-flex items-center gap-0.5 rounded-full bg-muted p-[3px] shadow-[inset_0_1px_2px_hsl(var(--sombra-cor)/0.06)] sem-selecao", className)}
     >
       {opcoes.map((o) => {
         const ativo = o.valor === valor;
@@ -162,15 +162,15 @@ function Segmentado<T extends string>({
             data-ativo={ativo || undefined}
             onClick={() => aoMudar(o.valor)}
             className={cn(
-              "relative inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35 [&_svg]:size-3.5",
-              tamanho === "sm" ? "h-6 text-xs" : "h-7 text-[13px]",
+              "relative inline-flex items-center justify-center gap-1.5 rounded-full px-3 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35 [&_svg]:size-3.5",
+              tamanho === "sm" ? "h-[22px] text-xs" : "h-[26px] text-[13px]",
               ativo ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {ativo && (
               <motion.span
                 layoutId={`seg-${id}`}
-                className="absolute inset-0 rounded-md bg-card shadow-sm ring-1 ring-border dark:bg-accent"
+                className="absolute inset-0 rounded-full bg-card shadow-sm ring-1 ring-borda-cartao dark:bg-accent"
                 transition={{ type: "spring", stiffness: 520, damping: 38 }}
               />
             )}
