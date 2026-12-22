@@ -296,12 +296,24 @@ teste("avisos: bloco que começa, que está acabando, jornada cumprida e pausa q
   assert.match(a[0].titulo, /Chamados termina às 10:00/);
   assert.match(a[0].detalhe, /Depois: Projeto, às 10:00/);
   a = em("10:00");
-  assert.deepEqual(a.map((x) => x.tipo), ["comeca"]);
-  assert.match(a[0].titulo, /^Agora: Projeto/);
-  assert.match(a[0].detalhe, /Até as 12:00 \(2h\)/);
+  // o que terminou sem resposta pergunta como foi e já diz o que começa: um aviso, não dois (4.2)
+  assert.deepEqual(a.map((x) => x.tipo), ["fim"]);
+  assert.match(a[0].titulo, /^Terminou: Chamados/);
+  assert.match(a[0].detalhe, /^Agora: Projeto, até as 12:00\./);
+  assert.deepEqual(a[0].junto, [`comeca:${plano[1].id}:10:00`]);
   assert.equal(em("10:02")[0].chave, a[0].chave, "a mesma chave nos minutos seguintes, para não repetir");
   assert.deepEqual(em("10:05"), [], "depois da tolerância o aviso não aparece mais");
-  assert.match(em("12:00")[0].titulo, /^Hora da pausa: Almoço/);
+  // já respondido (feito ou não deu): volta a avisar só o que começa
+  const comResposta = (x) => J.avisosDoMinuto([{ ...plano[0], ...x }, ...plano.slice(1)], J.contarPonto(c, d, SEG, m("10:00")), d, 60, m("10:00"));
+  for (const x of [{ feito: true }, { naoDeu: { em: "x" } }]) {
+    a = comResposta(x);
+    assert.deepEqual(a.map((y) => y.tipo), ["comeca"]);
+    assert.match(a[0].titulo, /^Agora: Projeto/);
+    assert.match(a[0].detalhe, /Até as 12:00 \(2h\)/);
+  }
+  assert.match(em("08:00")[0].titulo, /^Agora: Chamados/);
+  assert.match(em("12:00")[0].detalhe, /^Hora da pausa: Almoço, até as 13:00/);
+  assert.deepEqual(em("13:00"), [], "pausa que termina não pergunta como foi");
   assert.match(em("12:56")[0].detalhe, /o plano de hoje acaba/);
   // jornada cumprida
   a = em("17:00");

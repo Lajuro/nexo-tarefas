@@ -17,7 +17,8 @@
 import Link from "next/link";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { toast as aviso } from "sonner";
-import { ArrowUpRight, ChevronRight, CircleSlash, CornerUpRight, Ellipsis, PencilLine, Plus, Undo2, UserRound } from "lucide-react";
+import { ArrowUpRight, ChevronRight, CircleSlash, CornerUpRight, Ellipsis, MessageSquareReply, PencilLine, Plus, Undo2, UserRound } from "lucide-react";
+import { useCobrar } from "@/components/Esperando";
 import { pedirMoverPasso } from "@/components/MoverEJuntar";
 import { useNexo } from "@/components/Provider";
 import { AvatarPessoa, ItemPasso } from "@/components/comum";
@@ -46,6 +47,7 @@ const curto = (s: string, max = 70) => (s.length > max ? `${s.slice(0, max - 1).
 export function usePassoNoLugar(tarefaId: string, registroId: string, passo: Passo) {
   const { atualizarTarefa, atualizarComVolta, estado } = useNexo();
   const [editando, setEditando] = useState(false);
+  const { cobrar } = useCobrar();
   return {
     travado: !!estado?.somenteLeitura,
     editando,
@@ -66,6 +68,8 @@ export function usePassoNoLugar(tarefaId: string, registroId: string, passo: Pas
       void atualizarComVolta(tarefaId, (t) => comPassoDescartado(t, registroId, passo.id), `Passo descartado: “${curto(passo.texto, 50)}”. Ele fica guardado no registro.`),
     /** Abre a janela de escolher a tarefa para onde o passo vai (3.46). */
     mover: () => pedirMoverPasso(tarefaId, registroId, passo.id),
+    /** Copia a mensagem de cobrança (4.2). Só existe em passo aberto que ficou com outra pessoa. */
+    cobrar: !passo.feito && !passoEhMeu(passo) ? () => void cobrar(tarefaId, { registroId, passoId: passo.id }) : undefined,
   };
 }
 
@@ -187,9 +191,9 @@ export function ResponsavelDoPasso({
 
 /** O "..." do passo, sempre visível (nada só no hover, 3.7). `aoVer` leva ao registro (ou à tarefa) de onde o passo veio. */
 export function MenuDoPasso({
-  texto, aoEditar, aoDescartar, aoMover, aoVer, rotuloVer = "Ver o registro na linha do tempo", disabled, className,
+  texto, aoEditar, aoDescartar, aoMover, aoCobrar, aoVer, rotuloVer = "Ver o registro na linha do tempo", disabled, className,
 }: {
-  texto: string; aoEditar: () => void; aoDescartar: () => void; aoMover?: () => void; aoVer?: () => void; rotuloVer?: string; disabled?: boolean; className?: string;
+  texto: string; aoEditar: () => void; aoDescartar: () => void; aoMover?: () => void; aoCobrar?: () => void; aoVer?: () => void; rotuloVer?: string; disabled?: boolean; className?: string;
 }) {
   return (
     <DropdownMenu>
@@ -203,6 +207,7 @@ export function MenuDoPasso({
         {/* o menu devolve o foco ao botão ao fechar: o campo só abre depois disso, senão perde o foco e fecha */}
         <DropdownMenuItem data-slot="editar-passo" onSelect={() => setTimeout(aoEditar, 80)}><PencilLine /> Editar o texto</DropdownMenuItem>
         {aoVer && <DropdownMenuItem onSelect={aoVer}><ArrowUpRight /> {rotuloVer}</DropdownMenuItem>}
+        {aoCobrar && <DropdownMenuItem data-slot="cobrar-passo" onSelect={aoCobrar}><MessageSquareReply /> Cobrar: copiar a mensagem</DropdownMenuItem>}
         {/* a janela abre depois de o menu fechar e devolver o foco */}
         {aoMover && <DropdownMenuItem data-slot="mover-passo" onSelect={() => setTimeout(aoMover, 80)}><CornerUpRight /> Mover para outra tarefa</DropdownMenuItem>}
         <DropdownMenuSeparator />
@@ -257,6 +262,7 @@ export function PassoDaTarefa({
                 </span>
               )}
             {extra}
+            {aberto && passo.cobradoEm && <span data-slot="cobrado-em">cobrado em {dataCurta(passo.cobradoEm)}</span>}
             {(aberto || passo.prazo) && (
               <SeletorData prazo={aberto}
                 compacto
@@ -272,7 +278,7 @@ export function PassoDaTarefa({
           </>
         }
       />
-      {aberto && <MenuDoPasso texto={passo.texto} aoEditar={p.editar} aoDescartar={p.descartar} aoMover={p.mover} aoVer={aoVer} disabled={p.travado} className="mt-0.5" />}
+      {aberto && <MenuDoPasso texto={passo.texto} aoEditar={p.editar} aoDescartar={p.descartar} aoMover={p.mover} aoCobrar={p.cobrar} aoVer={aoVer} disabled={p.travado} className="mt-0.5" />}
     </div>
   );
 }

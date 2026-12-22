@@ -15,6 +15,7 @@ import { useHoje } from "@/components/useHoje";
 import { Pagina, Vazio } from "@/components/comum";
 import { AjustarPonto, BlocoForm, ConfigurarJornada, DiaPadrao, type PedidoDeBloco } from "@/components/jornada/Formularios";
 import { BancoDeHoras } from "@/components/jornada/BancoDeHoras";
+import { PainelComoFoi } from "@/components/jornada/ComoFoi";
 import { FaixaDaSemana } from "@/components/jornada/FaixaDaSemana";
 import { FolgaPorPeriodo, LancarDias } from "@/components/jornada/LancarDias";
 import { LinhaDoDia } from "@/components/jornada/LinhaDoDia";
@@ -31,6 +32,7 @@ import { Dica, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/p
 import {
   NOME_DO_DIA, blocosDoDia, comBloco, comDiaPadrao, comPlanoProprio, contarPonto, diaDaSemana, diaDe, duracao, emHora, novoBloco, pausaPlanejada, proximoVago, resumoDoPlano, semBloco, semanaDe, somarDiasA,
 } from "@/lib/jornada";
+import { blocosSemResposta } from "@/lib/desfecho";
 import { comPlanoCopiado, diasParaLancar, proximoDiaComExpediente, situacaoDoDia } from "@/lib/lancamentos";
 import { agoraISO, dataReal } from "@/lib/tipos";
 import type { BlocoDaJornada, Tarefa } from "@/lib/tipos";
@@ -87,6 +89,7 @@ function Conteudo() {
   );
   const tarefas = useMemo(() => new Map((dados?.tarefas ?? []).map((t) => [t.id, t])), [dados?.tarefas]);
   const focos = useMemo(() => (ehHoje ? (dados?.tarefas ?? []).filter((t) => t.focoEm === hoje).sort((a, b) => b.prioridade - a.prioridade) : []), [dados?.tarefas, ehHoje, hoje]);
+  const semResposta = useMemo(() => (ehHoje ? blocosSemResposta(blocos, agora) : []), [blocos, ehHoje, agora]);
   const paraLancar = useMemo(() => diasParaLancar(jornada, hoje), [jornada, hoje]);
   const situacao = useMemo(() => situacaoDoDia(jornada, data, hoje), [jornada, data, hoje]);
   const proximo = proximoDiaComExpediente(jornada, data);
@@ -238,6 +241,7 @@ function Conteudo() {
             {cabecalhoDoDia}
             <LinhaDoDia
               key={data}
+              jornada={jornada}
               data={data}
               blocos={blocos}
               doPadrao={doPadrao}
@@ -250,13 +254,14 @@ function Conteudo() {
               tarefas={tarefas}
               aoCriar={(ini, fim) => novo({ tipo: "atividade", inicio: emHora(ini), fim: emHora(fim) })}
               aoAbrir={(b) => setPedido({ bloco: b, chave: Date.now(), data })}
-              aoMover={(b, ini, fim) => void gravarBloco({ ...b, inicio: emHora(ini), fim: emHora(fim) })}
+              aoMover={(b, ini, fim) => void gravarBloco({ ...b, inicio: emHora(ini), fim: emHora(fim), naoDeu: undefined })}
               aoMarcar={marcar}
               aoTirar={(b) => tirarBloco(b.id, b.titulo)}
               vazio={vazio}
             />
           </section>
           <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-[360px] lg:overflow-y-auto lg:pb-2 esmaece-fim-y">
+            {ehHoje && !dia.folga && <PainelComoFoi data={data} blocos={semResposta} />}
             <PainelDaJornada {...{ jornada, data, dia, conta, situacao, hoje, agora, blocos, resumo }} aoSimular={setSimulada} aoAjustar={() => setAjustando(data)} />
             <AvisoDeExtra resumo={resumo} esperado={conta.esperado} />
             <FocosSemHorario blocos={blocos} focos={focos} aoEncaixar={encaixar} />

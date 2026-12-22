@@ -77,6 +77,7 @@ export function LinhaPendencia({
                   {modo === "tarefa" && registro.titulo ? `: ${registro.titulo}` : ""}
                 </span>
               </span>
+              {!concluido && passo.cobradoEm && <span data-slot="cobrado-em">cobrado {dataRelativa(passo.cobradoEm)}</span>}
               {p.antigo ? (
                 <Dica texto={`Em aberto há mais de ${LIMITES.passoAntigo} dias. Conclua, passe para alguém ou descarte (no menu do passo).`}>
                   <span data-slot="passo-antigo" className="inline-flex items-center gap-1 rounded-sm bg-alerta/12 px-1 font-medium text-alerta">
@@ -112,6 +113,7 @@ export function LinhaPendencia({
             aoEditar={acoes.editar}
             aoDescartar={acoes.descartar}
             aoMover={acoes.mover}
+            aoCobrar={acoes.cobrar}
             aoVer={() => router.push(`/tarefas/${tarefa.id}?r=${registro.id}`)}
             disabled={parado}
             className="size-7"

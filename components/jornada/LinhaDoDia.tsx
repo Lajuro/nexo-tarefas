@@ -9,13 +9,15 @@
 // altura da tela (4.1), sem ficar pequena demais para ler: a partir daí a linha rola.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Plus, Presentation } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleSlash, Plus, Presentation } from "lucide-react";
 import { Dica } from "@/components/ui/popover";
-import { duracao, emColunas, emHora, emMinutos } from "@/lib/jornada";
+import { situacaoDoBloco } from "@/lib/desfecho";
+import { type Jornada, duracao, emColunas, emHora, emMinutos } from "@/lib/jornada";
 import type { BlocoDaJornada, PontoDoDia, Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
+import { ondeFoiParar } from "./ComoFoi";
 import { MenuDoBloco } from "./MenuDoBloco";
-import { VISUAL_DO_BLOCO } from "./pecas";
+import { CAIXA_DO_NAO_DEU, VISUAL_DO_BLOCO } from "./pecas";
 
 const PX_MIN = 0.9; // 54 por hora: meia hora ainda mostra o nome inteiro
 const PX_MAX = 1.6;
@@ -39,8 +41,9 @@ export function faixaDeHoras(pontos: readonly (number | null | undefined)[]): [n
 }
 
 export function LinhaDoDia({
-  data, blocos, doPadrao, ehHoje, agora, fimDoExpediente, semJornada, alem, ponto, tarefas, aoCriar, aoAbrir, aoMover, aoMarcar, aoTirar, vazio,
+  jornada, data, blocos, doPadrao, ehHoje, agora, fimDoExpediente, semJornada, alem, ponto, tarefas, aoCriar, aoAbrir, aoMover, aoMarcar, aoTirar, vazio,
 }: {
+  jornada: Jornada;
   data: string;
   blocos: BlocoDaJornada[];
   /** Os blocos vêm do dia padrão (o dia ainda não tem plano próprio). */
@@ -298,11 +301,13 @@ export function LinhaDoDia({
               const v = VISUAL_DO_BLOCO[b.tipo];
               const alto = Math.max(18, (fim - ini) * px - 2);
               const tarefa = b.tarefaId ? tarefas.get(b.tarefaId) : undefined;
-              const passou = ehHoje && fim <= agora;
+              // terminou e ninguém disse como foi (4.2): a bolinha fica à vista, na cor de "pede atenção"
+              const semResposta = ehHoje && situacaoDoBloco(b, agora) === "sem_resposta";
               const emCurso = ehHoje && ini <= agora && agora < fim;
               const movendo = arrasto?.id === b.id && arrasto.andou;
               const extra = alem.has(b.id);
               const comDetalhe = alto >= 38;
+              const foi = b.naoDeu ? ondeFoiParar(jornada, data, b) : "";
               const horas = `${emHora(ini)} a ${emHora(fim)}`;
               return (
                 <MenuDoBloco key={b.id} data={data} bloco={b} aoAbrir={() => aoAbrir(b)} aoMarcar={(feito) => aoMarcar(b, feito)}>
@@ -313,10 +318,12 @@ export function LinhaDoDia({
                     data-agora={emCurso || undefined}
                     data-extra={extra || undefined}
                     data-feito={b.feito || undefined}
+                    data-nao-deu={b.naoDeu ? "" : undefined}
+                    data-sem-resposta={semResposta || undefined}
                     data-reuniao={b.reuniao ? "" : undefined}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${b.reuniao ? "Reunião: " : ""}${b.titulo || v.nome}, das ${emHora(ini)} às ${emHora(fim)}`}
+                    aria-label={`${b.reuniao ? "Reunião: " : ""}${b.titulo || v.nome}, das ${emHora(ini)} às ${emHora(fim)}${b.feito ? ", cumprido" : b.naoDeu ? ", não deu" : semResposta ? ", sem resposta" : ""}`}
                     onPointerDown={(e) => comecar(e, b, "mover")}
                     onPointerMove={andar}
                     onPointerUp={(e) => soltar(e, b)}
@@ -330,7 +337,8 @@ export function LinhaDoDia({
                       v.caixa,
                       v.trilho,
                       doPadrao && "border-dashed",
-                      (passou || b.feito) && !movendo && "opacity-65",
+                      b.naoDeu && CAIXA_DO_NAO_DEU,
+                      b.feito && !movendo && "opacity-65",
                       emCurso && "shadow-md ring-1 ring-ring/45",
                       movendo && "z-30 cursor-grabbing shadow-lg ring-2 ring-ring/50",
                     )}
@@ -342,7 +350,8 @@ export function LinhaDoDia({
                       {/* bloco baixo: o horário cabe ao lado do nome, em vez de sumir */}
                       {!comDetalhe && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{horas}</span>}
                       <span className="flex-1" />
-                      {extra && <span data-slot="selo-extra" className="shrink-0 rounded bg-alerta/15 px-1 text-[11px] font-semibold text-alerta">extra</span>}
+                      {b.naoDeu && <span data-slot="selo-nao-deu" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium"><CircleSlash aria-hidden className="size-3" /> não deu</span>}
+                      {extra && !b.naoDeu && <span data-slot="selo-extra" className="shrink-0 rounded bg-alerta/15 px-1 text-[11px] font-semibold text-alerta">extra</span>}
                       <span
                         role="checkbox"
                         aria-checked={!!b.feito}
@@ -356,7 +365,7 @@ export function LinhaDoDia({
                         }}
                         className={cn(
                           "relative inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors after:absolute after:-inset-1",
-                          b.feito ? "border-sucesso bg-sucesso text-background" : "border-foreground/25 bg-card/70 text-transparent opacity-0 group-focus-within/bloco:opacity-100 group-hover/bloco:opacity-100 group-focus-visible/bloco:opacity-100 focus-visible:opacity-100 hover:border-sucesso hover:text-sucesso",
+                          b.feito ? "border-sucesso bg-sucesso text-background" : semResposta ? "border-2 border-alerta bg-card hover:bg-alerta/20" : "border-foreground/25 bg-card/70 text-transparent opacity-0 group-focus-within/bloco:opacity-100 group-hover/bloco:opacity-100 group-focus-visible/bloco:opacity-100 focus-visible:opacity-100 hover:border-sucesso hover:text-sucesso",
                         )}
                       >
                         <Check className="size-2.5" strokeWidth={3} />
@@ -364,7 +373,7 @@ export function LinhaDoDia({
                     </div>
                     {comDetalhe && (
                       <span className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
-                        {horas} · {duracao(fim - ini)}
+                        {foi ? `${foi} · ` : ""}{horas} · {duracao(fim - ini)}
                         {tarefa && b.titulo !== tarefa.titulo ? ` · ${tarefa.titulo}` : ""}
                         {b.reuniao?.participantes.length ? ` · com ${b.reuniao.participantes.join(", ")}` : ""}
                       </span>

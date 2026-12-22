@@ -662,6 +662,15 @@ Além das tarefas, o dia tem uma rotina. Na tela **Rotina** (`G` depois `O`), re
 - Começou a usar agora e não quer lançar o passado? **Contar só a partir de hoje**.
 - Feriados nacionais já são folga. Carnaval, Corpus Christi, feriado da cidade e férias você marca em **Folga ou férias**, por período.
 
+**Como foi cada bloco?** (4.2)
+
+- Quando um bloco termina, o Nexo pergunta. Um clique resolve, no aviso, na tela Hoje, na Rotina ou no balão da barra:
+  - **Fiz**: o bloco fica cumprido. Se era de uma tarefa, dá para virar registro na mesma hora.
+  - **Continuar**: mais 30 minutos ali mesmo ou, se já houver outro bloco colado, no próximo horário livre.
+  - **Não deu**: o bloco vai para o próximo horário livre, hoje ou no próximo dia de trabalho. No lugar dele fica anotado que não deu e para onde foi. Pelo botão direito dá para dizer **Não deu, sem remarcar**.
+- Reunião só pergunta se aconteceu: ela não é remarcada sozinha.
+- **Fechar o dia** começa com o planejado e o feito, e resolve ali o que ficou sem resposta.
+
 **O que faço em cada hora?**
 
 - **Planeje o dia em blocos**: clique num horário (ou arraste para escolher a duração) e reserve aquele tempo para uma tarefa do app, para uma atividade que não é tarefa (como "Chamados") ou para uma pausa. Arraste um bloco para mudar o horário e puxe a borda de baixo para mudar a duração. O botão direito duplica, passa para o próximo dia ou tira.

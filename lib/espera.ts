@@ -2,7 +2,7 @@
 // ajuda a cobrar. Desde a 3.32 uma tarefa pode esperar mais de uma pessoa, cada uma sobre um assunto
 // (tarefa.esperas; tarefa.esperando é sempre a primeira). Funções puras, usadas na tela, nos lembretes e nos textos.
 
-import { type Espera, type Tarefa, diasAte, formatarData, mesmaEspera, normalizarEsperas } from "./tipos";
+import { type Espera, type Passo, type Tarefa, diasAte, formatarData, mesmaEspera, normalizarEsperas } from "./tipos";
 
 /**
  * As esperas da tarefa, na ordem em que foram anotadas. Lê também dado de antes da 3.32 (só `esperando`) e um
@@ -77,6 +77,7 @@ export function notaDasEsperas(lista: Espera[]): string {
   return ["Estava esperando:", ...lista.map((e) => `- ${linhaDaEspera(e)}`)].join("\n");
 }
 
+const JA_FALAMOS = " Sei que já falamos disso, mas ainda preciso desse retorno para seguir.";
 const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? "";
 
 /**
@@ -91,6 +92,15 @@ export function mensagemCobranca(t: Tarefa, espera?: Espera | null): string {
     ? `Passando para saber de: ${e.oQue}.`
     : `Passando para saber se tem novidade sobre "${t.titulo}".`;
   const contexto = e?.oQue ? ` É sobre "${t.titulo}".` : "";
-  const jaCobrou = e?.cobradoEm ? " Sei que já falamos disso, mas ainda preciso desse retorno para seguir." : "";
+  const jaCobrou = e?.cobradoEm ? JA_FALAMOS : "";
   return `${saudacao} ${assunto}${contexto}${jaCobrou} Consegue me dar uma posição? Agradeço desde já!`;
+}
+
+/** A mesma mensagem para um passo que ficou com outra pessoa (4.2): o texto do passo, o prazo que passou e a tarefa. */
+export function mensagemCobrancaDoPasso(t: Pick<Tarefa, "titulo">, p: Pick<Passo, "texto" | "responsavel" | "prazo" | "cobradoEm">): string {
+  const nome = primeiroNome(p.responsavel ?? "");
+  const d = diasAte(p.prazo);
+  const prazo = p.prazo && d !== null ? (d < 0 ? ` Era para ${formatarData(p.prazo, false)}.` : d === 0 ? " Era para hoje." : ` O combinado é ${formatarData(p.prazo, false)}.`) : "";
+  const texto = p.texto.replace(/\s+/g, " ").trim().replace(/[.!?;:]+$/, "");
+  return `${nome ? `Oi, ${nome}! Tudo bem?` : "Oi! Tudo bem?"} Passando para saber de: ${texto}. É sobre "${t.titulo}".${prazo}${p.cobradoEm ? JA_FALAMOS : ""} Consegue me dar uma posição? Agradeço desde já!`;
 }

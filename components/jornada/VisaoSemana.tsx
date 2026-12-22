@@ -5,14 +5,14 @@
 // visão Dia, onde o bloco é largo o bastante para isso.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Presentation } from "lucide-react";
+import { CircleSlash, Presentation } from "lucide-react";
 import { type Jornada, DIA_CURTO, blocosDoDia, contarPonto, diaDaSemana, duracao, emColunas, emHora, emMinutos, minutosCobertos, pausaPlanejada, resumoDoPlano, semanaDe, linhaDoDia } from "@/lib/jornada";
 import type { BlocoDaJornada } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { colunasDaSemana } from "./FaixaDaSemana";
 import { faixaDeHoras } from "./LinhaDoDia";
 import { MenuDoBloco } from "./MenuDoBloco";
-import { VISUAL_DO_BLOCO } from "./pecas";
+import { CAIXA_DO_NAO_DEU, VISUAL_DO_BLOCO } from "./pecas";
 import { diaCurto } from "./situacao";
 
 export function VisaoSemana({
@@ -81,18 +81,20 @@ export function VisaoSemana({
                       data-slot="bloco-da-semana"
                       data-id={b.id}
                       onClick={() => aoAbrir(c.d, b)}
-                      aria-label={`${b.reuniao ? "Reunião: " : ""}${b.titulo || v.nome}, ${DIA_CURTO[diaDaSemana(c.d)]} ${diaCurto(c.d)}, das ${b.inicio} às ${b.fim}`}
+                      aria-label={`${b.reuniao ? "Reunião: " : ""}${b.titulo || v.nome}, ${DIA_CURTO[diaDaSemana(c.d)]} ${diaCurto(c.d)}, das ${b.inicio} às ${b.fim}${b.feito ? ", cumprido" : b.naoDeu ? ", não deu" : ""}`}
                       className={cn(
                         "absolute flex flex-col overflow-hidden rounded-md border pr-1 pl-2.5 text-left outline-none transition-[border-color,box-shadow,opacity] duration-150 sem-selecao focus-visible:ring-[3px] focus-visible:ring-ring/40",
                         "before:absolute before:inset-y-1 before:left-1 before:w-[3px] before:rounded-full",
                         alto >= 34 ? "py-1" : "justify-center",
                         v.caixa, v.trilho, c.doPadrao && "border-dashed",
-                        (b.feito || c.d < hoje || (c.d === hoje && emMinutos(b.fim) <= agora)) && "opacity-65",
+                        b.naoDeu && CAIXA_DO_NAO_DEU,
+                        (b.feito || c.d < hoje) && "opacity-65",
                       )}
                       style={{ top: y(emMinutos(b.inicio)) + 1, height: alto, left: `calc(${(col.coluna / col.colunas) * 100}% + 1px)`, width: `calc(${100 / col.colunas}% - 2px)` }}
                     >
                       <span className="flex min-w-0 items-center gap-1">
                         {b.reuniao && <Presentation aria-hidden className={cn("size-3 shrink-0", v.texto)} />}
+                        {b.naoDeu && <CircleSlash aria-hidden className="size-3 shrink-0" />}
                         <span className={cn("truncate text-xs leading-tight font-medium", b.feito && "line-through decoration-foreground/40")}>{b.titulo || v.nome}</span>
                       </span>
                       {alto >= 34 && <span className="truncate text-xs leading-tight text-muted-foreground tabular-nums">{b.inicio} a {b.fim}</span>}

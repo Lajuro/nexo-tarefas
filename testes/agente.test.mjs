@@ -655,6 +655,29 @@ teste("bater_ponto: entrada, pausa, volta, saída e reabrir, cada um com a recus
   assert.equal(d.jornada.items.filter((x) => x.tipo === "dia").length, 2);
 });
 
+teste("como_foi_o_bloco: fiz, continuar e não deu pela mesma conta da tela (4.2)", () => {
+  let d = cenario();
+  for (const b of [{ inicio: "09:00", fim: "10:00", titulo: "Chamados" }, { inicio: "10:00", fim: "11:00", titulo: "Alinhamento", participantes: ["Marina"] }, { inicio: "15:00", fim: "16:00", titulo: "Tarde" }])
+    d = aplicar(d, rodar("bloco_da_rotina", b, c44(d)));
+  const as = (hora) => c44(d, hora);
+  assert.deepEqual(rodar("ver_rotina", {}, as("10:20")).resposta.blocos.map((b) => !!b.sem_resposta), [true, false, false]);
+  const e = rodar("como_foi_o_bloco", { bloco: "chamados", resposta: "nao_deu" }, as("10:20"));
+  assert.match(e.resumo, /“Chamados” foi para hoje às 11:00$/);
+  assert.equal(e.resposta.destino.inicio, "11:00");
+  d = aplicar(d, e);
+  const blocos = rodar("ver_rotina", {}, as("10:20")).resposta.blocos;
+  assert.equal(blocos.length, 4, "o bloco que não deu continua no dia");
+  assert.equal(blocos[0].nao_deu, true);
+  assert.equal(blocos[0].foi_para.inicio, "11:00");
+  d = aplicar(d, rodar("como_foi_o_bloco", { bloco: "Alinhamento", resposta: "fiz" }, as("11:05")));
+  assert.equal(rodar("ver_rotina", {}, as("11:05")).resposta.blocos.find((b) => b.titulo === "Alinhamento").feito, true);
+  // o que ainda não começou, dia que não chegou, reunião que continua e id torto
+  assert.match(erroDe("como_foi_o_bloco", { bloco: "Tarde", resposta: "fiz" }, as("11:05")), /só começa às 15:00/);
+  assert.match(erroDe("como_foi_o_bloco", { bloco: "Alinhamento", resposta: "continuar" }, as("11:05")), /Reunião não continua/);
+  assert.match(erroDe("como_foi_o_bloco", { bloco: "nada", resposta: "fiz" }, as("11:05")), /Não achei o bloco/);
+  assert.match(erroDe("como_foi_o_bloco", { bloco: "Chamados", resposta: "talvez" }, as("11:05")), /resposta/);
+});
+
 teste("bloco_da_rotina: cria, muda pelo id ou pelo título, avisa o que bate e não remove", () => {
   let d = cenario();
   const e = rodar("bloco_da_rotina", { inicio: "9", fim: "10:30", tarefa: "t1" }, c44(d));

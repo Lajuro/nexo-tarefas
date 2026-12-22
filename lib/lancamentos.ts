@@ -230,21 +230,21 @@ export function comDiasDeAntes(items: ItemDaJornada[], antes: ReadonlyMap<string
 
 /** O primeiro minuto de trabalho que ainda dá para mover: sem contar pausa, reunião (tem hora marcada) e bloco cumprido. */
 export function inicioDoPlano(blocos: readonly BlocoDaJornada[]): number | null {
-  const l = blocos.filter((b) => b.tipo !== "pausa" && !b.reuniao && !b.feito).map((b) => emMinutos(b.inicio));
+  const l = blocos.filter((b) => b.tipo !== "pausa" && !b.reuniao && !b.feito && !b.naoDeu).map((b) => emMinutos(b.inicio));
   return l.length ? Math.min(...l) : null;
 }
 
 /** Empurra (ou puxa) os blocos do dia. Reunião tem hora marcada e bloco cumprido já aconteceu: os dois ficam. null = não cabe no dia. */
 export function comPlanoDeslocado(dia: DiaDaJornada, config: ConfigDaJornada, minutos: number): DiaDaJornada | null {
   const d = comPlanoProprio(dia, config);
-  const andam = d.blocos.filter((b) => !b.reuniao && !b.feito);
+  const andam = d.blocos.filter((b) => !b.reuniao && !b.feito && !b.naoDeu);
   if (!minutos || !andam.length || andam.some((b) => emMinutos(b.inicio) + minutos < 0 || emMinutos(b.fim) + minutos > 1439)) return null;
   return andam.reduce((x, b) => comBloco(x, config, { ...b, inicio: emHora(emMinutos(b.inicio) + minutos), fim: emHora(emMinutos(b.fim) + minutos) }), d);
 }
 
 /** Os mesmos blocos num outro dia: ids novos, nada cumprido e nenhum registro apontado. */
 export function comPlanoCopiado(dia: DiaDaJornada, blocos: readonly BlocoDaJornada[]): DiaDaJornada {
-  return { ...dia, planejado: true, blocos: blocos.map((b) => { const { registroId: _r, ...resto } = b; return novoBloco({ ...resto, feito: false }); }), atualizadoEm: agoraISO() };
+  return { ...dia, planejado: true, blocos: blocos.map((b) => { const { registroId: _r, naoDeu: _n, ...resto } = b; return novoBloco({ ...resto, feito: false }); }), atualizadoEm: agoraISO() };
 }
 
 /** O próximo dia com expediente depois deste (pula fim de semana, folga e feriado). */
@@ -265,7 +265,7 @@ export interface Vago {
 export function horariosVagos(blocos: readonly BlocoDaJornada[], de: number, ate: number, minimo = 15): Vago[] {
   const out: Vago[] = [];
   let cursor = de;
-  for (const b of [...blocos].sort((a, c) => a.inicio.localeCompare(c.inicio))) {
+  for (const b of blocos.filter((x) => !x.naoDeu).sort((a, c) => a.inicio.localeCompare(c.inicio))) {
     const ini = Math.min(ate, emMinutos(b.inicio));
     if (ini - cursor >= minimo) out.push({ inicio: cursor, fim: ini });
     cursor = Math.max(cursor, emMinutos(b.fim));

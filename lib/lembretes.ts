@@ -222,10 +222,10 @@ export function gerarLembretes(tarefas: Tarefa[], extras: { modelos?: Modelo[]; 
           const d = diasAte(p.prazo)!;
           if (d < 0)
             out.push({ ...base, id: `passo:${p.id}:${p.prazo}`, tipo: "passo_vencido", gravidade: "critico", dias: -d,
-              registroId: r.id, passoId: p.id, titulo: `Passo atrasado há ${dias(-d)}`, detalhe: p.texto });
+              registroId: r.id, passoId: p.id, titulo: `Passo ${passoEhMeu(p) ? "" : `de ${p.responsavel!.trim()} `}atrasado há ${dias(-d)}`, detalhe: p.texto });
           else if (d === 0)
             out.push({ ...base, id: `passo:${p.id}:${p.prazo}`, tipo: "passo_hoje", gravidade: "atencao", dias: 0,
-              registroId: r.id, passoId: p.id, titulo: "Passo para hoje", detalhe: p.texto });
+              registroId: r.id, passoId: p.id, titulo: passoEhMeu(p) ? "Passo para hoje" : `Passo de ${p.responsavel!.trim()} para hoje`, detalhe: p.texto });
         } else {
           const idade = Math.max(0, -(diasAte(r.data) ?? 0));
           if (idade >= LIMITES.passoAntigo) {

@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "4.1";
+export const VERSAO_NOVIDADES = "4.2";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "4.2", icone: CircleCheckBig, titulo: "O dia que se corrige", texto: "Quando um bloco da rotina termina, o Nexo pergunta como foi e arruma o resto do dia. E a Próxima ação passou a trazer só o que depende de você.", href: "/", rotulo: "Ver a tela Hoje",
+    pontos: [
+      "No fim de cada bloco, um clique resolve: Fiz, Continuar ou Não deu. A pergunta aparece no aviso, na tela Hoje, na Rotina e no balão da barra.",
+      "Não deu? O bloco vai sozinho para o próximo horário livre, hoje ou no próximo dia de trabalho. O que estava planejado continua à vista, e dá para desfazer.",
+      "Continuar estica o bloco em 30 minutos ou, se já houver outro colado, marca o resto para depois.",
+      "O que está na mão de outra pessoa virou Cobrar: a mensagem sai pronta, e Já cobrei anota na linha do tempo e tira a cobrança da frente por uns dias.",
+      "Fechar o dia começa com o planejado e o feito, e resolve ali os blocos que ficaram sem resposta.",
+    ] },
   { versao: "4.1", icone: CalendarClock, titulo: "A Rotina, replanejada", texto: "A tela Rotina foi refeita: a semana no topo com o que falta lançar, a hora de sair calculada antes mesmo de você registrar a entrada, uma visão da semana inteira e o banco de horas em calendário.", href: "/rotina", rotulo: "Abrir a Rotina",
     pontos: [
       "Digite a hora de entrada e veja a que horas você sai. Ou digite a hora em que quer sair e veja quando entrar. Nada é registrado até você clicar em Entrei.",

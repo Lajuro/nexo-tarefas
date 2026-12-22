@@ -413,6 +413,7 @@ export function blocoNoInstante(blocos: BlocoDaJornada[], agora: number): Agora 
   let atual: BlocoDaJornada | null = null;
   let proximo: BlocoDaJornada | null = null;
   for (const b of ordenar(blocos)) {
+    if (b.naoDeu) continue;
     const ini = emMinutos(b.inicio);
     if (ini <= agora && agora < emMinutos(b.fim)) atual = b;
     else if (ini > agora && !proximo) proximo = b;
@@ -442,7 +443,7 @@ export function reunioesDoDia(blocos: BlocoDaJornada[], agora: number): ReuniaoD
     .filter((b) => !!b.reuniao)
     .map((bloco) => {
       const [ini, fim] = [emMinutos(bloco.inicio), emMinutos(bloco.fim)];
-      const momento: MomentoDaReuniao = agora >= fim || bloco.feito ? "passou" : agora >= ini ? "agora" : ini - agora <= MINUTOS_ANTES_DA_REUNIAO ? "em-breve" : "depois";
+      const momento: MomentoDaReuniao = agora >= fim || bloco.feito || bloco.naoDeu ? "passou" : agora >= ini ? "agora" : ini - agora <= MINUTOS_ANTES_DA_REUNIAO ? "em-breve" : "depois";
       return { bloco, tarefaId: tarefaDaReuniao(bloco), momento, emQuanto: Math.max(0, ini - agora) };
     });
 }
@@ -458,7 +459,7 @@ export function tarefasComReuniaoMarcada(j: Jornada, hoje: string, dias = 7): Se
     if (j.dias.get(data)?.folga) continue;
     for (const b of blocosDoDia(j, data).blocos) {
       const id = tarefaDaReuniao(b);
-      if (id && !b.feito) out.add(id);
+      if (id && !b.feito && !b.naoDeu) out.add(id);
     }
   }
   return out;
@@ -470,7 +471,7 @@ export function proximoVago(blocos: BlocoDaJornada[], desde: number, minutos: nu
   for (const b of ordenar(blocos)) {
     const ini = emMinutos(b.inicio);
     const fim = emMinutos(b.fim);
-    if (fim <= cursor) continue;
+    if (fim <= cursor || b.naoDeu) continue;
     if (ini - cursor >= minutos) break;
     cursor = Math.max(cursor, fim);
   }
@@ -507,8 +508,10 @@ export interface AvisoDaJornada {
   chave: string;
   titulo: string;
   detalhe: string;
-  tipo: "comeca" | "termina" | "saida" | "pausa" | "reuniao";
+  tipo: "comeca" | "termina" | "fim" | "saida" | "pausa" | "reuniao";
   blocoId?: string;
+  /** Avisos que este já dá junto: valem como dados, para não aparecerem de novo. */
+  junto?: string[];
 }
 
 export const MINUTOS_ANTES_DO_FIM = 5;
@@ -516,16 +519,29 @@ export const MINUTOS_ANTES_DO_FIM = 5;
 const TOLERANCIA = 3;
 const naHora = (instante: number, agora: number) => agora >= instante && agora <= instante + TOLERANCIA;
 
-/** Os avisos que cabem neste minuto: bloco que começa, bloco que está acabando, jornada cumprida e pausa que terminou. */
+/** Os avisos que cabem neste minuto: bloco que começa, que está acabando e que terminou (como foi?), jornada cumprida e pausa que terminou. */
 export function avisosDoMinuto(blocos: BlocoDaJornada[], conta: ContaDoPonto, dia: DiaDaJornada | undefined, pausaDoDia: number, agora: number): AvisoDaJornada[] {
   const out: AvisoDaJornada[] = [];
-  const ordenados = ordenar(blocos);
+  const ordenados = ordenar(blocos).filter((b) => !b.naoDeu);
+  const comecaDe = (b: BlocoDaJornada) => `comeca:${b.id}:${b.inicio}`;
+  // terminou sem resposta (4.2): uma pergunta só, que já diz o que começa agora
+  const terminou = ordenados.filter((b) => b.tipo !== "pausa" && !b.feito && naHora(emMinutos(b.fim), agora));
+  const junto = terminou.length ? ordenados.filter((b) => naHora(emMinutos(b.inicio), agora) && agora < emMinutos(b.fim)) : [];
+  for (const b of terminou) {
+    const seguinte = ordenados.find((x) => x.id !== b.id && emMinutos(x.inicio) >= emMinutos(b.fim));
+    out.push({
+      chave: `fim:${b.id}:${b.fim}`, tipo: "fim", blocoId: b.id,
+      titulo: `Terminou: ${b.titulo || "Bloco sem nome"}`,
+      detalhe: junto.length ? `${junto[0].tipo === "pausa" ? "Hora da pausa" : "Agora"}: ${junto[0].titulo || "Bloco sem nome"}, até as ${junto[0].fim}.` : seguinte ? `Depois: ${seguinte.titulo || "Bloco sem nome"}, às ${seguinte.inicio}.` : "O plano de hoje acabou.",
+      ...(junto.length ? { junto: junto.map(comecaDe) } : {}),
+    });
+  }
   for (const b of ordenados) {
     const ini = emMinutos(b.inicio);
     const fim = emMinutos(b.fim);
-    if (naHora(ini, agora) && agora < fim) {
+    if (naHora(ini, agora) && agora < fim && !junto.includes(b)) {
       out.push({
-        chave: `comeca:${b.id}:${b.inicio}`,
+        chave: comecaDe(b),
         tipo: "comeca",
         blocoId: b.id,
         titulo: b.tipo === "pausa" ? `Hora da pausa: ${b.titulo || "Pausa"}` : `Agora: ${b.titulo || "Bloco sem nome"}`,

@@ -288,7 +288,7 @@ export function comPassoEditado(
   return {
     ...t,
     registros: t.registros.map((x) =>
-      x.id !== registroId ? x : { ...x, proximosPassos: x.proximosPassos.map((p) => (p.id === passoId ? { ...p, texto, responsavel } : p)), atualizadoEm: agora },
+      x.id !== registroId ? x : { ...x, proximosPassos: x.proximosPassos.map((p) => (p.id === passoId ? { ...p, texto, responsavel, ...(p.cobradoEm && responsavel !== (atual.responsavel ?? "") ? { cobradoEm: null } : {}) } : p)), atualizadoEm: agora },
     ),
   };
 }

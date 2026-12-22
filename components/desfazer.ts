@@ -45,15 +45,17 @@ async function executar(item: Desfazivel) {
  * `semAviso`: só guarda a volta para o Ctrl Z, sem aviso na tela. Para ação repetida pelo teclado (mover uma
  * página com Alt+seta), em que um aviso por tecla encheria a tela e a mudança já está à vista.
  */
-export function oferecerDesfazer(texto: string, desfazer: Desfazivel["desfazer"], opcoes: { tipo?: "ok" | "info"; semAviso?: boolean } = {}) {
+export function oferecerDesfazer(texto: string, desfazer: Desfazivel["desfazer"], opcoes: { tipo?: "ok" | "info"; semAviso?: boolean; outra?: { label: string; onClick: () => void } } = {}) {
   const item: Desfazivel = { id: proximo++, texto, desfazer, em: Date.now() };
   pilha.push(item);
   if (pilha.length > MAXIMO) pilha.splice(0, pilha.length - MAXIMO);
   if (opcoes.semAviso) return;
   const mostrar = opcoes.tipo === "info" ? sonner : sonner.success;
   item.aviso = mostrar(texto, {
-    duration: 6000,
+    duration: opcoes.outra ? 9000 : 6000,
     action: { label: "Desfazer", onClick: () => void executar(item) },
+    // um segundo caminho no mesmo aviso (4.2): "Virar registro", ao lado do Desfazer
+    ...(opcoes.outra ? { cancel: opcoes.outra, className: "flex-wrap justify-end", classNames: { content: "!basis-[calc(100%_-_2.5rem)]", actionButton: "!ml-0" } } : {}),
   });
 }
 

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlarmClockOff, ArrowUpRight, BellRing, Check, ChevronRight, CircleCheck, Clock, Eye, ListTodo, Plus } from "lucide-react";
+import { AlarmClockOff, ArrowUpRight, BellRing, Check, ChevronRight, CircleCheck, Clock, Eye, ListTodo, MessageSquareReply, Plus } from "lucide-react";
+import { useCobrar } from "@/components/Esperando";
 import { useNexo } from "@/components/Provider";
 import { useRepeticoes } from "@/components/Modelos";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
@@ -15,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dica } from "@/components/ui/popover";
 import { comPassoAlternado } from "@/lib/acoes";
 import { itemRemovivel } from "@/lib/animacoes";
-import type { Gravidade, GrupoDeLembretes, Lembrete } from "@/lib/lembretes";
+import { type Gravidade, type GrupoDeLembretes, type Lembrete, dataRelativa, passoEhMeu } from "@/lib/lembretes";
 import { usePref } from "@/lib/preferencias";
 import { cn } from "@/lib/utils";
 import { ICONE_LEMBRETE, TOM_GRAVIDADE } from "./apoio";
@@ -139,6 +140,7 @@ function LinhaDaTarefa({
   const Icone = ICONE_LEMBRETE[g.lembretes[0].tipo];
   const href = `/tarefas/${g.tarefaId}`;
   const repeticoes = useRepeticoes();
+  const { cobrar } = useCobrar();
   // grupo de um modelo que se repete: não há tarefa ainda, as ações são criar ou pular
   const repeticao = g.modeloId && g.data ? { modeloId: g.modeloId, data: g.data } : null;
   const comPasso = g.lembretes.filter((l) => l.passoId);
@@ -192,15 +194,29 @@ function LinhaDaTarefa({
         </ul>
         {comPasso.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1">
-            {comPasso.map((l) => (
+            {comPasso.map((l) => {
+              // passo com outra pessoa: quem conclui é ela; o que dá para fazer daqui é cobrar (4.2)
+              const passo = tarefa?.registros.find((r) => r.id === l.registroId)?.proximosPassos.find((p) => p.id === l.passoId);
+              const deOutro = !!passo && !passoEhMeu(passo);
+              return (
               <li key={l.id} data-slot="passo-do-motivo" className="flex min-h-6 min-w-0 items-center gap-2 text-[13px]">
                 <ListTodo aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 truncate">{l.detalhe}</span>
-                <Button variant="outline" size="sm" className="h-6 shrink-0" onClick={() => concluirPasso(l)} data-acao="concluir-passo">
-                  <Check /> Concluir
-                </Button>
+                {deOutro ? (
+                  <>
+                    <Button variant="outline" size="sm" className="h-6 shrink-0" data-acao="cobrar-passo" onClick={() => void cobrar(l.tarefaId, { registroId: l.registroId, passoId: l.passoId })}>
+                      <MessageSquareReply /> Cobrar
+                    </Button>
+                    {passo.cobradoEm && <span data-slot="cobrado-em" className="shrink-0 text-xs text-muted-foreground">cobrado {dataRelativa(passo.cobradoEm)}</span>}
+                  </>
+                ) : (
+                  <Button variant="outline" size="sm" className="h-6 shrink-0" onClick={() => concluirPasso(l)} data-acao="concluir-passo">
+                    <Check /> Concluir
+                  </Button>
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

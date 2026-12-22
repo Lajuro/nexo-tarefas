@@ -30,7 +30,8 @@ import { usePref } from "@/lib/preferencias";
 import { MAX_PARTICIPANTES_DO_BLOCO, agoraISO, normalizarBloco, normalizarPonto } from "@/lib/tipos";
 import type { BlocoDaJornada, ConfigDaJornada, DiaDaJornada, PausaDoPonto, TipoDeBloco } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
-import { CampoDuracao, CampoHora, VISUAL_DO_BLOCO, useJornada, useMinuto } from "./pecas";
+import { BotoesDoDesfecho, LinkParaODestino } from "./ComoFoi";
+import { CampoDuracao, CampoHora, VISUAL_DO_BLOCO, minutoDeAgora, useJornada, useMinuto } from "./pecas";
 import { corDoSaldo, diaCurto } from "./situacao";
 import { useRegistrarBloco } from "./useRegistrarBloco";
 
@@ -105,6 +106,10 @@ export function BlocoForm({
     return [...vezes.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
   }, [jornada]);
 
+  // como foi (4.2): dá para responder daqui um bloco que já começou, de hoje ou de antes
+  const diaDeHoje = useHoje();
+  const terminou = !!original && (hoje < diaDeHoje || emMinutos(original.fim) <= minutoDeAgora());
+  const comecou = !!data && !!original && (hoje < diaDeHoje || (hoje === diaDeHoje && emMinutos(original.inicio) <= minutoDeAgora()));
   const minutos = emMinutos(fim) - emMinutos(inicio);
   const erro = !inicio || !fim ? "Informe o início e o fim." : minutos <= 0 ? "O fim tem que ser depois do início." : tipo === "tarefa" && !tarefaId ? "Escolha a tarefa deste bloco." : "";
   const sujo = tipo !== (base.tipo ?? "atividade") || tarefaId !== (base.tarefaId ?? "") || titulo !== (base.titulo ?? "") || inicio !== (base.inicio ?? "09:00") || fim !== (base.fim ?? "10:00") || nota !== (base.nota ?? "") ||
@@ -120,7 +125,9 @@ export function BlocoForm({
     // num bloco de tarefa, a tarefa da reunião é a do próprio bloco; pausa não é reunião
     const reuniao = ehReuniao && tipo !== "pausa" ? { ...base.reuniao, participantes, tarefaId: tipo === "tarefa" ? null : tarefaDaReuniao || null } : undefined;
     const dadosDoBloco = { tipo, tarefaId: tipo === "tarefa" ? tarefaId : null, titulo: nome, inicio, fim, nota: nota.trim(), reuniao };
-    return original ? normalizarBloco({ ...original, ...dadosDoBloco }) : novoBloco(dadosDoBloco);
+    // um bloco que não deu e ganha outro horário volta a ser um bloco a fazer (4.2)
+    const mudouDeHora = !!original && (inicio !== original.inicio || fim !== original.fim);
+    return original ? normalizarBloco({ ...original, ...(mudouDeHora ? { naoDeu: undefined } : {}), ...dadosDoBloco }) : novoBloco(dadosDoBloco);
   };
   const salvar = () => {
     const bloco = montar();
@@ -178,6 +185,21 @@ export function BlocoForm({
           }
         }}
       >
+        {original && comecou && !sujo && !original.feito && original.tipo !== "pausa" && (
+          <div data-slot="como-foi-no-formulario" className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
+            {original.naoDeu ? (
+              <>
+                <span className="text-xs font-medium">Não deu para fazer</span>
+                <LinkParaODestino jornada={jornada} bloco={original} aoIr={fechar} />
+              </>
+            ) : (
+              <>
+                <span className="mr-auto text-xs text-muted-foreground">{terminou ? "Terminou. Como foi?" : "Está acontecendo agora"}</span>
+                <BotoesDoDesfecho data={hoje} bloco={original} aoResponder={fechar} />
+              </>
+            )}
+          </div>
+        )}
         <Segmentado aria-label="Tipo do bloco" valor={tipo} aoMudar={setTipo} opcoes={OPCOES_TIPO(!!data)} />
 
         {tipo === "tarefa" && (

@@ -9,9 +9,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { motion } from "motion/react";
 import {
-  AlarmClock, BellRing, CalendarClock, CircleCheck, Coffee, Footprints, Lightbulb, type LucideIcon, MoonStar, Presentation, Sunrise, Target,
+  AlarmClock, BellRing, CalendarClock, CircleCheck, Coffee, Footprints, Lightbulb, type LucideIcon, MessageSquareReply, MoonStar, Presentation, Sunrise, Target,
 } from "lucide-react";
+import { useCobrar } from "@/components/Esperando";
+import { FaixaComoFoi } from "@/components/jornada/ComoFoi";
 import { useRotinaDeHoje } from "@/components/jornada/Ferramenta";
+import { useDesfecho } from "@/components/jornada/useDesfecho";
 import { useNexo } from "@/components/Provider";
 import { abrirFecharDia } from "@/components/rotina/FecharDia";
 import { useLembretes } from "@/components/useLembretes";
@@ -56,6 +59,9 @@ export function useProximaAcao(opcoes?: { jaAVista?: readonly string[] }) {
 export function useExecutarComando() {
   const router = useRouter();
   const { atualizarComVolta } = useNexo();
+  const { cobrar, cobrei } = useCobrar();
+  const { hoje, blocos } = useRotinaDeHoje();
+  const { responder } = useDesfecho(hoje);
   return useCallback(
     (c: Comando) => {
       switch (c.tipo) {
@@ -63,12 +69,18 @@ export function useExecutarComando() {
         case "concluir_passo": return void atualizarComVolta(c.tarefaId, (t) => comPassoAlternado(t, c.registroId, c.passoId, true), "Passo concluído.");
         case "focar": return void atualizarComVolta(c.tarefaId, (t) => comFoco(t, true), "Entrou no foco de hoje.");
         case "reuniao": return router.push(`/tarefas/${c.tarefaId}/reuniao?bloco=${encodeURIComponent(c.blocoId)}`);
+        case "cobrar": return void cobrar(c.tarefaId, c);
+        case "cobrei": return void cobrei(c.tarefaId, c);
+        case "desfecho": {
+          const b = blocos.find((x) => x.id === c.blocoId);
+          return void (b && responder(b, c.desfecho));
+        }
         case "rotina": return router.push("/rotina");
         case "planejar_dia": return void window.dispatchEvent(new CustomEvent("nexo:planejar-dia"));
         case "fechar_dia": return abrirFecharDia();
       }
     },
-    [router, atualizarComVolta],
+    [router, atualizarComVolta, cobrar, cobrei, blocos, responder],
   );
 }
 
@@ -78,6 +90,7 @@ const VISUAL: Record<TipoDaAcao, { icone: LucideIcon; tom: string }> = {
   reuniao_agora: { icone: Presentation, tom: "bg-info/14 text-info" },
   reuniao_em_breve: { icone: Presentation, tom: "bg-info/14 text-info" },
   bloco: { icone: CalendarClock, tom: "bg-primary/12 text-primary" },
+  cobrar: { icone: MessageSquareReply, tom: "bg-alerta/16 text-alerta" },
   critico: { icone: AlarmClock, tom: "bg-destructive/12 text-destructive" },
   passo: { icone: Target, tom: "bg-primary/12 text-primary" },
   foco_sem_passo: { icone: Footprints, tom: "bg-primary/12 text-primary" },
@@ -120,16 +133,19 @@ function FaixaDaPausa({ pausa, solta }: { pausa: PausaDeAgora; solta?: boolean }
 export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
   const { agora, depois, pausa, dispensar, mostrarDeNovo, quantasDispensadas } = useProximaAcao({ jaAVista });
   const executar = useExecutarComando();
+  // os blocos que terminaram sem resposta (4.2): uma linha à parte, porque "como foi?" não é a próxima coisa a fazer
+  const { hoje, semResposta } = useRotinaDeHoje();
   const { estado } = useNexo();
   const somenteLeitura = !!estado?.somenteLeitura;
   // em somente leitura, os comandos que gravam ficam desligados; abrir e navegar continuam valendo
-  const grava = (c: Comando) => c.tipo === "concluir_passo" || c.tipo === "focar";
+  const grava = (c: Comando) => c.tipo === "concluir_passo" || c.tipo === "focar" || c.tipo === "cobrei" || c.tipo === "desfecho";
 
   if (!agora) {
-    if (pausa && !quantasDispensadas)
+    if ((pausa || semResposta.length > 0) && !quantasDispensadas)
       return (
-        <section data-slot="proxima-acao" data-vazio className="rounded-xl border border-dashed px-4 py-3">
-          <FaixaDaPausa pausa={pausa} solta />
+        <section data-slot="proxima-acao" data-vazio className="flex flex-col gap-3 rounded-xl border border-dashed px-4 py-3">
+          {pausa && <FaixaDaPausa pausa={pausa} solta />}
+          <FaixaComoFoi data={hoje} blocos={semResposta} />
         </section>
       );
     return (
@@ -139,6 +155,7 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
           {quantasDispensadas > 0 ? "Você dispensou as sugestões de agora. Nada foi alterado nas tarefas." : "Nada pedindo você agora. Escolha um foco ou anote o que surgir."}
         </span>
         {quantasDispensadas > 0 && <Button variant="outline" size="sm" data-slot="mostrar-sugestoes" onClick={mostrarDeNovo}>Mostrar de novo</Button>}
+        <FaixaComoFoi data={hoje} blocos={semResposta} className="w-full border-t border-dashed pt-2.5 text-foreground" />
       </section>
     );
   }
@@ -147,6 +164,7 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
   return (
     <section data-slot="proxima-acao" data-tipo={agora.tipo} data-chave={agora.chave} data-pausa={pausa ? "sim" : undefined} aria-label="Próxima ação" className="rounded-xl border bg-card superficie-destaque">
       {pausa && <FaixaDaPausa pausa={pausa} />}
+      <FaixaComoFoi data={hoje} blocos={semResposta} className="border-b border-borda-cartao py-2 pr-3 pl-5" />
       {/* A ação nova entra com um deslize curto, mas a antiga sai NA HORA: com animação de saída, o botão velho
           continuava clicável por um instante e um segundo clique rápido em "Agora não" caía nele. */}
         <motion.div key={agora.chave} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={suave} className="@container/acao px-5 py-4">
@@ -159,8 +177,8 @@ export function ProximaAcao({ jaAVista }: { jaAVista?: readonly string[] }) {
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button variant="ghost" data-slot="agora-nao" onClick={() => dispensar(agora.chave)}>Agora não</Button>
-              {agora.outro && <Button variant="outline" size="lg" data-slot="proxima-acao-outro" onClick={() => executar(agora.outro!.comando)}>{agora.outro.rotulo}</Button>}
-              <Button size="lg" data-slot="proxima-acao-botao" disabled={somenteLeitura && grava(agora.comando)} onClick={() => executar(agora.comando)}>{agora.rotulo}</Button>
+              {agora.outro && <Button variant="outline" size="lg" data-slot="proxima-acao-outro" disabled={somenteLeitura && grava(agora.outro.comando)} onClick={() => executar(agora.outro!.comando)}>{agora.outro.rotulo}</Button>}
+              <Button size="lg" data-slot="proxima-acao-botao" data-comando={agora.comando.tipo} disabled={somenteLeitura && grava(agora.comando)} onClick={() => executar(agora.comando)}>{agora.rotulo}</Button>
             </div>
           </div>
         </motion.div>

@@ -23,6 +23,8 @@ register(
 
 const PA = await import("../lib/proxima-acao.ts");
 const L = await import("../lib/lembretes.ts");
+const A = await import("../lib/acoes.ts");
+const E = await import("../lib/espera.ts");
 const J = await import("../lib/jornada.ts");
 const T = await import("../lib/tipos.ts");
 
@@ -110,7 +112,7 @@ teste("4. o que está estourado vem antes do passo do foco; tarefa em foco estou
   assert.equal([r2.agora, ...r2.depois].filter((a) => a.tarefaId === "foco3").length, 1);
 });
 
-teste("4. passo seu atrasado: o botão conclui o passo; passo atrasado de outra pessoa abre a tarefa", () => {
+teste("4. passo seu atrasado: o botão conclui o passo; passo atrasado de outra pessoa vira cobrar", () => {
   const meu = tarefa("pm", "Publicar a ata");
   meu.registros[0].proximosPassos[0].prazo = dia(-3);
   const r = PA.proximaAcao(entrada([meu]));
@@ -120,7 +122,12 @@ teste("4. passo seu atrasado: o botão conclui o passo; passo atrasado de outra 
   assert.equal(r.agora.comando.tipo, "concluir_passo");
   const dela = tarefa("pd", "Cobrar a planilha");
   Object.assign(dela.registros[0].proximosPassos[0], { prazo: dia(-3), responsavel: "Marina" });
-  assert.deepEqual(PA.proximaAcao(entrada([dela])).agora.comando, { tipo: "abrir_tarefa", tarefaId: "pd" });
+  const c = PA.proximaAcao(entrada([dela])).agora;
+  assert.equal(c.tipo, "cobrar");
+  assert.equal(c.titulo, "Cobrar Marina");
+  assert.match(c.motivo, /“Passo de Cobrar a planilha” está atrasado há 3 dias, em “Cobrar a planilha”/);
+  assert.deepEqual(c.comando, { tipo: "cobrar", tarefaId: "pd", registroId: "r-pd", passoId: "p-pd" });
+  assert.deepEqual(c.outro.comando, { tipo: "cobrei", tarefaId: "pd", registroId: "r-pd", passoId: "p-pd" });
 });
 
 teste("6. sem foco: planejar o dia; depois de planejar (ou dispensar), a melhor sugestão de foco", () => {
@@ -149,9 +156,9 @@ teste("7. o que pede atenção sem ser crítico entra depois, com cobrar retorno
   const amanha = tarefa("am", "Enviar o convite", { prazo: dia(1) });
   const r = PA.proximaAcao(entrada([emFoco, amanha, semRetorno]));
   assert.equal(r.agora.tipo, "passo");
-  const atencao = r.depois.filter((a) => a.tipo === "atencao");
-  assert.deepEqual(atencao.map((a) => a.tarefaId), ["sr", "am"]);
-  assert.match(atencao[0].motivo, /Sem retorno de Bruno há 9 dias/);
+  assert.deepEqual(r.depois.map((a) => [a.tipo, a.tarefaId]), [["cobrar", "sr"], ["atencao", "am"]]);
+  assert.equal(r.depois[0].titulo, "Cobrar Bruno");
+  assert.match(r.depois[0].motivo, /Sem retorno há 9 dias: o parecer, em “Parecer do jurídico”/);
 });
 
 teste("3. o bloco de agora na rotina vale mais que os lembretes, e o que é crítico entra no motivo", () => {
@@ -174,8 +181,9 @@ teste("3. o bloco de agora na rotina vale mais que os lembretes, e o que é crí
   // bloco de tarefa sem passo do usuário continua com "Ver a rotina"
   const semPasso = PA.proximaAcao(entrada([tarefa("sp1", "Sem passo", { registros: [] })], { blocos: [bloco("b6", "09:30", "11:00", "Sem passo", { tipo: "tarefa", tarefaId: "sp1" })] }));
   assert.equal(semPasso.agora.outro.rotulo, "Ver a rotina");
-  // bloco sem tarefa leva à rotina; bloco marcado como feito ou fora do horário não conta
-  assert.deepEqual(PA.proximaAcao(entrada([comum], { blocos: [bloco("b3", "09:00", "10:30", "Chamados")] })).agora.comando, { tipo: "rotina" });
+  // bloco sem tarefa se responde ali (4.2); bloco marcado como feito ou fora do horário não conta
+  assert.deepEqual(PA.proximaAcao(entrada([comum], { blocos: [bloco("b3", "09:00", "10:30", "Chamados")] })).agora.comando, { tipo: "desfecho", blocoId: "b3", desfecho: "fiz" });
+  assert.notEqual(PA.proximaAcao(entrada([emFoco], { blocos: [bloco("b7", "09:00", "10:30", "Não deu", { naoDeu: { em: "2026-01-05T12:00:00.000Z" } })] })).agora.tipo, "bloco");
   assert.notEqual(PA.proximaAcao(entrada([emFoco], { blocos: [bloco("b4", "09:00", "10:30", "Feito", { feito: true })] })).agora.tipo, "bloco");
   assert.notEqual(PA.proximaAcao(entrada([emFoco], { blocos, agoraMin: m("11:00") })).agora.tipo, "bloco");
 });
@@ -272,6 +280,44 @@ teste("só dados: nenhuma ação leva função, e os textos não têm travessão
   assert.deepEqual(JSON.parse(texto), r, "o resultado sobrevive a ir e voltar por JSON");
   assert.equal(texto.includes("—"), false);
   for (const a of [r.agora, ...r.depois]) assert.ok(a.titulo && a.motivo && a.rotulo && a.chave, a.tipo);
+});
+
+teste("4.2: o que depende de outra pessoa nunca é a próxima ação como trabalho do usuário", () => {
+  const espera = { id: "es1", quem: "Bruno", oQue: "o parecer", desde: dia(-6) };
+  const presa = tarefa("ag", "Contrato novo", { status: "aguardando", esperas: [espera], esperando: espera, prazo: dia(-4) });
+  presa.registros[0].proximosPassos = [passo("pdela", "Enviar a minuta", { responsavel: "Marina", prazo: dia(-2) })];
+  // passo meu em foco vem antes; a cobrança é uma só por tarefa, a do passo atrasado
+  const r = PA.proximaAcao(entrada([presa, emFoco]));
+  assert.deepEqual(tipos(r), ["passo", "cobrar"]);
+  assert.equal(r.depois[0].titulo, "Cobrar Marina");
+  // cobrada a Marina, vale o Bruno; cobrados os dois, a tarefa sai da frente por uns dias
+  const semMarina = A.comPassoCobrado(presa, "r-ag", "pdela");
+  assert.equal(semMarina.registros.at(-1).titulo, "Cobrei Marina");
+  assert.equal(PA.proximaAcao(entrada([semMarina, emFoco])).depois[0].titulo, "Cobrar Bruno");
+  const semNinguem = A.comCobranca(semMarina, "es1");
+  assert.deepEqual(tipos(PA.proximaAcao(entrada([semNinguem, emFoco]))), ["passo"]);
+  // com um passo meu atrasado na mesma tarefa, ele é meu e vem primeiro
+  presa.registros[0].proximosPassos.push(passo("pmeu", "Conferir a minuta", { prazo: dia(-1) }));
+  const meu = PA.proximaAcao(entrada([presa]));
+  assert.equal(meu.agora.tipo, "critico");
+  assert.deepEqual(meu.agora.comando, { tipo: "concluir_passo", tarefaId: "ag", registroId: "r-ag", passoId: "pmeu" });
+});
+
+teste("4.2: aguardando sem dizer quem continua pedindo para abrir a tarefa; foco na mão de alguém vira cobrar", () => {
+  const semNome = tarefa("sn", "Laudo", { status: "aguardando", prazo: dia(-1) });
+  assert.deepEqual(PA.proximaAcao(entrada([semNome])).agora.comando, { tipo: "abrir_tarefa", tarefaId: "sn" });
+  const e = { id: "es2", quem: "Ana", oQue: "", desde: dia(-3) };
+  const foco = tarefa("fa", "Proposta", { status: "aguardando", focoEm: HOJE, esperas: [e], esperando: e, registros: [] });
+  assert.equal(PA.proximaAcao(entrada([foco])).agora.titulo, "Cobrar Ana");
+});
+
+teste("4.2: a mensagem do passo diz o quê, de qual tarefa e o prazo, e muda depois da primeira cobrança", () => {
+  const t = { titulo: "Contrato novo" };
+  const p = { texto: "Enviar a minuta.", responsavel: "Marina Souza", prazo: dia(-2) };
+  const msg = E.mensagemCobrancaDoPasso(t, p);
+  assert.match(msg, /^Oi, Marina! Tudo bem\? Passando para saber de: Enviar a minuta\. É sobre "Contrato novo"\. Era para \d\d\/\d\d\./);
+  assert.ok(!/já falamos/.test(msg));
+  assert.match(E.mensagemCobrancaDoPasso(t, { ...p, cobradoEm: dia(-1) }), /já falamos/);
 });
 
 teste("lembrete de modelo que se repete (sem tarefa) não vira próxima ação", () => {

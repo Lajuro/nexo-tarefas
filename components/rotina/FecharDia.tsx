@@ -1,6 +1,7 @@
 "use client";
 
 // Ritual "Fechar o dia": o par do "Planejar o dia". Uma tela só, curta:
+//   0. Planejado e feito (4.2): os blocos do dia, com o que falta responder resolvido ali.
 //   1. O que saiu hoje (do Diário, só leitura).
 //   2. O que ficou do foco: levar para o próximo dia de trabalho ou soltar. Meus passos vencidos, marcáveis ali.
 //   3. A daily pronta para copiar (texto fixo, sem IA) e, se o ponto ainda está aberto, bater a saída.
@@ -11,20 +12,23 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, CircleCheckBig, CircleMinus, ClipboardCopy, LogOut, Moon, OctagonAlert, Sparkles, Target, CalendarClock } from "lucide-react";
+import { ArrowRight, CalendarCheck2, CircleCheckBig, CircleMinus, CircleSlash, ClipboardCopy, LogOut, Moon, OctagonAlert, Sparkles, Target, CalendarClock } from "lucide-react";
 import { useMarcarDia } from "@/components/assistente/useHabito";
 import { pedirMomentoDoDia } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
 import { CatTag, ItemPasso, PrioBadge, copiarTexto } from "@/components/comum";
-import { minutoDeAgora, usePonto, useJornada } from "@/components/jornada/pecas";
+import { LinkParaODestino, ListaComoFoi } from "@/components/jornada/ComoFoi";
+import { minutoDeAgora, useMinuto, usePonto, useJornada } from "@/components/jornada/pecas";
 import { useHoje } from "@/components/useHoje";
 import { Button } from "@/components/ui/button";
 import { CampoSwitch } from "@/components/ui/controles";
+import { BarraEmPartes } from "@/components/ui/graficos";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { comFocoEm, comPassoAlternado } from "@/lib/acoes";
 import { dailyDoFechamento, linhasDoQueFoiFeito, montarFechamento } from "@/lib/fechamento";
 import { tituloDoDia } from "@/lib/diario";
-import { contarPonto, diaDe } from "@/lib/jornada";
+import { type PlanejadoEFeito, planejadoEFeito } from "@/lib/desfecho";
+import { type Jornada, blocosDoDia, contarPonto, diaDe, duracao } from "@/lib/jornada";
 import { lerPref, usePref } from "@/lib/preferencias";
 import type { Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
@@ -72,6 +76,48 @@ export function FecharDia({ aberto, fechar }: { aberto: boolean; fechar: () => v
   );
 }
 
+/** "5 de 7 blocos, 4h30 de 6h", a barra com um traço por bloco, os que faltam responder e os que não deram. */
+function PlanejadoEFeitoDoDia({ data, jornada, plano: p, aoIr }: { data: string; jornada: Jornada; plano: PlanejadoEFeito; aoIr: () => void }) {
+  const [verPorVir, setVerPorVir] = useState(false);
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  return (
+    <div data-slot="planejado-e-feito" className="flex flex-col gap-2.5">
+      <div>
+        <p className="mb-1.5 flex items-baseline gap-1.5 text-[13px]">
+          <span data-slot="planejado-feitos" className="font-semibold tabular-nums">{p.feitos.length} de {plural(p.total, "bloco cumprido", "blocos cumpridos")}</span>
+          <span className="text-muted-foreground tabular-nums">· {duracao(p.minutosFeitos)} de {duracao(p.minutos)}</span>
+        </p>
+        <BarraEmPartes emUnidades rotulo="Blocos do dia" partes={[
+          { chave: "feitos", valor: p.feitos.length, rotulo: plural(p.feitos.length, "cumprido", "cumpridos"), classe: "bg-sucesso" },
+          { chave: "sem-resposta", valor: p.semResposta.length, rotulo: `${p.semResposta.length} sem resposta`, classe: "bg-alerta" },
+          { chave: "nao-deu", valor: p.naoDeu.length, rotulo: `${p.naoDeu.length} que não ${p.naoDeu.length === 1 ? "deu" : "deram"}`, classe: "bg-foreground/35" },
+          { chave: "por-vir", valor: p.porVir.length, rotulo: `${p.porVir.length} por vir`, classe: "bg-foreground/12" },
+        ]} />
+      </div>
+      {p.semResposta.length > 0 && <ListaComoFoi data={data} blocos={p.semResposta} />}
+      {p.porVir.length > 0 && (
+        verPorVir ? <ListaComoFoi data={data} blocos={p.porVir} /> : (
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {plural(p.porVir.length, "bloco ainda não terminou", "blocos ainda não terminaram")}.
+            <Button variant="link" size="sm" className="h-6 px-0 text-xs" data-slot="resolver-por-vir" onClick={() => setVerPorVir(true)}>Resolver agora</Button>
+          </p>
+        )
+      )}
+      {p.naoDeu.length > 0 && (
+        <ul data-slot="fechamento-nao-deu" className="flex flex-col gap-1 text-[13px]">
+          {p.naoDeu.map((b) => (
+            <li key={b.id} className="flex min-w-0 items-center gap-2">
+              <CircleSlash aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 truncate"><span className="text-muted-foreground">Não deu:</span> {b.titulo || "Bloco"}</span>
+              <LinkParaODestino jornada={jornada} bloco={b} aoIr={aoIr} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Conteudo({ fechar }: { fechar: () => void }) {
   const { dados, atualizarTarefa, toast } = useNexo();
   const router = useRouter();
@@ -87,6 +133,9 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   // Os focos que estavam abertos ao abrir a janela continuam na lista depois de levados ou soltos (com a escolha marcada).
   const [focosDaAbertura] = useState(() => f.focosAbertos.map((t) => t.id));
   const conta = contarPonto(jornada.config, diaDe(jornada, hoje), hoje, minutoDeAgora());
+  // o plano do dia ao lado do que aconteceu (4.2): o bloco sem resposta se resolve aqui, antes de fechar
+  const agora = useMinuto();
+  const plano = useMemo(() => planejadoEFeito(jornada.dias.get(hoje)?.folga ? [] : blocosDoDia(jornada, hoje).blocos, agora), [jornada, hoje, agora]);
   const pontoAberto = conta.estado === "aberto";
 
   const focos = focosDaAbertura.map((id) => tarefas.find((t) => t.id === id)).filter((t): t is Tarefa => !!t);
@@ -136,6 +185,12 @@ function Conteudo({ fechar }: { fechar: () => void }) {
       </header>
 
       <DialogBody className="flex flex-col gap-5">
+        {plano.total > 0 && (
+          <Bloco titulo="Planejado e feito" icone={<CalendarCheck2 />}>
+            <PlanejadoEFeitoDoDia data={hoje} jornada={jornada} plano={plano} aoIr={fechar} />
+          </Bloco>
+        )}
+
         <Bloco titulo="O que saiu hoje" icone={<CircleCheckBig />} contagem={f.feitos.length}>
           {feitos.length ? (
             <ul data-slot="fechamento-feitos" className="flex flex-col gap-1 text-[13px] leading-snug">

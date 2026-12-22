@@ -39,6 +39,8 @@ export interface Passo {
   feitoEm?: string | null;
   responsavel?: string;
   prazo?: string | null;
+  /** AAAA-MM-DD: a última vez que o usuário cobrou este passo de quem responde por ele (4.2). */
+  cobradoEm?: string | null;
   [extra: string]: unknown;
 }
 
@@ -851,6 +853,11 @@ export interface BlocoDaJornada {
    */
   registroId?: string;
   /**
+   * O usuário disse que não deu para fazer (4.2). O bloco continua no plano do dia, para o fechamento mostrar o
+   * planejado e o feito; `para` é a cópia que entrou em outro horário. Só existe quando foi dito, e bloco feito não tem.
+   */
+  naoDeu?: { em: string; para?: { data: string; blocoId: string } | null };
+  /**
    * O bloco é uma reunião (3.21): quem participa e a tarefa a que ela serve. É um campo opcional, e não um
    * tipo novo de bloco, de propósito: uma versão antiga trocaria um tipo que não conhece por "atividade" na
    * primeira gravação da rotina, em todos os dias de uma vez. Um campo a mais ela preserva (faz spread).
@@ -1052,6 +1059,7 @@ export function normalizarPasso(p: Partial<Passo>): Passo {
     feitoEm: p.feitoEm ?? null,
     responsavel: str(p.responsavel),
     prazo: p.prazo ?? null,
+    ...(p.cobradoEm === undefined ? {} : { cobradoEm: dataReal(p.cobradoEm) ? p.cobradoEm : null }),
   };
 }
 
@@ -1453,6 +1461,15 @@ export function normalizarBloco(b: Partial<BlocoDaJornada>): BlocoDaJornada {
   // o registro em que o bloco virou (3.46): só num bloco de tarefa, e só vai para o arquivo quando existe
   if (bloco.tarefaId && typeof b.registroId === "string" && ID_VALIDO.test(b.registroId)) bloco.registroId = b.registroId;
   else delete bloco.registroId;
+  // "não deu" (4.2): só num bloco de trabalho que não foi cumprido; o destino só vale inteiro
+  const nd = b.naoDeu as BlocoDaJornada["naoDeu"] | null;
+  if (nd && typeof nd === "object" && !Array.isArray(nd) && tipo !== "pausa" && !bloco.feito) {
+    const para = nd.para && typeof nd.para === "object" ? nd.para : null;
+    bloco.naoDeu = {
+      ...nd, em: str(nd.em).slice(0, 40) || agoraISO(),
+      para: para && dataReal(para.data) && typeof para.blocoId === "string" && ID_VALIDO.test(para.blocoId) ? { data: para.data, blocoId: para.blocoId } : null,
+    };
+  } else delete bloco.naoDeu;
   return bloco;
 }
 

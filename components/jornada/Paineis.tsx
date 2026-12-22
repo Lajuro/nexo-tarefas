@@ -30,7 +30,7 @@ export function AvisoDeExtra({ resumo, esperado }: { resumo: ResumoDoPlano; espe
 }
 
 export function FocosSemHorario({ blocos, focos, aoEncaixar }: { blocos: BlocoDaJornada[]; focos: Tarefa[]; aoEncaixar: (t: Tarefa) => void }) {
-  const semHorario = focos.filter((t) => aberta(t) && !blocos.some((b) => b.tarefaId === t.id));
+  const semHorario = focos.filter((t) => aberta(t) && !blocos.some((b) => b.tarefaId === t.id && !b.naoDeu));
   if (!semHorario.length) return null;
   return (
     <Painel titulo="Foco de hoje sem horário" icone={<CalendarPlus />} contagem={semHorario.length} corpoClassName="px-2 pt-0 pb-2">

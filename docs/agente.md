@@ -44,7 +44,7 @@ Se o pedido for **mudar o código do Nexo**, este não é o arquivo: leia o `AGE
 | **Link** | Um endereço guardado, ligado ou não a tarefas. | `guardar_link` |
 | **Assunto para falar** | O que levar para a próxima conversa com uma pessoa. | `assunto_para_falar` |
 | **O dia** | O plano de hoje (as tarefas em que ele vai trabalhar, na ordem), o dia fechado (o que fica para o próximo dia de trabalho e a daily) e a revisão da semana. É a tela **Assistente**. | `ver_dia`, `planejar_o_dia`, `fechar_o_dia`, `ver_semana`, `guardar_revisao_da_semana` |
-| **Rotina e ponto** | O dia em blocos de horário, a entrada, as pausas e a saída, com a hora prevista de sair e o banco de horas. | `ver_rotina`, `bater_ponto`, `bloco_da_rotina` |
+| **Rotina e ponto** | O dia em blocos de horário, a entrada, as pausas e a saída, com a hora prevista de sair e o banco de horas. | `ver_rotina`, `bater_ponto`, `bloco_da_rotina`, `como_foi_o_bloco` |
 | **Pessoas e times** | Quem é quem: cargo, área, com o que a pessoa ajuda, os passos que são dela. | `listar_pessoas`, `ver_pessoa`, `guardar_pessoa`, `listar_times`, `guardar_time` |
 | **Caixa do agente** | O que você deixou esperando o dono: as suas **perguntas** (o que não soube onde encaixar) e, quando ele escolheu que você só propõe, as suas **propostas**. Ele resolve na tela, com um clique. | `perguntar_ao_dono`, `caixa_de_entrada` |
 
@@ -191,6 +191,7 @@ nexo ver_rotina
 nexo bloco_da_rotina --inicio 14:00 --fim 15:00 --tarefa <id>
 nexo bloco_da_rotina --json '{ "inicio": "16:00", "fim": "16:30", "titulo": "Alinhamento", "participantes": ["Marina"] }'
 nexo bloco_da_rotina --bloco <id do bloco> --feito      # mudar um que existe
+nexo como_foi_o_bloco --bloco <id do bloco> --resposta nao_deu   # fiz, continuar ou nao_deu (remarca sozinho)
 ```
 A resposta avisa em `bate_com` se o horário já tem outro bloco. Você não remove bloco: se errou, `desfazer`.
 

@@ -31,7 +31,8 @@ import {
   type Jornada, NOME_DO_DIA, bancoDeHoras, blocoNoInstante, blocosDoDia, comBloco, comDia, comDiaReaberto, comEntrada, comPausaEncerrada, comPausaIniciada, comSaida, contarPonto, diaDaSemana,
   diaDe, duracao, emHora, emMinutos, esperadoNoDia, feriadoDoDia, lerHora, lerJornada, novoBloco, pausaPlanejada, saldoEmTexto,
 } from "./jornada";
-import { diasParaLancar, saidaPara } from "./lancamentos";
+import { DESFECHOS, type Desfecho, paraOndeFoi, planoDoDesfecho, situacaoDoBloco } from "./desfecho";
+import { comVariosDias, diasParaLancar, saidaPara } from "./lancamentos";
 import { aberta, gerarLembretes, passosAbertosDe, ultimaAtividade } from "./lembretes";
 import { referenciasDaTarefa } from "./links";
 import { apelidosDosPassos, comPanorama, panoramaDaResposta, refDosPassos } from "./panorama";
@@ -484,6 +485,13 @@ function jornadaLegivel(ctx: Contexto): { items: ItemDaJornada[]; j: Jornada } {
   return { items: colecaoLegivel(ctx, "jornada") as ItemDaJornada[], j: lerJornada(ctx.dados.jornada) };
 }
 
+/** O bloco pelo id ou pelo título exato (se só um tem esse título). */
+function acharBloco(blocos: BlocoDaJornada[], ref: string, data: string): BlocoDaJornada {
+  const porTitulo = blocos.filter((b) => chave(b.titulo) === chave(ref));
+  const achado = blocos.find((b) => b.id === ref) ?? (porTitulo.length === 1 ? porTitulo[0] : null);
+  return achado ?? erro(porTitulo.length > 1 ? `Há ${porTitulo.length} blocos com o título "${ref}" nesse dia: use o id (ver_rotina).` : `Não achei o bloco "${ref.slice(0, 80)}" na rotina de ${formatarData(data, false)}. Veja os ids em ver_rotina.`);
+}
+
 /** A rotina de um dia como o agente a lê: os blocos (do dia ou do dia padrão) e a conta do ponto. */
 function rotinaParaLer(j: Jornada, data: string, hoje: string, hora: string | undefined) {
   const agora = data === hoje && horaValida(hora) ? emMinutos(hora) : null;
@@ -499,6 +507,8 @@ function rotinaParaLer(j: Jornada, data: string, hoje: string, hora: string | un
     blocos: blocos.map((b) => ({
       id: b.id, inicio: b.inicio, fim: b.fim, titulo: b.titulo, tipo: b.tipo, ...(b.tarefaId ? { tarefa: b.tarefaId } : {}), ...(b.reuniao ? { reuniao_com: b.reuniao.participantes } : {}),
       ...(b.nota ? { nota: b.nota } : {}), ...(b.feito ? { feito: true } : {}),
+      ...(b.naoDeu ? { nao_deu: true, ...(paraOndeFoi(j, b) ? { foi_para: { data: paraOndeFoi(j, b)!.data, inicio: paraOndeFoi(j, b)!.bloco.inicio } } : {}) } : {}),
+      ...((agora != null || data < hoje) && situacaoDoBloco(b, agora) === "sem_resposta" ? { sem_resposta: true } : {}),
     })),
     ...(doPadrao && blocos.length ? { blocos_do_dia_padrao: true } : {}),
     ...(atual ? { bloco_de_agora: atual.titulo } : {}),
@@ -1497,12 +1507,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
       const blocos = blocosDoDia(j, data).blocos;
       const tarefa = a.tarefa ? acharTarefa(ctx, txt(a.tarefa)) : null;
       const ref = txt(a.bloco);
-      let atual: BlocoDaJornada | null = null;
-      if (ref) {
-        const porTitulo = blocos.filter((b) => chave(b.titulo) === chave(ref));
-        atual = blocos.find((b) => b.id === ref) ?? (porTitulo.length === 1 ? porTitulo[0] : null);
-        if (!atual) erro(porTitulo.length > 1 ? `Há ${porTitulo.length} blocos com o título "${ref}" nesse dia: use o id (ver_rotina).` : `Não achei o bloco "${ref.slice(0, 80)}" na rotina de ${formatarData(data, false)}. Veja os ids em ver_rotina.`);
-      }
+      const atual = ref ? acharBloco(blocos, ref, data) : null;
       const inicio = txt(a.inicio) || atual?.inicio || erro('Falta "inicio": a hora em que o bloco começa (HH:MM).');
       const fim = txt(a.fim) || atual?.fim || erro('Falta "fim": a hora em que o bloco termina (HH:MM).');
       if (fim <= inicio) erro(`O fim (${fim}) precisa ser depois do início (${inicio}), no mesmo dia.`);
@@ -1513,7 +1518,9 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
       const participantes = a.participantes !== undefined ? lst(a.participantes).map((n) => n.slice(0, 120)) : null;
       if (participantes?.length && tipo === "pausa") erro("Uma pausa não é reunião: tire os participantes ou mude o tipo.");
       const reuniao = participantes ? (participantes.length ? { participantes, tarefaId: tipo === "tarefa" ? null : tarefa?.id ?? atual?.reuniao?.tarefaId ?? null } : undefined) : atual?.reuniao;
-      const base = { ...(atual ?? {}), inicio, fim, titulo, tipo, tarefaId, reuniao, ...(a.nota !== undefined ? { nota: txt(a.nota) } : {}), ...(typeof a.feito === "boolean" ? { feito: a.feito } : {}) };
+      // quem ganha outro horário volta a ser um bloco a fazer (4.2)
+      const mudouDeHora = !!atual && (inicio !== atual.inicio || fim !== atual.fim);
+      const base = { ...(atual ?? {}), ...(mudouDeHora ? { naoDeu: undefined } : {}), inicio, fim, titulo, tipo, tarefaId, reuniao, ...(a.nota !== undefined ? { nota: txt(a.nota) } : {}), ...(typeof a.feito === "boolean" ? { feito: a.feito } : {}) };
       const bloco = atual ? normalizarBloco(base) : novoBloco(base);
       const bate = blocos.filter((b) => b.id !== bloco.id && emMinutos(b.inicio) < emMinutos(bloco.fim) && emMinutos(b.fim) > emMinutos(bloco.inicio));
       const novos = comDia(items, data, (dia) => comBloco(dia, j.config, bloco));
@@ -1527,6 +1534,36 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
           data,
           ...(bate.length ? { bate_com: bate.map((b) => `${b.titulo} (${b.inicio} às ${b.fim})`) } : {}),
         },
+      };
+    },
+  }),
+
+  escrita({
+    nome: "como_foi_o_bloco",
+    descricao: "Diz como foi um bloco da rotina que já começou: fiz (cumprido), continuar (mais 30 minutos, ali mesmo ou no próximo horário livre) ou nao_deu (o bloco fica no dia como \"não deu\" e o app marca uma cópia no próximo horário livre). Só quando o dono disser o que aconteceu. Os blocos que esperam resposta vêm com sem_resposta em ver_rotina.",
+    parametros: {
+      bloco: { tipo: "texto", descricao: "Id do bloco (de ver_rotina) ou o título exato.", obrigatorio: true, max: 200 },
+      resposta: { tipo: "escolha", descricao: "O que aconteceu.", obrigatorio: true, opcoes: [...DESFECHOS] },
+      data: { tipo: "data", descricao: "O dia do bloco (padrão: hoje). Não pode ser um dia que ainda não chegou." },
+      remarcar: { tipo: "logico", descricao: "Só para nao_deu: false não procura outro horário (padrão: true)." },
+    },
+    executar: (ctx, a) => {
+      const { items, j } = jornadaLegivel(ctx);
+      const data = txt(a.data) || ctx.hoje;
+      if (data > ctx.hoje) erro("Esse dia ainda não chegou: não há como dizer como foi.");
+      const agora = horaValida(ctx.hora) ? emMinutos(ctx.hora) : 0;
+      const bloco = acharBloco(blocosDoDia(j, data).blocos, txt(a.bloco), data);
+      if (bloco.tipo === "pausa") erro("Pausa não tem resposta: só blocos de tarefa, atividade e reunião.");
+      if (data === ctx.hoje && emMinutos(bloco.inicio) > agora) erro(`O bloco "${bloco.titulo}" só começa às ${bloco.inicio}. Para mudar o horário dele, use bloco_da_rotina.`);
+      const desfecho = txt(a.resposta) as Desfecho;
+      if (bloco.reuniao && desfecho === "continuar") erro("Reunião não continua sozinha: use bloco_da_rotina para mudar o fim dela.");
+      const plano = planoDoDesfecho(j, { data, bloco, hoje: ctx.hoje, agora, desfecho, ...(a.remarcar === false ? { remarcar: false } : {}) });
+      const novos = comVariosDias(items, plano.datas, (dia) => plano.aplicar(dia, j.config));
+      return {
+        resumo: plano.texto.replace(/\.$/, ""),
+        colecoes: { jornada: novos },
+        alvo: { rota: "/rotina" },
+        resposta: { o_que_aconteceu: plano.texto, ...(plano.destino ? { destino: { data: plano.destino.data, inicio: plano.destino.inicio, fim: plano.destino.fim } } : {}) },
       };
     },
   }),

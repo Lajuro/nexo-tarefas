@@ -138,8 +138,8 @@ export const AJUDA: AjudaDaTela[] = [
     como: [
       "Digite a hora em que entrou (ou vai entrar) e veja a que horas sai. Também funciona ao contrário: digite a saída e veja a entrada. Só o botão registra.",
       "A faixa do topo mostra a semana. O que está tracejado em âmbar ficou sem lançar: clique no dia, ou em Lançar todos para resolver de uma vez.",
-      "Reserve horários com Novo bloco: para uma tarefa, uma atividade ou uma pausa. Arraste para mudar o horário.",
-      "Marque um bloco como reunião para ele aparecer na tela Hoje com a pauta.",
+      "Reserve horários com Novo bloco: para uma tarefa, uma atividade, uma reunião ou uma pausa. Arraste para mudar o horário.",
+      "Quando um bloco termina, diga como foi: Fiz, Continuar (mais 30 minutos) ou Não deu, que já leva o bloco para o próximo horário livre.",
       "O dia padrão é o que se repete em cada dia da semana. Mexer num dia não muda o padrão.",
     ],
     mostrar: [

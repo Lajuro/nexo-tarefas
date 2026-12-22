@@ -155,7 +155,7 @@ function Cena({
           const nome = b.titulo || VISUAL_DO_BLOCO[b.tipo].nome;
           const passou = emMinutos(b.fim) <= agora;
           return (
-            <Dica key={b.id} texto={`${nome}, das ${b.inicio} às ${b.fim}${b.feito ? " (feito)" : b.id === atualId ? " (agora)" : ""}`}>
+            <Dica key={b.id} texto={`${nome}, das ${b.inicio} às ${b.fim}${b.feito ? " (feito)" : b.naoDeu ? " (não deu)" : b.id === atualId ? " (agora)" : ""}`}>
               <Link href="/rotina" data-slot="bloco-do-horizonte" data-agora={b.id === atualId || undefined} aria-label={`${nome}, das ${b.inicio} às ${b.fim}`}
                 style={{ left: de, width: larg, top: y(de + larg / 2) - 12, height: 40 }}
                 className="absolute rounded-lg text-foreground transition-colors outline-none hover:bg-foreground/6 focus-visible:ring-[3px] focus-visible:ring-ring/40">

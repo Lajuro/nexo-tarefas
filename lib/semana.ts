@@ -62,10 +62,10 @@ export interface BaseDoPlano {
 export function diaNoPrompt(j: Jornada, data: string, hoje: string, apelidoDe: (id: string | null | undefined) => string): string {
   const esperado = esperadoNoDia(j.config, j.dias.get(data), data);
   const blocos = blocosDoDia(j, data).blocos.filter((b) => b.tipo !== "pausa");
-  const ocupado = minutosCobertos(blocos);
+  const ocupado = minutosCobertos(blocos.filter((b) => !b.naoDeu));
   const compromissos = blocos.map((b) => {
     const dela = b.tipo === "tarefa" ? apelidoDe(b.tarefaId) : "";
-    return `${b.inicio}-${b.fim} ${b.reuniao ? "reunião: " : ""}${b.titulo || (dela ? "bloco de tarefa" : "compromisso")}${dela ? ` (reservado para [${dela}])` : ""}`;
+    return `${b.inicio}-${b.fim} ${b.reuniao ? "reunião: " : ""}${b.titulo || (dela ? "bloco de tarefa" : "compromisso")}${dela ? ` (reservado para [${dela}])` : ""}${b.feito ? " (feito)" : b.naoDeu ? " (não deu para fazer)" : ""}`;
   });
   return `${data} (${nomeDoDia(data)}${data === hoje ? ", hoje" : ""}): jornada de ${duracao(esperado)}; ${compromissos.length ? `compromissos: ${compromissos.join("; ")}; ` : "sem compromisso marcado; "}livre: cerca de ${duracao(Math.max(0, esperado - ocupado))}`;
 }

@@ -60,7 +60,7 @@ export function useJornada() {
   const salvarConfig = useCallback((fn: (c: ConfigDaJornada) => ConfigDaJornada) => salvarJornada((items) => comConfig(items, fn)), [salvarJornada]);
   /** Muda vários dias numa gravação só e oferece desfazer. O desfazer devolve só esses dias, e recusa se um deles mudou depois. */
   const salvarDias = useCallback(
-    async (datas: readonly string[], fn: (dia: DiaDaJornada, config: ConfigDaJornada) => DiaDaJornada, texto: string) => {
+    async (datas: readonly string[], fn: (dia: DiaDaJornada, config: ConfigDaJornada) => DiaDaJornada, texto: string, opcoes?: { outra?: { label: string; onClick: () => void } }) => {
       const antes = new Map<string, DiaDaJornada | undefined>();
       const gravados = new Map<string, string>();
       const ok = await salvarJornada((items) => {
@@ -81,7 +81,7 @@ export function useJornada() {
         });
         if (mexeram) toast(datas.length > 1 ? "Um desses dias mudou depois, então não desfiz." : "O dia mudou depois, então não desfiz.", "erro");
         return voltou && !mexeram;
-      });
+      }, opcoes);
       return true;
     },
     [salvarJornada, toast],
@@ -140,6 +140,9 @@ export const VISUAL_DO_BLOCO: Record<TipoDeBloco, { nome: string; icone: LucideI
   atividade: { nome: "Atividade", icone: Wrench, caixa: "border-info/25 bg-card bg-[linear-gradient(color-mix(in_oklab,var(--info)_10%,transparent)_0_100%)] hover:border-info/50", texto: "text-info", ponto: "bg-info", trilho: "before:bg-info" },
   pausa: { nome: "Pausa", icone: Coffee, caixa: "border-border bg-muted hover:border-foreground/25", texto: "text-muted-foreground", ponto: "bg-muted-foreground/60", trilho: "before:bg-muted-foreground/50" },
 };
+
+/** O bloco que não deu (4.2): neutro e tracejado, sem esmaecer, porque para onde ele foi é para ler. */
+export const CAIXA_DO_NAO_DEU = "border-dashed border-foreground/25 bg-muted/50 bg-none text-muted-foreground hover:border-foreground/40 before:bg-muted-foreground/40";
 
 /**
  * Campo de hora digitável: aceita "8", "815", "8:15" e "08h15", e devolve "HH:MM" (ou "" vazio).

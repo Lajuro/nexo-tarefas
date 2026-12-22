@@ -144,6 +144,20 @@ export function comCobranca(t: Tarefa, esperaId?: string | null): Tarefa {
   };
 }
 
+/** "Já cobrei" de um passo que ficou com outra pessoa (4.2): anota na linha do tempo e guarda o dia no próprio passo. */
+export function comPassoCobrado(t: Tarefa, registroId: string, passoId: string, hoje = hojeISO()): Tarefa {
+  const passo = t.registros.find((r) => r.id === registroId)?.proximosPassos.find((p) => p.id === passoId && !p.feito);
+  if (!passo) return t;
+  const quem = (passo.responsavel ?? "").trim();
+  return {
+    ...t,
+    registros: [
+      ...t.registros.map((r) => (r.id !== registroId ? r : { ...r, proximosPassos: r.proximosPassos.map((p) => (p.id === passoId ? { ...p, cobradoEm: hoje } : p)) })),
+      normalizarRegistro({ tipo: "atividade", data: hoje, titulo: quem ? `Cobrei ${quem}` : "Cobrei o retorno", anotacoes: `Sobre: ${passo.texto}` }),
+    ],
+  };
+}
+
 /** Registra uma sessão de foco na timeline: uma atividade com a duração e o que o usuário escreveu que saiu dela. */
 export function comSessaoDeFoco(t: Tarefa, minutos: number, nota: string): Tarefa {
   const min = Math.max(1, Math.round(minutos));

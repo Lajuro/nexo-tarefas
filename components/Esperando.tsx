@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Copy, Hourglass, MessageSquareReply, Pencil, PlayCircle, UserPlus, X } from "lucide-react";
+import { toast as sonner } from "sonner";
 import { useNexo } from "./Provider";
 import { AvatarPessoa, Campo, Modal, copiarTexto } from "./comum";
 import { Button } from "@/components/ui/button";
@@ -16,13 +17,41 @@ import { Label } from "@/components/ui/controles";
 import { SeletorData, somarDias } from "@/components/ui/data";
 import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/popover";
-import { aplicarStatus, comCobranca, comLembrete, comListaDeEsperas, comRetornoRecebido } from "@/lib/acoes";
+import { aplicarStatus, comCobranca, comLembrete, comListaDeEsperas, comPassoCobrado, comRetornoRecebido } from "@/lib/acoes";
 import { itemRemovivel } from "@/lib/animacoes";
-import { diasDaEspera, esperasDe, historicoDaEspera, mensagemCobranca, nomesEsperados } from "@/lib/espera";
+import { diasDaEspera, esperasDe, historicoDaEspera, mensagemCobranca, mensagemCobrancaDoPasso, nomesEsperados } from "@/lib/espera";
 import { LIMITES } from "@/lib/lembretes";
 import { nomesConhecidos } from "@/lib/pessoas";
 import { type Espera, MAX_ESPERAS, type Tarefa, hojeISO, novoId } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
+
+/** O que se cobra: uma espera da tarefa ou um passo que ficou com outra pessoa (4.2). */
+export interface Cobranca { esperaId?: string; registroId?: string; passoId?: string }
+
+/**
+ * Cobrar em dois cliques, de qualquer tela (4.2): o primeiro copia a mensagem pronta, e o aviso que aparece já
+ * oferece o segundo, "Já cobrei", que anota na linha do tempo e tira a cobrança da frente por uns dias.
+ */
+export function useCobrar() {
+  const { dados, atualizarComVolta, toast } = useNexo();
+  const alvo = (tarefaId: string, c: Cobranca) => {
+    const t = dados?.tarefas.find((x) => x.id === tarefaId);
+    const passo = c.passoId ? t?.registros.find((r) => r.id === c.registroId)?.proximosPassos.find((p) => p.id === c.passoId) : undefined;
+    const espera = t && !c.passoId ? esperasDe(t).find((e) => e.id === c.esperaId) ?? esperasDe(t)[0] : undefined;
+    return { t, passo, espera, quem: primeiroNome(passo?.responsavel ?? espera?.quem ?? "") };
+  };
+  const cobrei = async (tarefaId: string, c: Cobranca) => {
+    const { quem } = alvo(tarefaId, c);
+    return !!(await atualizarComVolta(tarefaId, (t) => (c.passoId && c.registroId ? comPassoCobrado(t, c.registroId, c.passoId) : comCobranca(t, c.esperaId)), `Cobrança${quem ? ` de ${quem}` : ""} anotada na linha do tempo.`));
+  };
+  const cobrar = async (tarefaId: string, c: Cobranca) => {
+    const { t, passo, espera, quem } = alvo(tarefaId, c);
+    if (!t) return;
+    if (!(await copiarTexto(passo ? mensagemCobrancaDoPasso(t, passo) : mensagemCobranca(t, espera)))) return void toast("Não consegui copiar automaticamente.", "erro");
+    sonner(`Mensagem${quem ? ` para ${quem}` : ""} copiada.`, { description: "É só colar no chat ou no e-mail. Mandou? Anote aqui.", duration: 15000, action: { label: "Já cobrei", onClick: () => void cobrei(tarefaId, c) } });
+  };
+  return { cobrar, cobrei };
+}
 
 const EVENTO = "nexo:esperando";
 /** Abre a janela "Esperando quem?" para a tarefa. `mais`: já com uma linha nova, para esperar mais alguém. */

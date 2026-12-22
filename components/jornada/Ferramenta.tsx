@@ -5,20 +5,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { ArrowRight, CalendarClock, CircleDashed, Coffee, LogIn, LogOut, Play } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, CircleDashed, Coffee, LogIn, LogOut, Play } from "lucide-react";
 import { useHoje } from "@/components/useHoje";
 import { Painel } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/diversos";
 import { Dica, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { type Desfecho, blocosSemResposta } from "@/lib/desfecho";
 import { avisosDoMinuto, blocoNoInstante, blocosDoDia, contarPonto, duracao, emHora, emMinutos, pausaPlanejada } from "@/lib/jornada";
 import { diasParaLancar, saidaPara } from "@/lib/lancamentos";
 import { gravarPref, lerPref, usePref } from "@/lib/preferencias";
 import { notificar } from "@/lib/notificar";
 import type { BlocoDaJornada } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
+import { ListaComoFoi } from "./ComoFoi";
+import { idDoAvisoDeFim, useDesfecho } from "./useDesfecho";
 import { VISUAL_DO_BLOCO, horaDeAgora, useJornada, useMinuto, usePonto } from "./pecas";
 import { useEncerrarDia } from "@/components/rotina/FecharDia";
 
@@ -33,7 +36,7 @@ export function useRotinaDeHoje() {
   return useMemo(() => {
     const dia = jornada.dias.get(hoje);
     const { blocos } = blocosDoDia(jornada, hoje);
-    return { hoje, agora, pronta, dia, blocos, semLancar: pronta ? diasParaLancar(jornada, hoje).length : 0, conta: contarPonto(jornada.config, dia, hoje, agora), pausaDoDia: pausaPlanejada(jornada.config, dia), ...blocoNoInstante(blocos, agora) };
+    return { hoje, agora, pronta, dia, blocos, semResposta: dia?.folga ? [] : blocosSemResposta(blocos, agora), semLancar: pronta ? diasParaLancar(jornada, hoje).length : 0, conta: contarPonto(jornada.config, dia, hoje, agora), pausaDoDia: pausaPlanejada(jornada.config, dia), ...blocoNoInstante(blocos, agora) };
   }, [jornada, hoje, agora, pronta]);
 }
 
@@ -132,7 +135,13 @@ export function FerramentaRotina() {
           <p className="flex-1 text-[13px] font-semibold tracking-tight">Rotina de hoje</p>
           <Button asChild variant="ghost" size="sm" onClick={() => setAberto(false)}><Link href="/rotina">Abrir <ArrowRight /></Link></Button>
         </div>
-        <div data-slot="rotina-rapida" className="flex flex-col gap-2 p-3">
+        <div data-slot="rotina-rapida" className="flex max-h-[min(34rem,70vh)] flex-col gap-2 overflow-y-auto p-3">
+          {r.semResposta.length > 0 && (
+            <div className="mb-1 border-b pb-3">
+              <p className="mb-1.5 px-0.5 text-xs font-medium text-muted-foreground">Como foi?</p>
+              <ListaComoFoi data={r.hoje} blocos={r.semResposta} />
+            </div>
+          )}
           {atual && <LinhaDoBloco rotulo="Agora" bloco={atual} detalhe={`até ${atual.fim} · faltam ${duracao(restante)}`} parte={duracaoDoAtual ? ((duracaoDoAtual - restante) / duracaoDoAtual) * 100 : 0} />}
           {proximo && <LinhaDoBloco rotulo={atual ? "Depois" : "Próximo bloco"} bloco={proximo} detalhe={`às ${proximo.inicio} · em ${duracao(emQuanto)}`} />}
           {!atual && !proximo && (
@@ -161,8 +170,22 @@ const lerAvisados = (hoje: string): Set<string> => {
   return new Set(v && v.data === hoje && Array.isArray(v.chaves) ? v.chaves.filter((c) => typeof c === "string") : []);
 };
 
+/** Os botões do aviso de fim. O aviso é desenhado fora do Provider: aqui só entra o que vem pronto. */
+function RespostasDoAviso({ detalhe, reuniao, aoResponder }: { detalhe: string; reuniao: boolean; aoResponder: (d: Desfecho) => void }) {
+  return (
+    <span data-slot="respostas-do-aviso" className="flex flex-col gap-2">
+      <span>{detalhe}</span>
+      <span className="flex flex-wrap gap-1.5">
+        <Button size="sm" data-desfecho="fiz" onClick={() => aoResponder("fiz")}><Check /> {reuniao ? "Aconteceu" : "Fiz"}</Button>
+        {!reuniao && <Button size="sm" variant="outline" className="text-foreground" data-desfecho="continuar" onClick={() => aoResponder("continuar")}>Continuar</Button>}
+        <Button size="sm" variant="outline" className="text-foreground" data-desfecho="nao_deu" onClick={() => aoResponder("nao_deu")}>{reuniao ? "Não aconteceu" : "Não deu"}</Button>
+      </span>
+    </span>
+  );
+}
+
 /**
- * Avisa quando um bloco começa, quando está acabando, quando a jornada se completa e quando a pausa
+ * Avisa quando um bloco começa, quando está acabando, quando terminou (e pergunta como foi, 4.2), quando a jornada se completa e quando a pausa
  * termina. Cada aviso aparece uma vez por dia (o que já foi avisado fica no navegador). Montado no Shell.
  */
 export function AvisosDaJornada() {
@@ -170,6 +193,10 @@ export function AvisosDaJornada() {
   const router = useRouter();
   const [ligado] = usePref<boolean>("jornadaAvisos", true);
   const { hoje, agora, pronta, blocos, conta, dia, pausaDoDia } = r;
+  const { responder } = useDesfecho(hoje);
+  // o aviso fica na tela enquanto os dados mudam: responde com a rotina de agora, não com a de quando apareceu
+  const responderRef = useRef(responder);
+  useEffect(() => { responderRef.current = responder; }, [responder]);
   useEffect(() => {
     if (!pronta || ligado === false || dia?.folga) return;
     const avisos = avisosDoMinuto(blocos, conta, dia, pausaDoDia, agora);
@@ -177,8 +204,15 @@ export function AvisosDaJornada() {
     const ja = lerAvisados(hoje);
     const novos = avisos.filter((a) => !ja.has(a.chave));
     if (!novos.length) return;
-    gravarPref<Avisados>("jornadaAvisados", { data: hoje, chaves: [...ja, ...novos.map((a) => a.chave)].slice(-300) });
+    gravarPref<Avisados>("jornadaAvisados", { data: hoje, chaves: [...ja, ...novos.flatMap((a) => [a.chave, ...(a.junto ?? [])])].slice(-300) });
     for (const a of novos) {
+      const bloco = a.tipo === "fim" ? blocos.find((b) => b.id === a.blocoId) : undefined;
+      if (bloco) {
+        // terminou: o aviso já traz a resposta, e fica mais tempo na tela
+        sonner(a.titulo, { id: idDoAvisoDeFim(hoje, bloco.id), description: <RespostasDoAviso detalhe={a.detalhe} reuniao={!!bloco.reuniao} aoResponder={(d) => void responderRef.current(bloco, d)} />, duration: 25000 });
+        notificar("rotina", a.titulo, `Como foi? ${a.detalhe}`, { tag: `rotina:${hoje}:${a.chave}`, rota: "/rotina" });
+        continue;
+      }
       sonner(a.titulo, { description: a.detalhe, duration: 12000, action: { label: "Ver a rotina", onClick: () => router.push("/rotina") } });
       // com o Nexo em segundo plano (e se o usuário ligou), o mesmo aviso chega pelo Windows
       notificar("rotina", a.titulo, a.detalhe, { tag: `rotina:${hoje}:${a.chave}`, rota: "/rotina" });
