@@ -126,17 +126,24 @@ export function usePref<T>(chave: string, padrao: T): [T, (v: T | ((atual: T) =>
 
 /** Estado da rotina diária/semanal (quando foi a última vez que o usuário planejou o dia ou revisou a semana). */
 export interface Rotina {
-  /** AAAA-MM-DD do último "planejar o dia" concluído ou dispensado. */
+  /** AAAA-MM-DD do último "começar o dia" concluído ou dispensado. */
   ultimoPlanejamento: string;
   /** AAAA-MM-DD da última revisão semanal concluída. */
   ultimaRevisao: string;
   /** Abrir o ritual sozinho na primeira visita do dia. */
   abrirSozinho: boolean;
+  /** Como a pessoa começou e fechou o dia da última vez (4.5): a janela já abre nesse jeito. */
+  comecarCom: Jeito;
+  fecharCom: Jeito;
 }
 
-export const ROTINA_PADRAO: Rotina = { ultimoPlanejamento: "", ultimaRevisao: "", abrirSozinho: true };
+/** Os dois jeitos de começar e de fechar o dia: escolhendo por conta própria, ou com o Copilot. */
+export type Jeito = "eu" | "copilot";
+const jeito = (x: unknown): Jeito => (x === "copilot" ? "copilot" : "eu");
+
+export const ROTINA_PADRAO: Rotina = { ultimoPlanejamento: "", ultimaRevisao: "", abrirSozinho: true, comecarCom: "eu", fecharCom: "eu" };
 
 export function useRotina() {
   const [rotina, setRotina, carregado] = usePref<Rotina>("rotina", ROTINA_PADRAO);
-  return { rotina: { ...ROTINA_PADRAO, ...rotina }, setRotina, carregado };
+  return { rotina: { ...ROTINA_PADRAO, ...rotina, comecarCom: jeito(rotina?.comecarCom), fecharCom: jeito(rotina?.fecharCom) }, setRotina, carregado };
 }

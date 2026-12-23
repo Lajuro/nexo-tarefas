@@ -394,7 +394,7 @@ export interface SugestaoFoco {
   motivos: string[];
 }
 
-/** Ranking das tarefas abertas que mais merecem ser o foco de hoje (para o ritual de planejar o dia). */
+/** Ranking das tarefas abertas que mais merecem ser o foco de hoje (para o ritual de começar o dia). */
 export function sugestoesDeFoco(tarefas: Tarefa[], limite = 8): SugestaoFoco[] {
   const hoje = hojeISO();
   return tarefas

@@ -11,7 +11,7 @@
 //   4. o que está estourado e depende do usuário (prazo vencido ou de hoje, passo dele atrasado), foco primeiro;
 //   5. próximo passo do usuário numa tarefa em foco (sem passo dele, mas com alguém devendo: cobrar);
 //   5b. o que está estourado e depende de outra pessoa: cobrar (4.2);
-//   6. sem foco: planejar o dia, ou a melhor sugestão de foco;
+//   6. sem foco: começar o dia, ou a melhor sugestão de foco;
 //   7. o que pede atenção sem ser crítico (cobrar retorno primeiro);
 //   8. jornada cumprida: fechar o dia.
 //
@@ -87,7 +87,7 @@ export interface EntradaDaProximaAcao {
   grupos: GrupoDeLembretes[];
   /** O ponto está aberto e as horas do dia já foram cumpridas. */
   jornadaCumprida: boolean;
-  /** O ritual de planejar o dia já foi feito (ou dispensado) hoje. */
+  /** O dia já foi começado, de qualquer jeito, ou a janela de começar foi dispensada hoje. */
   planejouHoje: boolean;
   /** Chaves das ações que o usuário dispensou hoje com "Agora não". */
   dispensadas?: readonly string[];
@@ -287,12 +287,12 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
   };
   cobrarDe(estourados);
 
-  // 6. sem foco escolhido: planejar o dia, ou a melhor sugestão
+  // 6. sem foco escolhido: começar o dia, ou a melhor sugestão
   if (!focos.length && abertas.length) {
     if (!e.planejouHoje)
       candidatas.push({
-        chave: "planejar", tipo: "planejar", titulo: "Planejar o dia",
-        motivo: `Você ainda não escolheu o foco de hoje. ${plural(abertas.length, "tarefa aberta", "tarefas abertas")}.`, comando: { tipo: "planejar_dia" }, rotulo: "Planejar o dia",
+        chave: "planejar", tipo: "planejar", titulo: "Começar o dia",
+        motivo: `Você ainda não escolheu o foco de hoje. ${plural(abertas.length, "tarefa aberta", "tarefas abertas")}.`, comando: { tipo: "planejar_dia" }, rotulo: "Começar o dia",
       });
     for (const s of sugestoesDeFoco(abertas, 2)) {
       if (jaTem.has(s.tarefa.id) || s.tarefa.status === "aguardando" || s.tarefa.status === "bloqueada") continue;

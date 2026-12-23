@@ -167,6 +167,7 @@ function contextos(d) {
   const momentoDoDia = (acao, modo) => async (pg) => {
     await planoDoDia(PLANO)(pg);
     await pg.locator(`[data-acao=${acao}]`).click();
+    if (acao === "fechar-o-dia") await pg.locator("[data-acao=fechar-com-o-copilot]").click(); // 4.5: o fechamento passa pela janela Fechar o dia
     await pg.locator(`[data-slot=assistente][data-modo=${modo}]`).waitFor();
   };
   return [
@@ -188,6 +189,8 @@ function contextos(d) {
     { nome: "rotina-semana", ...tela("/rotina?v=semana") },
     { nome: "banco", ...tela("/rotina?v=banco") },
     { nome: "pendencias", ...tela("/pendencias") },
+    // 4.5: escolher vários e a barra de lote (remarcar, passar para)
+    { nome: "pendencias-lote", rota: "/pendencias", escopo: "[data-slot=barra-da-selecao]", abrir: async (pg) => { await pg.locator("[data-acao=selecionar-varios]").click(); await pg.locator("[data-slot=escolher-pendencia]").first().click(); await pg.locator("[data-slot=barra-da-selecao] [data-slot=acoes-em-lote]").waitFor(); } },
     { nome: "notas", ...tela("/notas") },
     ...(pagina ? [{ nome: "pagina", ...tela(`/paginas?p=${pagina.id}`) }] : []),
     { nome: "perguntar", ...tela("/perguntar?q=scan") },
@@ -222,6 +225,7 @@ function contextos(d) {
     { nome: "mover-registro", rota: `/tarefas/${t.id}`, escopo: "dialogo", abrir: evento("nexo:mover-ou-juntar", { tipo: "mover", tarefaId: t.id, registroId: reg.id }) },
     { nome: "juntar", rota: `/tarefas/${t.id}`, escopo: "dialogo", abrir: evento("nexo:mover-ou-juntar", { tipo: "juntar", tarefaId: t.id }) },
     { nome: "planejar-dia", rota: "/", escopo: "dialogo", abrir: evento("nexo:planejar-dia", {}) },
+    { nome: "planejar-dia-focos", rota: "/", escopo: "dialogo", abrir: evento("nexo:planejar-dia", { etapa: 1, jeito: "eu" }) },
     { nome: "fechar-dia", rota: "/", escopo: "dialogo", abrir: evento("nexo:fechar-dia", {}) },
     { nome: "bloco", rota: "/rotina", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=novo-bloco]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },
     { nome: "dia-padrao", rota: "/rotina", escopo: "dialogo", abrir: async (pg) => { await pg.locator("[data-slot=abrir-dia-padrao]").click(); await pg.locator("[role=dialog]").first().waitFor(); } },

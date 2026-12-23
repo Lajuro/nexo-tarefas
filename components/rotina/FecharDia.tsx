@@ -1,43 +1,48 @@
 "use client";
 
-// Ritual "Fechar o dia": o par do "Planejar o dia". Uma tela só, curta:
-//   0. Planejado e feito (4.2): os blocos do dia, com o que falta responder resolvido ali.
+// "Fechar o dia": o par do Começar o dia e, desde a 4.5, a única porta para fechar, com ou sem o Copilot. Uma tela só:
+//   - o jeito: "Eu fecho" (tudo o que está abaixo) ou "Com o Copilot" (contar o que faltou escrever; segue no
+//     Assistente, que atualiza as tarefas, separa o que fica e escreve a daily);
+//   0. Planejado e feito (4.2): os blocos do dia, com o que falta responder resolvido ali. Vale nos dois jeitos.
 //   1. O que saiu hoje (do Diário, só leitura).
 //   2. O que ficou do foco: levar para o próximo dia de trabalho ou soltar. Meus passos vencidos, marcáveis ali.
 //   3. A daily pronta para copiar (texto fixo, sem IA) e, se o ponto ainda está aberto, bater a saída.
-// Abre pelo botão "Encerrar o dia" da rotina, pela paleta, pela tela Hoje e pelo atalho Shift D.
-// Desde a 3.37 há também o fechamento com o Copilot, no Assistente: este ritual continua sendo o caminho sem IA,
-// e leva até o outro por um link.
+// Fechar por aqui guarda o mesmo fechamento que o Copilot guardaria, sem os textos dele (fechamentoAMao): o Assistente
+// mostra o dia fechado e a manhã seguinte sabe o que foi deixado.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarCheck2, CircleCheckBig, CircleMinus, CircleSlash, ClipboardCopy, LogOut, Moon, OctagonAlert, Sparkles, Target, CalendarClock } from "lucide-react";
+import { ArrowRight, CalendarCheck2, CircleCheckBig, CircleMinus, CircleSlash, ClipboardCopy, LogOut, Moon, OctagonAlert, Target, CalendarClock } from "lucide-react";
 import { useMarcarDia } from "@/components/assistente/useHabito";
-import { pedirMomentoDoDia } from "@/components/assistente/plano";
+import { pedirMomentoDoDia, useFechamentoDoDia } from "@/components/assistente/plano";
 import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
 import { useNexo } from "@/components/Provider";
 import { CatTag, ItemPasso, PrioBadge, copiarTexto } from "@/components/comum";
 import { LinkParaODestino, ListaComoFoi } from "@/components/jornada/ComoFoi";
 import { minutoDeAgora, useMinuto, usePonto, useJornada } from "@/components/jornada/pecas";
+import { ComoFuncionaComOCopilot, EscolherJeito } from "./Jeito";
+import { type ComoAbrir, abrirFecharDia } from "./abrir";
 import { useHoje } from "@/components/useHoje";
 import { Button } from "@/components/ui/button";
 import { CampoSwitch } from "@/components/ui/controles";
+import { somarDias } from "@/components/ui/data";
 import { BarraEmPartes } from "@/components/ui/graficos";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { comFocoEm, comPassoAlternado } from "@/lib/acoes";
+import { fechamentoAMao } from "@/lib/fechar-dia";
 import { dailyDoFechamento, linhasDoQueFoiFeito, montarFechamento } from "@/lib/fechamento";
 import { tituloDoDia } from "@/lib/diario";
 import { type PlanejadoEFeito, planejadoEFeito } from "@/lib/desfecho";
 import { type Jornada, blocosDoDia, contarPonto, diaDe, duracao } from "@/lib/jornada";
-import { lerPref, usePref } from "@/lib/preferencias";
-import type { Tarefa } from "@/lib/tipos";
+import { type Jeito, ROTINA_PADRAO, lerPref, usePref, useRotina } from "@/lib/preferencias";
+import { STATUS_ABERTOS, type Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 
-/** Abre o ritual "Fechar o dia" de qualquer lugar (o Shell monta a janela). */
-export function abrirFecharDia() {
-  window.dispatchEvent(new CustomEvent("nexo:fechar-dia"));
-}
+const JEITOS: Record<Jeito, { nome: string; explica: string }> = {
+  eu: { nome: "Eu fecho", explica: "Veja o que saiu e o que fica. Leva um minuto." },
+  copilot: { nome: "Com o Copilot", explica: "Conte o que faltou e ele fecha o dia." },
+};
 
 /** "Encerrar o dia" da rotina: bate a saída e, se for hoje e a preferência deixar, abre o fechamento. */
 export function useEncerrarDia(data: string) {
@@ -66,12 +71,12 @@ function Bloco({ titulo, icone, contagem, children, className }: { titulo: strin
   );
 }
 
-export function FecharDia({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
+export function FecharDia({ aberto, como, fechar }: { aberto: boolean; como?: ComoAbrir; fechar: () => void }) {
   return (
     <Dialog open={aberto} onOpenChange={(a) => !a && fechar()}>
       <DialogContent data-ritual="fechar-dia" className="max-h-[44rem] max-w-2xl"
         onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-foco-inicial]")?.focus(); }}>
-        {aberto && <Conteudo fechar={fechar} />}
+        {aberto && <Conteudo como={como} fechar={fechar} />}
       </DialogContent>
     </Dialog>
   );
@@ -119,13 +124,17 @@ function PlanejadoEFeitoDoDia({ data, jornada, plano: p, aoIr }: { data: string;
   );
 }
 
-function Conteudo({ fechar }: { fechar: () => void }) {
+function Conteudo({ como, fechar }: { como?: ComoAbrir; fechar: () => void }) {
   const { dados, atualizarTarefa, toast } = useNexo();
   const router = useRouter();
   const hoje = useHoje();
   const { jornada } = useJornada();
   const ponto = usePonto(hoje);
   const marcarDia = useMarcarDia();
+  const { fechamento, guardar: guardarFechamento } = useFechamentoDoDia();
+  const { rotina, setRotina } = useRotina();
+  const [jeito, setJeito] = useState<Jeito>(como?.jeito ?? rotina.fecharCom);
+  const lembrarJeito = (j: Jeito) => setRotina((r) => ({ ...ROTINA_PADRAO, ...r, fecharCom: j }));
   const [pref, setPref] = usePref<PrefFechamento>("fechamento", FECHAMENTO_PADRAO);
   const prefOk = normalizarPrefFechamento(pref);
   const tarefas = useMemo(() => dados?.tarefas ?? [], [dados?.tarefas]);
@@ -145,6 +154,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   const daily = dailyDoFechamento(f, levados);
   const feitos = linhasDoQueFoiFeito(f.feitos);
   const proximoNome = tituloDoDia(f.proximo).split(",")[0];
+  const nomeDoProximo = f.proximo === somarDias(hoje, 1) ? "amanhã" : `n${/^(sábado|domingo)/i.test(proximoNome) ? "o" : "a"} ${proximoNome}`;
 
   const levar = (t: Tarefa, data: string | null) => atualizarTarefa(t.id, (x) => comFocoEm(x, data));
   const levarTodos = async () => {
@@ -161,10 +171,16 @@ function Conteudo({ fechar }: { fechar: () => void }) {
     if (pontoAberto) await ponto.sair();
     // fechar o dia sem o Copilot também conta para o hábito (3.38)
     marcarDia("fechou");
+    lembrarJeito("eu");
+    // tudo o que está no foco do próximo dia de trabalho, não só o que foi levado agora
+    const vao = tarefas.filter((t) => STATUS_ABERTOS.includes(t.status) && t.focoEm === f.proximo).sort((a, b) => b.prioridade - a.prioridade);
+    guardarFechamento(fechamentoAMao(fechamento, vao, hoje, f.proximo));
+    toast(vao.length ? `Dia fechado. ${vao.length === 1 ? "1 tarefa espera" : `${vao.length} tarefas esperam`} você ${nomeDoProximo}.` : "Dia fechado. Bom descanso!");
     fechar();
   };
   // o fechamento com o Copilot mora no Assistente: o pedido espera a tela abrir
   const comOCopilot = () => {
+    lembrarJeito("copilot");
     pedirMomentoDoDia({ momento: "fim" });
     router.push("/assistente");
     fechar();
@@ -187,85 +203,92 @@ function Conteudo({ fechar }: { fechar: () => void }) {
       </header>
 
       <DialogBody className="flex flex-col gap-5">
+        <EscolherJeito valor={jeito} aoMudar={setJeito} rotulo="Como fechar o dia" textos={JEITOS} />
         {plano.total > 0 && (
           <Bloco titulo="Planejado e feito" icone={<CalendarCheck2 />}>
             <PlanejadoEFeitoDoDia data={hoje} jornada={jornada} plano={plano} aoIr={fechar} />
           </Bloco>
         )}
 
-        <Bloco titulo="O que saiu hoje" icone={<CircleCheckBig />} contagem={f.feitos.length}>
-          {feitos.length ? (
-            <ul data-slot="fechamento-feitos" className="flex flex-col gap-1 text-[13px] leading-snug">
-              {feitos.map((l, i) => <li key={i} className="texto-pre">{l.replace(/^- /, "")}</li>)}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-muted-foreground">Nada registrado hoje. Se algo andou, vale anotar agora: amanhã a memória já falha.</p>
+        {jeito === "copilot" ? (
+          <ComoFuncionaComOCopilot passos={[
+            { titulo: "Você conta", texto: "O que andou e não ficou escrito, em uma frase por tarefa." },
+            { titulo: "Leva e traz", texto: "Copia o prompt para o Copilot e cola a resposta de volta." },
+            { titulo: "Confere", texto: `As atualizações, o que fica para ${proximoNome} e a daily. Nada vale antes de você aprovar.` },
+          ]} />
+        ) : (
+          <>
+          <Bloco titulo="O que saiu hoje" icone={<CircleCheckBig />} contagem={f.feitos.length}>
+            {feitos.length ? (
+              <ul data-slot="fechamento-feitos" className="flex flex-col gap-1 text-[13px] leading-snug">
+                {feitos.map((l, i) => <li key={i} className="texto-pre">{l.replace(/^- /, "")}</li>)}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-muted-foreground">Nada registrado hoje. Se algo andou, vale anotar agora: amanhã a memória já falha.</p>
+            )}
+          </Bloco>
+
+          {focos.length > 0 && (
+            <Bloco titulo="Ficou do foco" icone={<Target />} contagem={focos.length}>
+              <div className="flex flex-col gap-1.5">
+                {focos.map((t) => {
+                  const levado = t.focoEm === f.proximo;
+                  const solto = !t.focoEm || (t.focoEm !== hoje && !levado);
+                  return (
+                    <div key={t.id} data-slot="foco-do-fechamento" className="flex items-center gap-2.5 rounded-lg border bg-card py-1.5 pr-1.5 pl-2.5 elevado">
+                      <PrioBadge p={t.prioridade} />
+                      <Link href={`/tarefas/${t.id}`} onClick={fechar} className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline">{t.titulo}</Link>
+                      <CatTag cat={categorias.find((c) => c.id === t.categoriaId)} className="hidden sm:inline-flex" />
+                      <Button size="sm" variant={levado ? "secondary" : "outline"} data-slot="levar-foco" onClick={() => levar(t, levado ? hoje : f.proximo)}>
+                        <ArrowRight /> {levado ? `Vai para ${proximoNome}` : `Levar para ${proximoNome}`}
+                      </Button>
+                      <Button size="sm" variant="ghost" aria-label="Soltar do foco" disabled={solto} onClick={() => levar(t, null)}><CircleMinus /></Button>
+                    </div>
+                  );
+                })}
+                {focos.length > 1 && levados.length < focos.length && (
+                  <Button variant="ghost" size="sm" className="self-start" onClick={levarTodos}><ArrowRight /> Levar todos para {proximoNome}</Button>
+                )}
+                {/* o que se leva também tem de caber lá (4.3): melhor saber hoje do que amanhã às 9h */}
+                {levados.length > 0 && <BarraDaCarga carga={cargaDeAmanha} nomeDoDia={proximoNome} reservar={false} className="mt-1" />}
+              </div>
+            </Bloco>
           )}
-        </Bloco>
 
-        {focos.length > 0 && (
-          <Bloco titulo="Ficou do foco" icone={<Target />} contagem={focos.length}>
-            <div className="flex flex-col gap-1.5">
-              {focos.map((t) => {
-                const levado = t.focoEm === f.proximo;
-                const solto = !t.focoEm || (t.focoEm !== hoje && !levado);
-                return (
-                  <div key={t.id} data-slot="foco-do-fechamento" className="flex items-center gap-2.5 rounded-lg border bg-card py-1.5 pr-1.5 pl-2.5 elevado">
-                    <PrioBadge p={t.prioridade} />
-                    <Link href={`/tarefas/${t.id}`} onClick={fechar} className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline">{t.titulo}</Link>
-                    <CatTag cat={categorias.find((c) => c.id === t.categoriaId)} className="hidden sm:inline-flex" />
-                    <Button size="sm" variant={levado ? "secondary" : "outline"} data-slot="levar-foco" onClick={() => levar(t, levado ? hoje : f.proximo)}>
-                      <ArrowRight /> {levado ? `Vai para ${proximoNome}` : `Levar para ${proximoNome}`}
-                    </Button>
-                    <Button size="sm" variant="ghost" aria-label="Soltar do foco" disabled={solto} onClick={() => levar(t, null)}><CircleMinus /></Button>
-                  </div>
-                );
-              })}
-              {focos.length > 1 && levados.length < focos.length && (
-                <Button variant="ghost" size="sm" className="self-start" onClick={levarTodos}><ArrowRight /> Levar todos para {proximoNome}</Button>
-              )}
-              {/* o que se leva também tem de caber lá (4.3): melhor saber hoje do que amanhã às 9h */}
-              {levados.length > 0 && <BarraDaCarga carga={cargaDeAmanha} nomeDoDia={proximoNome} reservar={false} className="mt-1" />}
-            </div>
+          {f.passosAtrasados.length > 0 && (
+            <Bloco titulo="Seus passos vencidos" icone={<CalendarClock />} contagem={f.passosAtrasados.length}>
+              <div className="flex flex-col">
+                {f.passosAtrasados.slice(0, 8).map((x) => (
+                  <ItemPasso key={x.passo.id} texto={x.passo.texto} feito={x.passo.feito}
+                    meta={<>{x.tarefa.titulo}</>}
+                    aoAlternar={(feito) => atualizarTarefa(x.tarefa.id, (t) => comPassoAlternado(t, x.registro.id, x.passo.id, feito))} />
+                ))}
+                {f.passosAtrasados.length > 8 && (
+                  <Link href="/pendencias" onClick={fechar} className="mt-1 text-xs text-muted-foreground hover:underline">e mais {f.passosAtrasados.length - 8} em Pendências</Link>
+                )}
+              </div>
+            </Bloco>
+          )}
+
+          {f.impedimentos.length > 0 && (
+            <Bloco titulo="Impedimentos" icone={<OctagonAlert />} contagem={f.impedimentos.length}>
+              <ul className="flex flex-col gap-1 text-[13px] leading-snug">
+                {f.impedimentos.slice(0, 8).map((i) => (
+                  <li key={i.tarefa.id}><span className="font-medium">{i.tarefa.titulo}</span><span className="text-muted-foreground">: {i.texto}</span></li>
+                ))}
+              </ul>
+            </Bloco>
+          )}
+
+          <Bloco titulo="Daily" icone={<ClipboardCopy />}>
+            <pre data-slot="texto-daily" tabIndex={0}
+              className="max-h-56 overflow-auto rounded-lg border bg-muted/40 p-3 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25">
+              {daily}
+            </pre>
+            <p className="text-xs text-muted-foreground">Montada só com o que está registrado. Amanhã cedo dá para copiar de novo pela tela Hoje.</p>
           </Bloco>
+          </>
         )}
-
-        {f.passosAtrasados.length > 0 && (
-          <Bloco titulo="Seus passos vencidos" icone={<CalendarClock />} contagem={f.passosAtrasados.length}>
-            <div className="flex flex-col">
-              {f.passosAtrasados.slice(0, 8).map((x) => (
-                <ItemPasso key={x.passo.id} texto={x.passo.texto} feito={x.passo.feito}
-                  meta={<>{x.tarefa.titulo}</>}
-                  aoAlternar={(feito) => atualizarTarefa(x.tarefa.id, (t) => comPassoAlternado(t, x.registro.id, x.passo.id, feito))} />
-              ))}
-              {f.passosAtrasados.length > 8 && (
-                <Link href="/pendencias" onClick={fechar} className="mt-1 text-xs text-muted-foreground hover:underline">e mais {f.passosAtrasados.length - 8} em Pendências</Link>
-              )}
-            </div>
-          </Bloco>
-        )}
-
-        {f.impedimentos.length > 0 && (
-          <Bloco titulo="Impedimentos" icone={<OctagonAlert />} contagem={f.impedimentos.length}>
-            <ul className="flex flex-col gap-1 text-[13px] leading-snug">
-              {f.impedimentos.slice(0, 8).map((i) => (
-                <li key={i.tarefa.id}><span className="font-medium">{i.tarefa.titulo}</span><span className="text-muted-foreground">: {i.texto}</span></li>
-              ))}
-            </ul>
-          </Bloco>
-        )}
-
-        <Bloco titulo="Daily" icone={<ClipboardCopy />}>
-          <pre data-slot="texto-daily" tabIndex={0}
-            className="max-h-56 overflow-auto rounded-lg border bg-muted/40 p-3 font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25">
-            {daily}
-          </pre>
-          <p className="text-xs text-muted-foreground">Montada só com o que está registrado. Amanhã cedo dá para copiar de novo pela tela Hoje.</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-muted/60 px-3 py-2">
-            <p className="min-w-0 flex-1 basis-64 text-xs leading-snug text-muted-foreground">Teve coisa que andou e não ficou escrita? No Assistente, você conta e o Copilot atualiza as tarefas, escolhe o que fica para {proximoNome} e escreve a daily.</p>
-            <Button variant="outline" size="sm" data-acao="fechar-com-o-copilot" onClick={comOCopilot}><Sparkles /> Fechar com o Copilot</Button>
-          </div>
-        </Bloco>
       </DialogBody>
 
       <DialogFooter className="justify-between gap-4">
@@ -274,10 +297,19 @@ function Conteudo({ fechar }: { fechar: () => void }) {
           Abrir ao encerrar o dia
         </CampoSwitch>
         <div className="flex shrink-0 items-center gap-2">
-          <Button variant="outline" data-slot="copiar-daily" onClick={copiarDaily}><ClipboardCopy /> Copiar daily</Button>
-          <Button data-foco-inicial data-slot="fechar-o-dia" onClick={encerrar}>
-            {pontoAberto ? <><LogOut /> Bater a saída e fechar</> : "Pronto"}
-          </Button>
+          {jeito === "copilot" ? (
+            <>
+              {pontoAberto && <Button variant="outline" data-slot="bater-a-saida" onClick={() => void ponto.sair()}><LogOut /> Bater a saída</Button>}
+              <Button data-acao="fechar-com-o-copilot" onClick={comOCopilot}>Continuar no Assistente <ArrowRight /></Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" data-slot="copiar-daily" onClick={copiarDaily}><ClipboardCopy /> Copiar daily</Button>
+              <Button data-foco-inicial data-slot="fechar-o-dia" onClick={encerrar}>
+                {pontoAberto ? <><LogOut /> Bater a saída e fechar</> : "Fechar o dia"}
+              </Button>
+            </>
+          )}
         </div>
       </DialogFooter>
     </>

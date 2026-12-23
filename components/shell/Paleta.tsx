@@ -43,8 +43,8 @@ interface Comando {
 const ACOES: Comando[] = [
   { id: "acao:nova", nome: "Nova tarefa", palavras: "criar adicionar nova tarefa", icone: Plus, tecla: ["N"] },
   { id: "acao:anotar", nome: "Anotar rápido", palavras: "anotar rapido nota folha capturar escrever bloco de notas", icone: PenLine, tecla: ["A"] },
-  { id: "acao:dia", nome: "Planejar o dia", palavras: "ritual foco planejar dia manhã", icone: Sunrise, tecla: ["D"] },
-  { id: "acao:fechar-dia", nome: "Fechar o dia", palavras: "ritual fechar encerrar dia daily fim do dia amanha", icone: MoonStar, tecla: ["Shift", "D"] },
+  { id: "acao:dia", nome: "Começar o dia", palavras: "ritual foco comecar iniciar planejar dia manhã plano hoje rever replanejar com o copilot assistente atrasados o que mudou atualizar tarefas desatualizadas ia", icone: Sunrise, tecla: ["D"] },
+  { id: "acao:fechar-dia", nome: "Fechar o dia", palavras: "ritual fechar encerrar dia daily fim do dia amanha com o copilot assistente o que fica ia", icone: MoonStar, tecla: ["Shift", "D"] },
   { id: "acao:falar", nome: "Falar com alguém", palavras: "falar com conversar lembrar assunto pessoa pauta proxima conversa", icone: MessagesSquare },
   { id: "acao:cheia", nome: "Tela cheia", palavras: "entrar sair tela cheia fullscreen maximizar", icone: Maximize, tecla: ["F11"] },
   { id: "acao:lateral", nome: "Barra lateral", palavras: "recolher abrir barra lateral menu", icone: PanelLeft, tecla: ["Ctrl", "B"] },
@@ -55,10 +55,8 @@ const ACOES: Comando[] = [
 const ACOES_DA_BUSCA: Comando[] = [
   ...COISAS_PARA_CRIAR.map((c) => ({ id: `criar:${c.tipo}`, nome: c.nome, palavras: c.palavras, icone: c.icone })),
   { id: "acao:tags", nome: "Gerenciar tags", palavras: "tags etiquetas renomear juntar tirar gerenciar organizar tag", icone: Tags },
-  // os assistentes do Copilot (3.35), o começar o dia (3.36) e os outros dois momentos do dia (3.37)
-  { id: "copilot:dia", nome: "Começar o dia com o Copilot", palavras: "comecar dia copilot assistente planejar hoje atualizar tarefas desatualizadas o que mudou plano ia", icone: Compass },
+  // os assistentes do Copilot (3.35) e a novidade do meio do dia (3.37); começar e fechar o dia têm uma entrada só, em ACOES (4.5)
   { id: "copilot:aconteceu", nome: "Aconteceu uma coisa: atualizar e replanejar", palavras: "aconteceu uma coisa novidade mudou imprevisto atualizar replanejar refazer plano resto do dia copilot assistente ia", icone: MessageSquarePlus },
-  { id: "copilot:fechar", nome: "Fechar o dia com o Copilot", palavras: "fechar encerrar dia copilot assistente daily amanha fim do dia o que fica ia", icone: MoonStar },
   { id: "copilot:semana", nome: "Planejar a semana com o Copilot", palavras: "planejar semana copilot foco dias plano ia organizar", icone: CalendarRange },
   { id: "copilot:revisao", nome: "Revisar a semana com o Copilot", palavras: "revisar revisao semana copilot o que andou emperrou mudar retrospectiva habito ia", icone: CalendarCheck2 },
   { id: "copilot:limpar", nome: "Limpar pendências com o Copilot", palavras: "limpar pendencias passos repetidos faxina copilot ia juntar reescrever descartar", icone: Eraser },
@@ -185,10 +183,8 @@ export function Paleta({
     "acao:anotar": () => fazer(acoes.anotar),
     "acao:personalizar": () => fazer(acoes.personalizar),
     "acao:tags": () => ir("/categorias?aba=tags"),
-    "copilot:dia": () => ir("/assistente"),
     // o pedido espera a tela abrir (ou é ouvido na hora, se ela já está aberta)
     "copilot:aconteceu": () => { pedirMomentoDoDia({ momento: "durante" }); ir("/assistente"); },
-    "copilot:fechar": () => { pedirMomentoDoDia({ momento: "fim" }); ir("/assistente"); },
     "copilot:semana": () => fazer(() => pedirAssistente({ tipo: "semana" })),
     "copilot:revisao": () => fazer(() => pedirAssistente({ tipo: "revisao" })),
     "copilot:limpar": () => fazer(() => pedirAssistente({ tipo: "limpar" })),

@@ -3,30 +3,34 @@
 import Link from "next/link";
 import { ReactNode, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlarmClock, CalendarClock, CalendarDays, CalendarOff, Copy, type LucideIcon, Plus, Sun, UserRound } from "lucide-react";
+import { AlarmClock, CalendarClock, CalendarDays, CalendarOff, ChevronDown, Copy, History, type LucideIcon, Plus, Sun, UserRound } from "lucide-react";
 import { BotaoMenuTarefa, MenuContextoTarefa } from "@/components/MenuTarefa";
 import { AvatarPessoa, CatTag, Contador, PrazoTag, PrioBadge, StatusBadge } from "@/components/comum";
 import { NovoPasso, O_QUE_E_PASSO } from "@/components/tarefa/Passos";
 import { AvisoDeRepetidos } from "@/components/tarefa/PassosRepetidos";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/controles";
 import { Dica } from "@/components/ui/popover";
 import { suave } from "@/lib/animacoes";
 import { Categoria, Tarefa } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
 import { LinhaPendencia } from "./LinhaPendencia";
-import type { Agrupamento, Faixa, Grupo, Pendencia } from "./agrupar";
+import { LinhaDeEscolher, type SelecaoDePendencias } from "./Selecao";
+import { type Agrupamento, type Faixa, type Grupo, MAIS_LINHAS, type Pendencia, TETO_DO_GRUPO, quantosCabem } from "./agrupar";
 
 export const FAIXAS: Record<Faixa, { nome: string; detalhe: string; icone: LucideIcon; tom: string }> = {
   atrasados: { nome: "Atrasados", detalhe: "o prazo do passo já passou", icone: AlarmClock, tom: "bg-destructive/12 text-destructive" },
   hoje: { nome: "Hoje", detalhe: "para fechar ainda hoje", icone: Sun, tom: "bg-alerta/16 text-alerta" },
   semana: { nome: "Esta semana", detalhe: "nos próximos 7 dias", icone: CalendarDays, tom: "bg-info/14 text-info" },
   depois: { nome: "Depois", detalhe: "daqui a mais de uma semana", icone: CalendarClock, tom: "bg-muted text-muted-foreground" },
+  antigos: { nome: "Atrasados há mais de 30 dias", detalhe: "melhor decidir vários de uma vez", icone: History, tom: "bg-destructive/12 text-destructive" },
   sem: { nome: "Sem prazo", detalhe: "defina uma data para não cair no esquecimento", icone: CalendarOff, tom: "bg-muted text-muted-foreground" },
 };
 
-function CabecalhoSimples({ icone, titulo, detalhe, n, acao }: { icone: ReactNode; titulo: ReactNode; detalhe?: string; n: number; acao?: ReactNode }) {
+function CabecalhoSimples({ caixa, icone, titulo, detalhe, n, acao }: { caixa?: ReactNode; icone: ReactNode; titulo: ReactNode; detalhe?: string; n: number; acao?: ReactNode }) {
   return (
     <header className="flex min-h-11 items-center gap-2.5 border-b px-3.5 py-2">
+      {caixa}
       {icone}
       <h2 className="min-w-0 truncate text-[13px] font-semibold tracking-tight">{titulo}</h2>
       <Contador n={n} />
@@ -36,7 +40,7 @@ function CabecalhoSimples({ icone, titulo, detalhe, n, acao }: { icone: ReactNod
   );
 }
 
-function Cabecalho({ grupo, cat, aoCopiar }: { grupo: Grupo; cat?: Categoria; aoCopiar?: (g: Grupo) => void }) {
+function Cabecalho({ grupo, cat, aoCopiar, caixa }: { grupo: Grupo; cat?: Categoria; aoCopiar?: (g: Grupo) => void; caixa?: ReactNode }) {
   const n = grupo.itens.filter((i) => !i.passo.feito).length;
   const soEsta = useMemo(() => (grupo.tarefa ? [grupo.tarefa] : []), [grupo.tarefa]);
 
@@ -45,6 +49,7 @@ function Cabecalho({ grupo, cat, aoCopiar }: { grupo: Grupo; cat?: Categoria; ao
     return (
       <MenuContextoTarefa tarefa={t}>
         <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b py-2 pr-2 pl-3.5">
+          {caixa}
           <div className="min-w-[min(100%,16rem)] flex-1">
             <CatTag cat={cat} className="text-xs" />
             <h2 className="flex items-center gap-2">
@@ -74,6 +79,7 @@ function Cabecalho({ grupo, cat, aoCopiar }: { grupo: Grupo; cat?: Categoria; ao
     const f = FAIXAS[grupo.faixa];
     return (
       <CabecalhoSimples
+        caixa={caixa}
         n={n}
         titulo={f.nome}
         detalhe={f.detalhe}
@@ -85,6 +91,7 @@ function Cabecalho({ grupo, cat, aoCopiar }: { grupo: Grupo; cat?: Categoria; ao
   if (!grupo.pessoa)
     return (
       <CabecalhoSimples
+        caixa={caixa}
         n={n}
         titulo="Meus"
         detalhe="sem responsável ou atribuídos a mim"
@@ -94,6 +101,7 @@ function Cabecalho({ grupo, cat, aoCopiar }: { grupo: Grupo; cat?: Categoria; ao
 
   return (
     <CabecalhoSimples
+      caixa={caixa}
       n={n}
       detalhe="dependem desta pessoa"
       icone={<AvatarPessoa nome={grupo.pessoa} />}
@@ -140,7 +148,7 @@ function AdicionarPasso({ tarefa }: { tarefa: Tarefa }) {
 
 /** Cartão de um grupo de pendências. Some sozinho (com animação) quando o último passo é concluído. */
 export function GrupoPendencias({
-  grupo, modo, termo, categorias, recentes, aoConcluir, aoMudarPrazo, aoCopiar,
+  grupo, modo, termo, categorias, recentes, aoConcluir, aoMudarPrazo, aoCopiar, selecao,
 }: {
   grupo: Grupo;
   modo: Agrupamento;
@@ -152,8 +160,15 @@ export function GrupoPendencias({
   aoMudarPrazo: (p: Pendencia, prazo: string | null) => void;
   /** Por pessoa: copia a mensagem de cobrança do grupo (3.19). */
   aoCopiar?: (g: Grupo) => void;
+  /** Com a seleção ligada (4.5): as linhas viram de escolher, e o cabeçalho escolhe o grupo inteiro. */
+  selecao?: SelecaoDePendencias | null;
 }) {
   const catDe = (p: Pendencia) => (p.tarefa.categoriaId ? categorias.get(p.tarefa.categoriaId) : undefined);
+  const [teto, setTeto] = useState(TETO_DO_GRUPO[modo]);
+  const cabem = quantosCabem(grupo.itens.length, teto);
+  const escondidos = grupo.itens.length - cabem;
+  const abrir = modo === "tarefa" ? escondidos : Math.min(MAIS_LINHAS, escondidos);
+  const escolhidos = selecao ? grupo.itens.filter((p) => selecao.tem(p)).length : 0;
   return (
     <motion.div
       initial={{ opacity: 0, height: 0 }}
@@ -167,10 +182,17 @@ export function GrupoPendencias({
         data-grupo={grupo.chave}
         className="@container mb-4 rounded-xl border bg-card elevado"
       >
-        <Cabecalho grupo={grupo} cat={grupo.tarefa?.categoriaId ? categorias.get(grupo.tarefa.categoriaId) : undefined} aoCopiar={aoCopiar} />
-        <ul className="flex flex-col p-1.5">
+        <Cabecalho grupo={grupo} cat={grupo.tarefa?.categoriaId ? categorias.get(grupo.tarefa.categoriaId) : undefined} aoCopiar={selecao ? undefined : aoCopiar}
+          caixa={selecao && (
+            <Checkbox checked={escolhidos === grupo.itens.length ? true : escolhidos ? "indeterminate" : false} data-slot="escolher-grupo"
+              aria-label={`${escolhidos === grupo.itens.length ? "Tirar da seleção" : "Selecionar"} ${grupo.itens.length === 1 ? "o passo" : `os ${grupo.itens.length} passos`} deste grupo`}
+              onCheckedChange={() => selecao.alternar(grupo.itens, escolhidos !== grupo.itens.length)} />
+          )} />
+        <ul className={cn("flex flex-col p-1.5", selecao && "gap-px")}>
           <AnimatePresence initial={false}>
-            {grupo.itens.map((p) => (
+            {grupo.itens.slice(0, cabem).map((p) => selecao ? (
+              <LinhaDeEscolher key={p.passo.id} p={p} cat={catDe(p)} modo={modo} termo={termo} marcada={selecao.tem(p)} aoAlternar={(v) => selecao.alternar([p], v)} />
+            ) : (
               <LinhaPendencia
                 key={p.passo.id}
                 p={p}
@@ -184,7 +206,16 @@ export function GrupoPendencias({
             ))}
           </AnimatePresence>
         </ul>
-        {grupo.tipo === "tarefa" && grupo.tarefa && <AdicionarPasso tarefa={grupo.tarefa} />}
+        {escondidos > 0 && (
+          <div className="border-t px-1.5 py-1">
+            <button type="button" data-slot="mostrar-mais-passos" onClick={() => setTeto(cabem + abrir)}
+              className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs font-medium text-muted-foreground outline-none sem-selecao transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35">
+              <ChevronDown className="mx-[3px] size-3.5 shrink-0" aria-hidden />
+              {abrir === escondidos ? `Mostrar ${escondidos === 1 ? "mais 1 passo" : `os outros ${escondidos} passos`}` : <>Mostrar mais {abrir} <span className="font-normal tabular-nums">de {escondidos} escondidos{escolhidos > 0 && escolhidos === grupo.itens.length ? ", também escolhidos" : ""}</span></>}
+            </button>
+          </div>
+        )}
+        {!selecao && grupo.tipo === "tarefa" && grupo.tarefa && <AdicionarPasso tarefa={grupo.tarefa} />}
       </section>
     </motion.div>
   );

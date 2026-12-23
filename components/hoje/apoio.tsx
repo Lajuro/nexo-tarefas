@@ -1,6 +1,6 @@
 "use client";
 
-// Peças pequenas compartilhadas pela tela Hoje e pelo ritual "Planejar o dia".
+// Peças pequenas compartilhadas pela tela Hoje e pelo ritual "Começar o dia".
 
 import { useEffect, useState } from "react";
 import {

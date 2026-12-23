@@ -13,7 +13,7 @@ import { useNexo } from "@/components/Provider";
 import { TamanhoDoPasso, TempoDoFoco } from "@/components/carga/Tempo";
 import { usePlanoDaSemana } from "@/components/assistentes/Semana";
 import { pedirAssistente } from "@/components/assistentes/evento";
-import { abrirPlanejarDia } from "@/components/Shell";
+import { abrirComecarDia } from "@/components/Shell";
 import { BotaoMenuTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { CatTag, ItemPasso, LinhaDePasso, PrazoTag, PrioBadge, SeletorStatus } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -229,8 +229,8 @@ export function AdicionarFoco({ sugestoes, focar, rotulo }: { sugestoes: Sugesta
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => abrirPlanejarDia()}>
-          <Sunrise /> Planejar o dia com calma
+        <DropdownMenuItem onSelect={() => abrirComecarDia({ etapa: 1, jeito: "eu" })}>
+          <Sunrise /> Escolher com calma
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

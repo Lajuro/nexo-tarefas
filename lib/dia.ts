@@ -27,7 +27,7 @@
 // O contrato está em FORMATO e FORMATO_DO_FIM; se mudar, mude o prompt, o leitor e testes/dia.test.mjs juntos.
 
 import { aplicarStatus, comEspera, comFocoEm, comPassoAlternado } from "./acoes";
-import { linhasDoQueFoiFeito, montarFechamento, proximoDiaDeTrabalho } from "./fechamento";
+import { linhasDoQueFoiFeito, montarFechamento, proximoDiaDeTrabalho, proximoPassoDe } from "./fechamento";
 import { type Objeto, campo, codigo, linha, lista, lerRaiz, obj, paragrafo, refDosIds, vazio } from "./assistente";
 import { type Jornada, emHora, emMinutos } from "./jornada";
 import { type Gravidade, type Lembrete, type TipoLembrete, ultimaAtividade } from "./lembretes";
@@ -774,6 +774,36 @@ export function planoRefeito(
   return { ...novo, feitoEm: antes.feitoEm || agora, refeitoEm: agora, resumo: novo.resumo || antes.resumo, itens, depois };
 }
 
+// ---------- o plano de quem escolheu por conta própria (4.5) ----------
+
+/**
+ * O plano de hoje quando o usuário escolhe o foco sem o Copilot: o mesmo plano, sem os textos dele. É o que faz os
+ * dois jeitos de começar o dia darem no mesmo lugar. O que a pessoa tinha deixado combinado ao fechar o dia anterior
+ * (`deixados`) vai junto. Com um plano de hoje já guardado, ele é revisto: o texto e a hora de começo continuam, o
+ * que ela tirou vai para "fica para depois" e o que ela pôs entra no fim. Sem foco e sem plano, null: não há plano.
+ */
+export function planoAMao(
+  antes: PlanoDoDia | null, focos: readonly Pick<Tarefa, "id">[], tarefas: Tarefa[], hoje: string, deixados: readonly { tarefaId: string; oQue: string; porQue: string }[] = [], agora = agoraISO(),
+): PlanoDoDia | null {
+  const deHoje = antes?.data === hoje ? antes : null;
+  const emFoco = new Set(focos.map((t) => t.id));
+  const feita = (id: string) => situacaoNoPlano(tarefas.find((t) => t.id === id), hoje) === "feita";
+  const ficam = (deHoje?.itens ?? []).filter((i) => emFoco.has(i.tarefaId) || feita(i.tarefaId));
+  const ja = new Set(ficam.map((i) => i.tarefaId));
+  const novos = focos.filter((t) => !ja.has(t.id)).map((t): ItemDoPlanoDoDia => {
+    const d = deixados.find((x) => x.tarefaId === t.id);
+    return { tarefaId: t.id, oQue: d?.oQue ?? "", porQue: d?.porQue ?? "", inicio: null, fim: null };
+  });
+  const itens = [...ficam, ...novos].slice(0, 12);
+  if (!itens.length) return deHoje;
+  if (!deHoje) return { v: 1, data: hoje, feitoEm: agora, resumo: "", alertas: [], itens, depois: [] };
+  const sairam = deHoje.itens.filter((i) => !ja.has(i.tarefaId)).map((i) => ({ tarefaId: i.tarefaId, motivo: "" }));
+  if (!novos.length && !sairam.length) return deHoje;
+  const noPlano = new Set(itens.map((i) => i.tarefaId));
+  const depois = [...sairam, ...deHoje.depois].filter((d, i, a) => !noPlano.has(d.tarefaId) && a.findIndex((y) => y.tarefaId === d.tarefaId) === i).slice(0, 40);
+  return { ...deHoje, refeitoEm: agora, itens, depois };
+}
+
 /** O que foi lido do navegador é entrada não confiável: data de verdade, ids no formato do app, horas válidas, tetos. Forma torta = sem plano. */
 export function normalizarPlanoDoDia(v: unknown): PlanoDoDia | null {
   const o = obj(v);
@@ -815,10 +845,15 @@ export function situacaoNoPlano(t: Tarefa | undefined, hoje: string): SituacaoNo
 /** O plano em texto simples, para copiar (para o gestor, para a daily). */
 export function textoDoPlanoDoDia(p: PlanoDoDia, tarefas: Tarefa[]): string {
   const titulo = (id: string) => tarefas.find((t) => t.id === id)?.titulo ?? "(tarefa que não existe mais)";
+  // plano feito sem o Copilot (4.5) não tem texto: o que fazer é o próximo passo de agora
+  const oQueFazer = (i: ItemDoPlanoDoDia) => {
+    const t = i.oQue ? undefined : tarefas.find((x) => x.id === i.tarefaId);
+    return i.oQue || (t && STATUS_ABERTOS.includes(t.status) ? proximoPassoDe(t) : "");
+  };
   const L = [`Plano de ${nomeDoDia(p.data)}, ${formatarData(p.data)}`];
   if (p.resumo) L.push("", p.resumo);
   L.push("");
-  p.itens.forEach((i, n) => L.push(`${n + 1}. ${i.inicio && i.fim ? `${i.inicio} às ${i.fim}: ` : ""}${titulo(i.tarefaId)}${i.oQue ? `. ${i.oQue}` : ""}`));
+  p.itens.forEach((i, n) => L.push(`${n + 1}. ${i.inicio && i.fim ? `${i.inicio} às ${i.fim}: ` : ""}${titulo(i.tarefaId)}${oQueFazer(i) ? `. ${oQueFazer(i)}` : ""}`));
   if (p.depois.length) L.push("", "Fica para depois:", ...p.depois.map((x) => `- ${titulo(x.tarefaId)}${x.motivo ? ` (${x.motivo})` : ""}`));
   if (p.alertas.length) L.push("", "Atenção hoje:", ...p.alertas.map((a) => `- ${a}`));
   return L.join("\n");

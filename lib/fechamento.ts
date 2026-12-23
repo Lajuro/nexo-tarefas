@@ -118,7 +118,7 @@ export function linhasDoQueFoiFeito(feitos: EventoDiario[]): string[] {
 }
 
 /** Próximo passo em aberto de uma tarefa (o mais antigo), para dizer o que vai ser feito nela. */
-function proximoPassoDe(t: Tarefa): string {
+export function proximoPassoDe(t: Tarefa): string {
   for (const r of ordenarRegistros(t.registros)) for (const p of r.proximosPassos) if (!p.feito && passoEhMeu(p)) return p.texto;
   return "";
 }

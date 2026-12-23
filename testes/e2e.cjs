@@ -22,7 +22,7 @@
 // conclui passo antigo, passo marcado na página da tarefa, troca de status com
 // marco, conclusão, lista/quadro/filtro em /tarefas, pendências, busca, pessoas,
 // pessoas e times (cadastro, time, importar do Outlook, busca), links, relatórios, revisão, configurações, tela Hoje (captura rápida e foco),
-// ritual "Planejar o dia", bloco de notas (escrever, prompt, JSON, prévia, aplicar), paleta Ctrl+K,
+// ritual "Começar o dia", bloco de notas (escrever, prompt, JSON, prévia, aplicar), paleta Ctrl+K,
 // moldura (fixar tarefa na barra lateral, anotar rápido pelo atalho A, foco na barra superior,
 // painel Personalizar: cor de destaque, esconder item e ferramenta, separar as telas de acompanhar),
 // "Acompanhar" (item único no menu, abas em comum, última aba lembrada), menu "Mais", esperando quem (cobrança, várias pessoas),
@@ -647,7 +647,7 @@ async function main() {
   });
 
   // ---------- ritual ----------
-  await etapa("ritual Planejar o dia até o fim", async () => {
+  await etapa("ritual Começar o dia até o fim", async () => {
     await pg.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
     await pg.keyboard.press("d");
     const d = dialogo();
@@ -657,7 +657,7 @@ async function main() {
       if (!(await b.count())) break;
       const txt = await b.innerText();
       await b.click();
-      if (/Começar o dia/.test(txt)) break;
+      if (/Começar o dia|Guardar o plano/.test(txt)) break;
       await pg.waitForTimeout(250);
     }
     await pg.locator("[data-slot=ritual-conteudo]").waitFor({ state: "detached" });
@@ -970,7 +970,7 @@ async function main() {
   await etapa("foco de hoje na barra superior", async () => {
     await pg.locator("[data-slot=ferramenta-foco]").click();
     await pg.getByText("Foco de hoje", { exact: true }).last().waitFor();
-    await pg.getByRole("button", { name: "Planejar o dia" }).last().waitFor();
+    await pg.getByRole("button", { name: /Começar o dia|Rever o plano/ }).last().waitFor();
     await pg.keyboard.press("Escape");
     // a ficha da agenda mostra só o dia; a hora fica dentro do balão
     afirmar(!/\d{2}:\d{2}/.test(await pg.locator("[data-slot=ferramenta-agenda]").innerText()), "a ficha da agenda voltou a mostrar a hora");
@@ -1658,13 +1658,13 @@ async function main() {
     };
     await comConfigR({ feriados: false, lancarDesde: ontemR });
     const ctxR = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
-    await ctxR.addInitScript((v) => {
+    await ctxR.addInitScript(([v, vista]) => {
       try {
         localStorage.setItem("nexo:rotina", v);
         localStorage.setItem("nexo:boasVindas", JSON.stringify("feito")); // rodada sozinha numa pasta vazia, a janela pegaria o foco
-        localStorage.setItem("nexo:novidadesVistas", JSON.stringify("99.0"));
+        localStorage.setItem("nexo:novidadesVistas", JSON.stringify(vista));
       } catch {}
-    }, ROTINA_DESLIGADA);
+    }, [ROTINA_DESLIGADA, fs.readFileSync(path.join(__dirname, "../components/shell/Novidades.tsx"), "utf8").match(/VERSAO_NOVIDADES = "([^"]+)"/)[1]]);
     const r = await ctxR.newPage();
     const errosR = [];
     r.on("pageerror", (e) => errosR.push(String(e)));
@@ -1791,7 +1791,7 @@ async function main() {
       const fechar = r.locator("[data-ritual=fechar-dia]");
       await fechar.waitFor();
       afirmar((await fechar.locator("[data-slot=texto-daily]").innerText()).includes("O que vou fazer:"), "o fechamento do dia não mostrou a daily");
-      afirmar((await fechar.locator("[data-slot=fechar-o-dia]").innerText()).includes("Pronto"), "com a saída já batida, o botão do fechamento deveria ser só \"Pronto\"");
+      afirmar((await fechar.locator("[data-slot=fechar-o-dia]").innerText()).trim() === "Fechar o dia", "com a saída já batida, o botão do fechamento deveria ser só \"Fechar o dia\"");
       await fechar.locator("[data-slot=fechar-o-dia]").click();
       await fechar.waitFor({ state: "detached" });
       await r.locator("[data-slot=painel-do-ponto][data-estado=fechado]").waitFor();
@@ -4873,9 +4873,11 @@ async function main() {
     await criar({ id: C, titulo: "Dia no e2e C", status: "em_andamento", prioridade: 8, prazo: dia(-2), registros: [registro("rdc1", "Começo", [])] });
 
     // a tela está no menu e o atalho G B leva até ela
+    // (desde a 4.5, o "Começar o dia" de uma etapa anterior já deixou um plano guardado: aqui o dia ainda não começou)
+    await esvaziarAssistente();
     await pg.goto(B + "/tarefas");
     await pg.locator("[data-slot=pagina]").first().waitFor();
-    await pg.evaluate(() => { localStorage.removeItem("nexo:planoDoDia"); localStorage.removeItem("nexo:assistente-dia"); });
+    await pg.evaluate(() => { localStorage.removeItem("nexo:planoDoDia"); localStorage.removeItem("nexo:assistente-dia"); localStorage.removeItem("nexo:fechamentoDoDia"); });
     await pg.evaluate(() => document.activeElement?.blur());
     await pg.keyboard.press("g");
     await pg.keyboard.press("b");
@@ -5144,7 +5146,10 @@ async function main() {
     afirmar((await plano.locator("[data-slot=item-do-dia]").count()) === 2 && (await plano.locator(`[data-slot=item-do-dia][data-tarefa=${Bt}][data-feita]`).count()) === 1, "o plano refeito não mostrou a tarefa feita e a nova");
 
     // fechar o dia: outro prompt, outro contrato
+    // 4.5: o botão abre a mesma janela de sempre, já no jeito do Copilot, e dali o fluxo continua aqui
     await pg.locator("[data-acao=fechar-o-dia]").click();
+    await pg.locator("[data-ritual=fechar-dia] [data-jeito=copilot][aria-checked=true]").waitFor();
+    await pg.locator("[data-acao=fechar-com-o-copilot]").click();
     const fim = modo("fim");
     await fim.waitFor();
     afirmar((await pg.locator("[data-slot=momento-do-dia]").innerText()).includes("Fechando o dia"), "o cabeçalho não disse que o dia está sendo fechado");
@@ -5230,7 +5235,9 @@ async function main() {
     await pg.locator("[data-slot=pagina]").first().waitFor();
     await pg.keyboard.press("Control+k");
     await pg.keyboard.type("fechar o dia com o copilot");
-    await pg.locator("[data-paleta-item='copilot:fechar']").click();
+    await pg.locator("[data-paleta-item='acao:fechar-dia']").click();
+    await pg.locator("[data-ritual=fechar-dia] [data-jeito=copilot]").click();
+    await pg.locator("[data-acao=fechar-com-o-copilot]").click();
     await pg.waitForURL("**/assistente");
     await modo("fim").waitFor();
     await pg.locator("[data-acao=voltar-ao-plano]").click();
@@ -5245,6 +5252,7 @@ async function main() {
     await pg.keyboard.press("Shift+D");
     const ritual = pg.locator("[data-ritual=fechar-dia]");
     await ritual.waitFor();
+    await ritual.locator("[data-jeito=copilot]").click();
     await ritual.locator("[data-acao=fechar-com-o-copilot]").click();
     await pg.waitForURL("**/assistente");
     await modo("fim").waitFor();
@@ -5339,7 +5347,7 @@ async function main() {
     await pg.keyboard.press("Escape");
     await ritual.waitFor({ state: "detached" });
     await pg.waitForTimeout(600);
-    afirmar(!(await diaDeHoje()).planejouEm, "fechar o Planejar o dia no meio não conta como dia começado");
+    afirmar(!(await diaDeHoje()).planejouEm, "sair do Começar o dia no meio não conta como dia começado");
     await pg.keyboard.press("d");
     await ritual.locator("[data-slot=ritual-conteudo]").waitFor();
     for (let i = 0; i < 6; i++) {
@@ -5351,7 +5359,7 @@ async function main() {
       await pg.waitForTimeout(250);
     }
     await ritual.waitFor({ state: "detached" });
-    await ate(async () => !!(await diaDeHoje()).planejouEm, "ir até o fim do Planejar o dia devia marcar o dia como começado");
+    await ate(async () => !!(await diaDeHoje()).planejouEm, "ir até o fim do Começar o dia devia marcar o dia como começado");
     const comecou = (await diaDeHoje()).planejouEm;
     afirmar(!(await diaDeHoje()).fechouEm, "começar o dia não fecha o dia");
     await celula("planejou").waitFor();
@@ -5360,6 +5368,7 @@ async function main() {
     await pg.keyboard.press("Shift+D");
     ritual = pg.locator("[data-ritual=fechar-dia]");
     await ritual.waitFor();
+    await ritual.locator("[data-jeito=eu]").click(); // o jeito usado por último (na 3.37, com o Copilot) fica lembrado
     await ritual.locator("[data-slot=fechar-o-dia]").click();
     await ritual.waitFor({ state: "detached" });
     await ate(async () => !!(await diaDeHoje()).fechouEm, "o Fechar o dia sem o Copilot devia marcar o dia como fechado");
@@ -6224,6 +6233,158 @@ async function main() {
       const j = (await bruto()).jornada;
       await pg.request.put(B + "/api/jornada", { headers: J, data: { items: antes.items, revEsperada: j.rev } });
       for (const id of ["te2e44a", "te2e44b", "te2e44c"]) await pg.request.delete(`${B}/api/tarefas/${id}`);
+    }
+  });
+
+  // ---------- uma porta e os atrasados aos poucos (4.5) ----------
+  await etapa("4.5: uma porta para começar e fechar o dia, cinco atrasados por dia e Pendências com decisão em lote", async () => {
+    const J = { "Content-Type": "application/json" };
+    const p2 = (n) => String(n).padStart(2, "0");
+    const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const base = new Date();
+    base.setDate(base.getDate() + 70);
+    while (base.getDay() !== 3) base.setDate(base.getDate() + 1);
+    const H = iso(base);
+    const dias = (n) => iso(new Date(base.getFullYear(), base.getMonth(), base.getDate() + n, 12));
+    const as = (h, m) => { const d = new Date(base); d.setHours(h, m, 0, 0); return d; };
+    const bruto = async () => (await pg.request.get(B + "/api/dados")).json();
+    const ate = async (fn, msg) => { for (let i = 0; i < 40; i++) { if (await fn()) return; await pg.waitForTimeout(150); } afirmar(false, msg); };
+    // as outras etapas deixam tarefas abertas: aqui elas ficam de lado, para a conta dos atrasados ser só a desta etapa
+    const deAntes = (await bruto()).tarefas.filter((t) => !["concluida", "cancelada"].includes(t.status));
+    for (const t of deAntes) await pg.request.put(`${B}/api/tarefas/${t.id}`, { headers: J, data: { tarefa: { ...t, status: "cancelada" }, revEsperada: t.rev } });
+    const jornadaAntes = (await bruto()).jornada ?? { rev: 0, items: [] };
+    const agora = new Date().toISOString();
+    const passo = (id, texto, prazo, mais = {}) => ({ id, texto, feito: false, responsavel: "Eu", prazo, ...mais });
+    const criar = async (id, titulo, prioridade, passos) => {
+      const tarefa = { rev: 0, id, titulo, descricao: "", categoriaId: null, status: "em_andamento", prioridade, prazo: null, tags: [], criadaEm: agora, atualizadaEm: agora,
+        registros: [{ id: `r${id}`, tipo: "nota", data: "2026-01-05", titulo: "Combinado", participantes: [], anotacoes: "", resumoIA: "", decisoes: "", impedimentos: "", criadoEm: agora, atualizadoEm: agora, proximosPassos: passos }] };
+      afirmar((await pg.request.put(`${B}/api/tarefas/${id}`, { headers: J, data: { tarefa, revEsperada: null } })).ok(), "não consegui criar a tarefa " + id);
+    };
+    const vivos = Array.from({ length: 8 }, (_, i) => passo(`p45v${i}`, `Atrasado vivo ${i} (4.5)`, dias(-3 - i)));
+    const antigos = Array.from({ length: 14 }, (_, i) => passo(`p45a${i}`, i ? `Atrasado antigo ${i} (4.5)` : 'Antigo <img src=x onerror="window.__xss45=1"> (4.5)', dias(-60 - i)));
+    await criar("te2e45a", "Frente com atraso (4.5)", 9, vivos);
+    await criar("te2e45b", "Frente esquecida (4.5)", 4, antigos);
+    const passos = async (t) => (await bruto()).tarefas.find((x) => x.id === t).registros.flatMap((x) => x.proximosPassos);
+    const versaoVista = fs.readFileSync(path.join(__dirname, "../components/shell/Novidades.tsx"), "utf8").match(/VERSAO_NOVIDADES = "([^"]+)"/)[1];
+    const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
+    await ctx.addInitScript((v) => { try {
+      if (localStorage.getItem("nexo:rotina")) return;
+      localStorage.setItem("nexo:rotina", v[0]);
+      localStorage.setItem("nexo:boasVindas", JSON.stringify("feito"));
+      localStorage.setItem("nexo:novidadesVistas", JSON.stringify(v[1]));
+      localStorage.setItem("nexo:jornadaAvisos", "false");
+    } catch {} }, [ROTINA_DESLIGADA, versaoVista]);
+    const r = await ctx.newPage();
+    const erros = [];
+    r.on("pageerror", (e) => erros.push(String(e)));
+    try {
+      await r.clock.setSystemTime(as(9, 0));
+      await r.goto(B + "/");
+      await r.locator("[data-slot=pagina]").first().waitFor();
+      afirmar((await r.getByText("Planejar o dia", { exact: true }).count()) === 0, "o ritual tinha que ter um nome só: Começar o dia");
+
+      // ---- cinco por dia, e o resto dito em voz baixa ----
+      await r.keyboard.press("d");
+      const ritual = r.locator("[data-ritual=planejar-dia]");
+      await ritual.locator("[data-slot=pendencia]").first().waitFor();
+      await ate(async () => (await ritual.locator("[data-slot=decisao]").count()) === 5, "o Começar o dia devia trazer cinco atrasados, não a pilha inteira");
+      afirmar((await ritual.locator("[data-slot=pendencias-resolvidas]").innerText()).includes("0 de 5"), "a conta devia ser do lote do dia");
+      afirmar((await ritual.locator("[data-slot=esperam-a-vez]").innerText()).includes("17"), "faltou dizer quantos esperam a vez: " + (await ritual.locator("[data-slot=barra-do-lote]").innerText()));
+      // ---- os cinco de uma vez, com um desfazer só ----
+      const deAgora = async () => JSON.stringify([...(await passos("te2e45a")), ...(await passos("te2e45b"))].map((x) => x.prazo));
+      const foto = await deAgora();
+      await ritual.locator("[data-acao=lote-espalhar]").click();
+      await ate(async () => (await passos("te2e45a")).concat(await passos("te2e45b")).filter((x) => x.prazo >= H).length === 5, "espalhar devia remarcar os cinco do dia");
+      const datas = (await passos("te2e45a")).concat(await passos("te2e45b")).filter((x) => x.prazo >= H).map((x) => new Date(x.prazo + "T12:00").getDay());
+      afirmar(datas.every((d) => d >= 1 && d <= 5), "espalhar só usa dia de trabalho");
+      await ritual.locator("[data-slot=pendencias-resolvidas]", { hasText: "5 de 5" }).waitFor();
+      await r.locator("[data-sonner-toast]").getByRole("button", { name: "Desfazer" }).first().click();
+      await ate(async () => (await deAgora()) === foto, "desfazer devia devolver os cinco como estavam");
+      await ritual.locator("[data-acao=lote-sem-data]").click();
+      await ate(async () => (await passos("te2e45a")).concat(await passos("te2e45b")).filter((x) => !x.prazo).length === 5, "tirar a data devia valer para os cinco");
+
+      // ---- um jeito ou o outro, na mesma janela; o escolhido fica ----
+      await r.keyboard.press("Enter");
+      await ritual.locator("[data-slot=jeito]").waitFor();
+      await ritual.locator("[data-jeito=copilot]").click();
+      await ritual.locator("[data-slot=com-o-copilot]").waitFor();
+      await ritual.locator("[data-jeito=eu]").click();
+      await ritual.locator("[data-slot=opcao-foco]").first().click();
+      await ate(async () => (await bruto()).tarefas.some((t) => t.focoEm === H), "escolher o foco não gravou");
+      await ritual.locator("[data-acao=ritual-avancar]").click();
+      await ritual.locator("[data-acao=ritual-avancar]", { hasText: "Começar o dia" }).click();
+      await ritual.waitFor({ state: "detached" });
+      const plano = async () => (await bruto()).assistente?.items.find((x) => x.id === "plano")?.valor;
+      await ate(async () => (await plano())?.data === H, "começar sem o Copilot devia guardar o plano de hoje");
+      await r.goto(B + "/assistente");
+      await r.locator("[data-slot=plano-do-dia] [data-slot=item-do-dia]").first().waitFor();
+
+      // ---- de novo no mesmo dia: é rever o plano, já na segunda etapa ----
+      await r.evaluate(() => document.activeElement?.blur());
+      await r.keyboard.press("d");
+      await ritual.getByRole("heading", { name: "Rever o plano" }).waitFor();
+      await ritual.locator("[data-slot=jeito]").waitFor();
+      await r.keyboard.press("Escape");
+      await ritual.waitFor({ state: "detached" });
+
+      // ---- Pendências: o teto, o recorte pelo selo e o grupo inteiro de uma vez ----
+      await r.goto(B + "/pendencias");
+      const grupo = r.locator("[data-slot=grupo-pendencias]", { hasText: "Frente esquecida (4.5)" });
+      await grupo.waitFor();
+      afirmar((await grupo.locator("[data-slot=pendencia]").count()) === 5, "o grupo devia mostrar cinco e guardar o resto");
+      await grupo.locator("[data-slot=mostrar-mais-passos]").click();
+      await ate(async () => (await grupo.locator("[data-slot=pendencia]").count()) === 14, "mostrar os outros devia abrir o grupo inteiro");
+      await r.locator("[data-slot=ver-atrasados]").click();
+      await r.waitForURL("**/pendencias?ver=atrasados");
+      await r.locator("[data-slot=lista-pendencias][data-agrupamento=prazo]").waitFor();
+      const velhos = r.locator("[data-slot=grupo-pendencias][data-grupo='f:antigos']");
+      await velhos.waitFor();
+      const quantos = (await passos("te2e45b")).filter((x) => x.prazo).length;
+      await r.locator("[data-acao=selecionar-varios]").click();
+      await velhos.locator("[data-slot=escolher-grupo]").click();
+      const barra = r.locator("[data-slot=barra-da-selecao]");
+      await barra.locator(`[data-slot=contagem-lote][data-n='${quantos}']`).waitFor();
+      afirmar((await velhos.locator("[data-slot=pendencia]").count()) < quantos, "a etapa precisa de linhas escondidas para provar que o grupo pega todas");
+      await barra.locator("[data-acao=lote-descartar]").click();
+      const confirma = r.getByRole("alertdialog");
+      await r.waitForTimeout(300);
+      if (await confirma.count()) await confirma.getByRole("button", { name: /Descartar/ }).click();
+      const naLista = async () => (await passos("te2e45b")).filter((x) => x.prazo).length;
+      await ate(async () => (await naLista()) === 0, "descartar o grupo devia valer também para os escondidos");
+      const reg = (await bruto()).tarefas.find((x) => x.id === "te2e45b").registros[0];
+      afirmar((reg.passosDescartados ?? []).length === quantos, "o passo descartado fica guardado no registro");
+      await r.locator("[data-sonner-toast]").getByRole("button", { name: "Desfazer" }).first().click();
+      await ate(async () => (await naLista()) === quantos, "desfazer devia trazer todos de volta");
+      await r.keyboard.press("Escape");
+      await barra.waitFor({ state: "detached" });
+      await r.locator("[data-slot=recorte]").click();
+      await r.waitForURL((u) => u.pathname === "/pendencias" && !u.search);
+      await r.locator("[data-slot=lista-pendencias][data-agrupamento=tarefa]").waitFor();
+
+      // ---- pelo endereço dos antigos a seleção já vem ligada, e sair do recorte a desliga ----
+      await r.goto(B + "/pendencias?ver=antigos");
+      await barra.waitFor();
+      afirmar((await r.locator("[data-slot=grupo-pendencias]").count()) === 1, "o recorte dos antigos devia mostrar só o grupo deles");
+      await r.locator("[data-slot=recorte]").click();
+      await barra.waitFor({ state: "detached" });
+
+      // ---- fechar o dia sem o Copilot deixa o fechamento guardado ----
+      await r.clock.setSystemTime(as(17, 30));
+      await r.evaluate(() => { window.dispatchEvent(new Event("focus")); document.activeElement?.blur(); });
+      await r.keyboard.press("Shift+D");
+      const fechar = r.locator("[data-ritual=fechar-dia]");
+      await fechar.locator("[data-jeito=eu][aria-checked=true]").waitFor();
+      await fechar.locator("[data-slot=fechar-o-dia]").click();
+      await fechar.waitFor({ state: "detached" });
+      await ate(async () => (await bruto()).assistente?.items.find((x) => x.id === "fechamento")?.valor?.data === H, "fechar sem o Copilot devia guardar o fechamento");
+      afirmar(!(await r.evaluate(() => window.__xss45)), "HTML no texto do passo foi interpretado");
+      afirmar(erros.length === 0, "erro na página: " + erros.join(" | "));
+    } finally {
+      await ctx.close();
+      const d = await bruto();
+      await pg.request.put(B + "/api/jornada", { headers: J, data: { items: jornadaAntes.items, revEsperada: d.jornada.rev } });
+      for (const id of ["te2e45a", "te2e45b"]) await pg.request.delete(`${B}/api/tarefas/${id}`);
+      for (const t of deAntes) { const x = d.tarefas.find((y) => y.id === t.id); if (x) await pg.request.put(`${B}/api/tarefas/${t.id}`, { headers: J, data: { tarefa: { ...x, status: t.status }, revEsperada: x.rev } }); }
     }
   });
 

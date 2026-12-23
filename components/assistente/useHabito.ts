@@ -6,7 +6,7 @@
 
 import { useCallback, useMemo } from "react";
 import { useJornada } from "@/components/jornada/pecas";
-import { useGuardado } from "@/components/assistente/plano";
+import { useGuardado, usePlanoDoDia } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
 import { useHoje } from "@/components/useHoje";
 import { useLembretes } from "@/components/useLembretes";
@@ -34,6 +34,17 @@ export function useMarcarDia() {
     },
     [dadosAtuais, salvarDia],
   );
+}
+
+/**
+ * O dia de hoje já foi começado, por qualquer jeito (4.5): há um plano de hoje, ou a pessoa foi até o fim do
+ * "Começar o dia" sem escolher foco. É o que faz o mesmo botão virar "Rever o plano" em todas as telas.
+ */
+export function useDiaComecado() {
+  const { plano } = usePlanoDoDia();
+  const { jornada } = useJornada();
+  const hoje = useHoje();
+  return !!plano || !!jornada.dias.get(hoje)?.planejouEm;
 }
 
 /** Quantas tarefas abertas estão em dia: as que o Assistente não tem por que perguntar. */

@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
-import { abrirNovaTarefa, abrirPlanejarDia } from "@/components/Shell";
+import { useDiaComecado } from "@/components/assistente/useHabito";
+import { abrirNovaTarefa, abrirComecarDia } from "@/components/Shell";
 import { Estatistica, Pagina, PontoCor, PrazoTag, PrioBadge, Secao, StatusBadge, Vazio } from "@/components/comum";
 import { pedirAssistente } from "@/components/assistentes/evento";
 import { CartaoRevisao } from "@/components/revisao/CartaoRevisao";
@@ -367,6 +368,7 @@ function Fechamento({
   catPorId: Map<string, Categoria>;
   aoRefazer: () => void;
 }) {
+  const comecado = useDiaComecado();
   const alteradas = resultado.filter((r) => r.itens.length > 0);
   const passos = resultado.reduce((n, r) => n + r.passosConcluidos, 0);
   return (
@@ -426,7 +428,7 @@ function Fechamento({
 
         <motion.div variants={itemLista} className="mt-8 flex flex-wrap items-center justify-center gap-2">
           <Button asChild size="lg"><Link href="/">Ir para Hoje <ArrowRight /></Link></Button>
-          <Button variant="outline" size="lg" onClick={() => abrirPlanejarDia()}><Sunrise /> Planejar o dia</Button>
+          <Button variant="outline" size="lg" onClick={() => abrirComecarDia()}><Sunrise /> {comecado ? "Rever o plano" : "Começar o dia"}</Button>
           <Button variant="outline" size="lg" data-acao="revisar-a-semana" onClick={() => pedirAssistente({ tipo: "revisao" })}><Sparkles /> Ver a semana com o Copilot</Button>
           <Button variant="ghost" size="lg" onClick={aoRefazer}><RotateCcw /> Revisar de novo</Button>
         </motion.div>

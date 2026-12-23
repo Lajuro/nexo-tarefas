@@ -57,7 +57,7 @@ Em **Notas** você escreve solto, sem escolher tarefa nem campo, e pode misturar
 
 Se a folha é sobre uma demanda que ainda não está no app, o Copilot propõe a tarefa nova e já coloca a reunião dentro dela. Na prévia você pode trocar a tarefa de destino, criar uma tarefa digitando o nome e acertar a data em que a coisa aconteceu. O que a IA não conseguir encaixar aparece como "não coube em nenhum item": dá para guardar como nota numa tarefa ou deixar anotado na folha. Cada registro criado tem um link para a folha original, e o seu texto inteiro fica guardado junto.
 
-Atalhos: `N` nova tarefa · `Ctrl K` ou `/` paleta de comandos · `D` planejar o dia · `Shift D` fechar o dia · `Ctrl Z` desfazer · `G` depois `H`, `T` ou `P` (Hoje, Tarefas, Pendências) · `Ctrl B` barra lateral · `Ctrl Enter` salvar · `?` todos os atalhos.
+Atalhos: `N` nova tarefa · `Ctrl K` ou `/` paleta de comandos · `D` começar o dia · `Shift D` fechar o dia · `Ctrl Z` desfazer · `G` depois `H`, `T` ou `P` (Hoje, Tarefas, Pendências) · `Ctrl B` barra lateral · `Ctrl Enter` salvar · `?` todos os atalhos.
 
 ### Fluxo com o Copilot
 
@@ -79,7 +79,9 @@ O Nexo lembra você do que fazer:
   - **Depois**: seus focos, reuniões e blocos da rotina, na ordem da hora. Foco sem horário mostra onde caberia, com um "~" na frente: clique na hora para reservar.
   - **Se sobrar tempo**: o que pede atenção e não está no seu dia. O botão do alvo traz para hoje; o do relógio adia.
   - No fim, numa linha: de olho, aguardando, bloqueadas e paradas, os próximos 7 dias e o que já foi feito hoje. Um clique abre.
-- **Planejar o dia**: abre sozinho na primeira visita do dia (dá para desligar) e pela tecla `D`. Mostra o que ficou para trás e você escolhe os focos.
+- **Começar o dia** (4.5): abre sozinho na primeira visita do dia (dá para desligar) e pela tecla `D`. Primeiro o que ficou para trás, **cinco por dia**; depois o plano de hoje, que **você escolhe** ou monta **com o Copilot**, na mesma janela. Com o dia começado, a tecla `D` abre **Rever o plano**.
+- **Fechar o dia** (4.5): `Shift D`, também com ou sem o Copilot. Pelos dois jeitos, o plano e o fechamento ficam guardados no Assistente.
+- **Muita coisa atrasada?** Decida em lote: remarcar para uma data, **espalhar** pelos próximos dias de trabalho, tirar a data, concluir ou descartar, com um **Desfazer** só. Na janela vale para os cinco do dia; em **Pendências**, o botão **Selecionar** vale para quantos você marcar. O que venceu há mais de 30 dias fica num grupo à parte.
 - **Foco de hoje**: marca as tarefas em que você vai trabalhar no dia. No dia seguinte, elas deixam de ser foco sozinhas.
 - **Lembrar de voltar em**: uma data para a tarefa voltar a aparecer. Dá para definir no formulário, na página da tarefa ou no menu da tarefa.
 - **Sino de lembretes**: as tarefas que merecem atenção, com a opção de adiar até uma data. O número do sino é o mesmo da tela Hoje e do menu: conta tarefas, não avisos (uma tarefa atrasada, com passo vencido e sem retorno é uma coisa só).
@@ -228,7 +230,7 @@ A sua cor de destaque, os tons neutros e os temas prontos continuam valendo. Nã
 As duas versões anteriores deram o jeito de começar, tocar e fechar o dia pelo Assistente. Esta mostra **se o costume está pegando** e fecha a semana:
 
 - **Em dia.** No Assistente aparece "5 de 7 tarefas em dia". Uma tarefa está em dia quando o Nexo não tem por que perguntar dela, isto é, não entra na lista de "o que parece desatualizado" do começar o dia. Para pôr uma tarefa em dia, conte a novidade ou marque **Nada mudou**. O número e a lista são a mesma conta, então nunca discordam.
-- **Hábito.** Um painel novo, ao lado do plano de hoje e do dia fechado, mostra os **últimos 10 dias de trabalho** em duas linhas: em cima, se você **começou** o dia (com o Copilot ou pelo Planejar o dia); embaixo, se **fechou** (com o Copilot ou pelo Fechar o dia, `Shift D`). Com os dois, é um dia inteiro, e a partir de dois dias inteiros seguidos o painel mostra "N dias seguidos". Fim de semana e folga não quebram a sequência, e hoje só conta contra você amanhã.
+- **Hábito.** Um painel novo, ao lado do plano de hoje e do dia fechado, mostra os **últimos 10 dias de trabalho** em duas linhas: em cima, se você **começou** o dia (com o Copilot ou pelo Começar o dia); embaixo, se **fechou** (com o Copilot ou pelo Fechar o dia, `Shift D`). Com os dois, é um dia inteiro, e a partir de dois dias inteiros seguidos o painel mostra "N dias seguidos". Fim de semana e folga não quebram a sequência, e hoje só conta contra você amanhã.
 - **Conquistas novas**: Dia inteiro, Semana inteira (5 dias de trabalho seguidos) e Hábito formado (20 seguidos). Vale a sua melhor sequência: um dia ruim não tira o que já foi alcançado.
 - **Revisar a semana.** No painel Hábito, na tela Revisão e na paleta (`Ctrl K`). O prompt leva os fatos dos últimos 7 dias (o que foi concluído, o que andou, o que está travado, o que ficou parado, o que você tinha planejado, em quantos dias começou e fechou o dia). O Copilot devolve **o que andou**, **o que emperrou** (com uma ação pequena para destravar) e **o que mudar na próxima semana**. Na prévia, cada ação sugerida tem a caixa **Virar passo**, desmarcada: só vira passo da tarefa o que você marcar. Nenhum status, prazo ou prioridade muda.
 - **A revisão fica guardada.** Ela abre a tela Revisão ("A semana com o Copilot"), com copiar, e o "o que mudar" volta no prompt da semana seguinte, para o Copilot dizer o que você cumpriu do combinado. Com a chave **Guardar também como página** ligada (é o padrão), cada semana vira uma página dentro de "Revisões da semana", com link para as tarefas: dá para comparar uma semana com a outra.
@@ -439,7 +441,7 @@ Para quem está chegando e para quem esqueceu onde fica alguma coisa. Nada muda 
 - **Ajuda desta tela.** Aperte **?** em qualquer tela (ou use o menu Mais). Um painel ao lado explica para que a tela serve, como usar em poucos passos e quais são os atalhos. Ele não trava o app: você lê e usa ao mesmo tempo, e a mesma tecla fecha.
 - **Mostrar na tela.** Os botões da ajuda acendem o lugar de cada coisa, com uma explicação curta. Se o lugar não aparece (o perfil em uso pode ter escondido), o Nexo diz isso em vez de apontar para o nada.
 - **Boas-vindas.** Depois de escolher a pasta de dados, o Nexo faz três perguntas: como você trabalha (o perfil de uso), como você aparece (o nome da saudação e os nomes pelos quais é citado nos passos) e por onde quer começar.
-- **Primeiros passos.** Seis coisas na tela Hoje, cada uma com **Mostrar onde**: criar uma tarefa, registrar uma conversa, concluir um passo, escolher o foco, planejar o dia e criar uma categoria. A lista é calculada dos seus dados: ninguém precisa marcar nada. Some quando tudo foi feito, e dá para esconder.
+- **Primeiros passos.** Seis coisas na tela Hoje, cada uma com **Mostrar onde**: criar uma tarefa, registrar uma conversa, concluir um passo, escolher o foco, começar o dia e criar uma categoria. A lista é calculada dos seus dados: ninguém precisa marcar nada. Some quando tudo foi feito, e dá para esconder.
 - **Conhecer com um exemplo.** Em **Configurações > Pasta de dados** (e nas boas-vindas), abre oito tarefas de mentira, com reuniões, prazos e rotina, para ver o app cheio.
   - O exemplo fica numa **pasta separada**. Seus dados não são lidos, escritos nem movidos.
   - Uma faixa no topo avisa que é o exemplo. **Usar meus dados** volta com um clique.
@@ -450,7 +452,7 @@ Para quem está chegando e para quem esqueceu onde fica alguma coisa. Nada muda 
 
 A tela Hoje passou a responder, logo no topo, à pergunta "o que eu faço agora?". Nada muda no formato dos dados.
 
-- **Próxima ação.** Um bloco no topo da tela Hoje com **uma** coisa a fazer, o motivo em uma linha e um botão: abrir a tarefa, concluir o passo, entrar no modo reunião, planejar o dia ou fechar o dia. Logo abaixo, as três seguintes.
+- **Próxima ação.** Um bloco no topo da tela Hoje com **uma** coisa a fazer, o motivo em uma linha e um botão: abrir a tarefa, concluir o passo, entrar no modo reunião, começar o dia ou fechar o dia. Logo abaixo, as três seguintes.
 - **A ordem é sempre a mesma**, a primeira que valer: a reunião que está acontecendo; a reunião que começa em até 15 minutos; o bloco de agora na sua rotina; o que está com prazo estourado (as tarefas em foco primeiro); o próximo passo seu no foco de hoje; sem foco, planejar o dia ou a melhor sugestão; o que pede atenção, com cobrar retorno primeiro; e, com as horas cumpridas, fechar o dia.
 - **Agora não** dispensa aquela sugestão por hoje, sem mexer em nada. O Nexo **nunca age sozinho**: toda mudança é um clique seu e tem Desfazer.
 - **Reunião na rotina.** Ao criar ou editar um bloco da rotina, ligue **É uma reunião** e informe os participantes e a tarefa a que ela serve. No **dia padrão**, é a reunião que se repete toda semana.
@@ -585,7 +587,7 @@ Abra **Personalizar** (o botão ao lado de Configurações, no pé do menu, ou o
 - **Tons neutros**: os fundos, as bordas e o texto podem ser frios (como sempre foram), cinza, quentes ou puxados de leve para a sua cor.
 - **Escuro profundo**: fundos quase pretos, com mais contraste, para ambiente escuro.
 - **Fundo em grade**, além de liso, aurora e pontilhado.
-- **Tela Hoje sob medida**: o botão ao lado de "Planejar o dia" abre as opções. Ponha seu nome na saudação, esconda os blocos que você não usa e mude a ordem dos painéis da direita e das listas do fim.
+- **Tela Hoje sob medida**: o botão ao lado de "Começar o dia" abre as opções. Ponha seu nome na saudação, esconda os blocos que você não usa e mude a ordem dos painéis da direita e das listas do fim.
 - **Levar para outro computador**: no fim da aba Aparência, "Copiar código" guarda a personalização inteira num texto. No outro computador (ou em outro navegador), "Colar código..." aplica tudo.
 
 ## 3.12: mais fácil de bater o olho
@@ -678,7 +680,7 @@ Além das tarefas, o dia tem uma rotina. Na tela **Rotina** (`G` depois `O`), re
 **O dia cabe?** (4.3)
 
 - **Diga quanto tempo leva**: em cada passo seu há um cronômetro. Clique e escolha 15 min, 30 min, 1h, 2h, 4h ou digite outro. É opcional.
-- **Quanto dar a cada foco hoje**: na tela Hoje e no Planejar o dia, cada tarefa mostra o tempo que ela vai tomar. Sem você dizer, o Nexo soma os passos com tamanho ou supõe 1h, sempre com "~" na frente.
+- **Quanto dar a cada foco hoje**: na tela Hoje e no Começar o dia, cada tarefa mostra o tempo que ela vai tomar. Sem você dizer, o Nexo soma os passos com tamanho ou supõe 1h, sempre com "~" na frente.
 - **A barra do dia** compara isso com o que resta do expediente, já sem a pausa e os compromissos: **Cabe**, **Cabe justo** ou **Não cabe**. Quando não cabe, ela diz qual tarefa deixar para depois resolve.
 - **Reservar horários** põe os focos nos horários vagos da Rotina de uma vez. Dá para desfazer.
 

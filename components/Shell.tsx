@@ -10,7 +10,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, FlaskConical, HardDrive, Loader2, Lock, TriangleAlert, X } from "lucide-react";
 import { useNexo } from "./Provider";
 import { TarefaForm } from "./TarefaForm";
-import { PlanejarDia } from "./rotina/PlanejarDia";
+import { ComecarDia } from "./rotina/ComecarDia";
+import { useDiaComecado } from "./assistente/useHabito";
+import type { ComoAbrir } from "./rotina/abrir";
 import { FecharDia } from "./rotina/FecharDia";
 import { NumeroAnimado, copiarTexto } from "./comum";
 import { BarraSuperior } from "./shell/BarraSuperior";
@@ -57,13 +59,8 @@ export function abrirNovaTarefa(categoriaId?: string | null, modeloId?: string |
   window.dispatchEvent(new CustomEvent("nexo:nova-tarefa", { detail: { categoriaId, modeloId } }));
 }
 
-/** Abre o ritual "Planejar o dia" de qualquer lugar. */
-export function abrirPlanejarDia() {
-  window.dispatchEvent(new CustomEvent("nexo:planejar-dia"));
-}
-
-/** Abre o ritual "Fechar o dia" (o que saiu, o que fica para amanhã e a daily) de qualquer lugar. */
-export { abrirFecharDia } from "./rotina/FecharDia";
+/** As duas janelas do dia, de qualquer lugar: começar (ou rever o plano) e fechar, com ou sem o Copilot (4.5). */
+export { abrirComecarDia, abrirFecharDia } from "./rotina/abrir";
 
 /** Abre a paleta de comandos (Ctrl+K) de qualquer lugar. */
 export function abrirPaleta() {
@@ -88,8 +85,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const { telaHoje } = useTelaHoje();
   const router = useRouter();
   const [nova, setNova] = useState<{ aberto: boolean; cat?: string | null; modelo?: string | null }>({ aberto: false });
-  const [ritual, setRitual] = useState(false);
-  const [fechamento, setFechamento] = useState(false);
+  // as janelas do dia: como foram pedidas, ou null (fechada). `como` fica até a próxima abertura, para a saída não piscar.
+  const [ritual, setRitual] = useState<{ aberto: boolean; como?: ComoAbrir }>({ aberto: false });
+  const [fechamento, setFechamento] = useState<{ aberto: boolean; como?: ComoAbrir }>({ aberto: false });
+  const diaComecado = useDiaComecado();
   const [paleta, setPaleta] = useState(false);
   const [atalhos, setAtalhos] = useState(false);
   const [recolhida, setRecolhida] = usePref("lateralRecolhida", false);
@@ -133,8 +132,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const abrirNova = (e: Event) => setNova({ aberto: true, cat: (e as CustomEvent).detail?.categoriaId, modelo: (e as CustomEvent).detail?.modeloId });
-    const abrirRitual = () => setRitual(true);
-    const abrirFechamento = () => setFechamento(true);
+    const abrirRitual = (e: Event) => setRitual({ aberto: true, como: (e as CustomEvent<ComoAbrir | null>).detail ?? undefined });
+    const abrirFechamento = (e: Event) => setFechamento({ aberto: true, como: (e as CustomEvent<ComoAbrir | null>).detail ?? undefined });
     const abrirPal = () => setPaleta(true);
     // a ajuda desta tela também abre por evento (a janela de novidades usa)
     const abrirAjuda = () => setAtalhos(true);
@@ -179,10 +178,10 @@ export function Shell({ children }: { children: ReactNode }) {
         setNova({ aberto: true });
       } else if (k === "d" && e.shiftKey) {
         e.preventDefault();
-        setFechamento(true);
+        setFechamento({ aberto: true });
       } else if (k === "d") {
         e.preventDefault();
-        setRitual(true);
+        setRitual({ aberto: true });
       } else if (k === "a") {
         e.preventDefault();
         abrirAnotar();
@@ -229,12 +228,12 @@ export function Shell({ children }: { children: ReactNode }) {
     if (pathname === "/" && destino !== "/") router.replace(destino);
   }, [dados, pathname, router]);
 
-  // Primeira visita do dia: oferece o ritual de planejar o dia (uma vez por dia, mesmo com o app aberto direto).
+  // Primeira visita do dia: oferece o Começar o dia (uma vez por dia, mesmo com o app aberto direto), se ele ainda não foi começado de outro jeito.
   const temAbertas = !!dados?.tarefas.some(aberta);
   useEffect(() => {
     if (ritualOferecido.current === hoje || !rotinaCarregada || !dados) return;
     // no Assistente (3.36) o ritual não abre sozinho: a tela já é o começar o dia
-    if (!rotina.abrirSozinho || rotina.ultimoPlanejamento === hoje || !temAbertas || estado?.somenteLeitura || pathname === "/assistente") {
+    if (!rotina.abrirSozinho || rotina.ultimoPlanejamento === hoje || diaComecado || !temAbertas || estado?.somenteLeitura || pathname === "/assistente") {
       ritualOferecido.current = hoje;
       return;
     }
@@ -242,10 +241,10 @@ export function Shell({ children }: { children: ReactNode }) {
     // (StrictMode ou dados recarregados), a próxima execução agenda de novo.
     const t = setTimeout(() => {
       ritualOferecido.current = hoje;
-      if (!temAlgoAberto()) setRitual(true);
+      if (!temAlgoAberto()) setRitual({ aberto: true });
     }, 900);
     return () => clearTimeout(t);
-  }, [hoje, rotinaCarregada, dados, rotina.abrirSozinho, rotina.ultimoPlanejamento, temAbertas, estado?.somenteLeitura, pathname]);
+  }, [hoje, rotinaCarregada, dados, rotina.abrirSozinho, rotina.ultimoPlanejamento, diaComecado, temAbertas, estado?.somenteLeitura, pathname]);
 
   if (!estado) return erro ? <TelaErro mensagem={erro} pasta={null} tentar={recarregar} /> : <Carregando />;
   if (!estado.configurado) return <Onboarding />;
@@ -261,7 +260,7 @@ export function Shell({ children }: { children: ReactNode }) {
         alternar={() => setRecolhida((r) => !r)}
         novaTarefa={() => setNova({ aberto: true })}
         abrirPaleta={() => setPaleta(true)}
-        planejarDia={() => setRitual(true)}
+        planejarDia={() => setRitual({ aberto: true })}
       />
 
       {/* A folha (4.0): tudo o que é tela mora nela, pousada na mesa. O rodapé fica na mesa, embaixo. */}
@@ -275,7 +274,7 @@ export function Shell({ children }: { children: ReactNode }) {
           abrirAtalhos={() => setAtalhos(true)}
           cheia={cheia}
           telaCheia={telaCheia}
-          planejarDia={() => setRitual(true)}
+          planejarDia={() => setRitual({ aberto: true })}
         />
         {/* Radar, Diário, Revisão, Relatórios e Conquistas: abas em comum no topo (o menu tem um item só para elas). */}
         {ehAcompanhar(pathname) && <AbasAcompanhar />}
@@ -292,8 +291,8 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
 
       <TarefaForm aberto={nova.aberto} categoriaInicial={nova.cat} modeloInicial={nova.modelo} fechar={() => setNova({ aberto: false })} />
-      <PlanejarDia aberto={ritual} fechar={() => setRitual(false)} />
-      <FecharDia aberto={fechamento} fechar={() => setFechamento(false)} />
+      <ComecarDia aberto={ritual.aberto} como={ritual.como} fechar={() => setRitual((r) => ({ ...r, aberto: false }))} />
+      <FecharDia aberto={fechamento.aberto} como={fechamento.como} fechar={() => setFechamento((r) => ({ ...r, aberto: false }))} />
       <MoverEJuntar />
       <VisorDeImagem />
       <VisorDeArquivo />
@@ -318,8 +317,8 @@ export function Shell({ children }: { children: ReactNode }) {
         fechar={() => setPaleta(false)}
         acoes={{
           novaTarefa: () => setNova({ aberto: true }),
-          planejarDia: () => setRitual(true),
-          fecharDia: () => setFechamento(true),
+          planejarDia: () => setRitual({ aberto: true }),
+          fecharDia: () => setFechamento({ aberto: true }),
           falarCom: () => pedirAssunto({}),
           alternarLateral: () => setRecolhida((r) => !r),
           telaCheia,

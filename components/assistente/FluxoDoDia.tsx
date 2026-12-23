@@ -20,7 +20,7 @@ import { ArrowRight, Check, CircleCheck, Eye, MoonStar, Sunrise, TriangleAlert }
 import { PassosDoCopilot, PreviaDoAssistente, useAplicarEmTarefas, useMarcadas } from "@/components/assistentes/Janela";
 import { BotaoMenuTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { useNexo } from "@/components/Provider";
-import { abrirFecharDia, abrirPlanejarDia } from "@/components/Shell";
+import { abrirComecarDia, abrirFecharDia } from "@/components/rotina/abrir";
 import { PontoCor, PrazoTag, SinaisCalmos, StatusBadge } from "@/components/comum";
 import { tarefasParaEscolher } from "@/components/links/SeletorDeTarefas";
 import { SeloCopilot } from "@/components/tarefa/Copilot";
@@ -314,11 +314,12 @@ export function FluxoDoDia({
     const depois = dadosAtuais()?.tarefas ?? tarefas;
     if (momento === "fim") {
       guardarFechamento(fechamentoAplicado(leitura, base.base, planoMarcado, agora));
+      setRotina((x) => ({ ...ROTINA_PADRAO, ...x, fecharCom: "copilot" }));
       marcarDia("fechou");
     } else if (momento === "durante" && mexeNoPlano) guardar(planoRefeito(plano, leitura, base.base, planoMarcado, saemMarcadas, depois, agora));
     else if (momento === "manha" && planoMarcado.length) {
       guardar(planoAplicado(leitura, base.base, planoMarcado, agora));
-      setRotina((x) => ({ ...ROTINA_PADRAO, ...x, ultimoPlanejamento: hoje }));
+      setRotina((x) => ({ ...ROTINA_PADRAO, ...x, ultimoPlanejamento: hoje, comecarCom: "copilot" }));
       marcarDia("planejou");
     }
     // o que virou registro sai do rascunho; o que não virou continua guardado na tela
@@ -438,8 +439,8 @@ export function FluxoDoDia({
               ? <span className="inline-flex items-center gap-1.5 text-alerta"><TriangleAlert className="size-3.5" /> O navegador não deixou guardar o que você escreveu. Não feche a tela antes de aplicar.</span>
               : temOQueContar ? "O que você escreve fica guardado neste navegador até virar registro." : txt.rodapeSemNada}
           </p>
-          {momento === "manha" && <Button variant="ghost" data-acao="planejar-sem-copilot" onClick={() => abrirPlanejarDia()}><Sunrise /> Planejar sem o Copilot</Button>}
-          {momento === "fim" && <Button variant="ghost" data-acao="fechar-sem-copilot" onClick={() => abrirFecharDia()}><MoonStar /> Fechar sem o Copilot</Button>}
+          {momento === "manha" && <Button variant="ghost" data-acao="planejar-sem-copilot" onClick={() => abrirComecarDia({ jeito: "eu", etapa: 1 })}><Sunrise /> Eu escolho, sem o Copilot</Button>}
+          {momento === "fim" && <Button variant="ghost" data-acao="fechar-sem-copilot" onClick={() => abrirFecharDia({ jeito: "eu" })}><MoonStar /> Eu fecho, sem o Copilot</Button>}
           <Button data-acao="ir-ao-copilot" onClick={irAoCopilot}>{temOQueContar ? "Levar ao Copilot" : txt.soPlano} <ArrowRight /></Button>
         </div>
       </Etapa>

@@ -44,14 +44,14 @@ export const AJUDA: AjudaDaTela[] = [
     como: [
       "Comece por Agora: uma coisa a fazer, com o motivo, um botão e os passos da tarefa para marcar ali. \"Agora não\" passa para a seguinte.",
       "Depois é o resto do dia, na ordem da hora: reuniões, blocos da rotina e focos. A hora com ~ é onde a tarefa caberia; clique nela para reservar.",
-      "Use Planejar o dia para escolher poucas tarefas como foco de hoje: a barra diz se elas cabem no que resta do expediente. Em 7 dias, no fim da tela, Planejar a semana pede ao Copilot um foco para cada dia.",
+      "Começar o dia resolve até cinco atrasados e escolhe poucas tarefas como foco de hoje, por você ou com o Copilot. A barra diz se elas cabem no que resta do expediente. Em 7 dias, no fim da tela, Planejar a semana pede ao Copilot um foco para cada dia.",
       "Se sobrar tempo guarda o que pede atenção e não está no seu dia. O alvo traz a tarefa para hoje; o relógio adia o lembrete.",
       "Anote o que surgir no campo de captura e aperte Enter. No fim do expediente, Fechar o dia mostra o que saiu e monta a daily.",
     ],
     mostrar: [
       { rotulo: "O que fazer agora", alvo: { rota: "/", seletor: "[data-slot=proxima-acao]", titulo: "Agora", texto: "A próxima ação: uma coisa a fazer, escolhida por uma ordem fixa: reunião, o bloco da rotina, o que está estourado, o próximo passo do seu foco. O botão faz; \"Agora não\" dispensa por hoje." } },
       { rotulo: "O resto do dia", alvo: { rota: "/", seletor: "[data-slot=foco-hoje]", titulo: "Depois", texto: "Focos, reuniões e blocos da rotina na ordem da hora. Em cima, a conta de se tudo isso cabe no que resta do dia." } },
-      { rotulo: "Planejar o dia", alvo: { rota: "/", seletor: "[data-acao=planejar-o-dia]", titulo: "Planejar o dia", texto: "Um ritual curto: o que ficou para trás, quais tarefas são o foco de hoje e pronto. A tecla D abre de qualquer tela." } },
+      { rotulo: "Começar o dia", alvo: { rota: "/", seletor: "[data-acao=planejar-o-dia]", titulo: "Começar o dia", texto: "Um ritual curto: o que ficou para trás (cinco por dia), o plano de hoje, com ou sem o Copilot, e pronto. Depois de começado, o botão vira Rever o plano. A tecla D abre de qualquer tela." } },
       { rotulo: "O campo de captura", alvo: { rota: "/", seletor: "[data-slot=captura-rapida]", titulo: "Captura rápida", texto: "Escreva e aperte Enter. A tarefa nasce sem formulário, para você não perder o que lembrou." } },
       { rotulo: "Planejar a semana", alvo: { rota: "/", seletor: "[data-slot=planejar-semana-botao], [data-bloco=semana]", titulo: "Planejar a semana", texto: "Fica em 7 dias, no fim da tela. O Copilot recebe os seus dias de trabalho e as tarefas abertas e propõe um foco por dia. Você confere, troca o dia do que quiser e aplica." } },
       { rotulo: "O perfil de uso", alvo: PERFIL },
@@ -154,9 +154,9 @@ export const AJUDA: AjudaDaTela[] = [
     rota: "/pendencias", titulo: "Pendências",
     paraQue: "Todos os passos em aberto, de todas as tarefas, para bater o olho e ir marcando.",
     como: [
-      "Agrupe por tarefa, por prazo ou por pessoa. Marque o passo quando fizer; dá para desfazer logo em seguida.",
+      "Agrupe por tarefa, por prazo ou por pessoa. Marque o passo quando fizer; dá para desfazer logo em seguida. Cada grupo mostra o começo, e Mostrar mais abre o resto.",
       "Clique no texto para corrigir, e troque o responsável, o tamanho (quanto tempo leva) e o prazo na própria linha.",
-      "No menu do passo, Descartar tira o que não vai ser feito, sem marcar como feito. Ele fica guardado no registro.",
+      "Muita coisa vencida? Selecionar escolhe vários passos, ou o grupo inteiro, para remarcar, espalhar, passar para alguém, concluir ou descartar de uma vez. Descartar tira o que não vai ser feito e guarda no registro.",
       "Por tarefa, Adicionar passo anota um passo novo sem abrir um registro. Por pessoa, Copiar mensagem gera a cobrança pronta.",
       "Se o mesmo passo aparecer duas vezes, o aviso de passos repetidos junta sem perder nada. Limpar com o Copilot acha também os repetidos com outras palavras, os vagos e os que já foram feitos.",
     ],

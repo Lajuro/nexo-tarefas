@@ -1,7 +1,7 @@
 "use client";
 
 // O dia que cabe (4.3), na tela: uma barra com o que o dia já tem, o que os focos pedem e o que sobra, e o que dá para
-// fazer quando não cabe. A conta é de lib/carga-do-dia.ts; as mesmas peças servem a tela Hoje, o Planejar o dia, a
+// fazer quando não cabe. A conta é de lib/carga-do-dia.ts; as mesmas peças servem a tela Hoje, o Começar o dia, a
 // Rotina, o Assistente e o Fechar o dia.
 
 import Link from "next/link";
@@ -91,12 +91,12 @@ function fatias(c: CargaDoDia) {
 
 /**
  * A barra da carga: o veredito, o desenho, a legenda com os números e, quando não cabe, a saída.
- * `aoDeixar` troca o que o botão "Deixar para amanhã" faz (no Planejar o dia, ele só desmarca).
+ * `aoDeixar` troca o que o botão "Deixar para amanhã" faz (no Começar o dia, ele só desmarca).
  */
 export function BarraDaCarga({
-  carga: c, nomeDoDia, aoDeixar, reservar = true, moldura = true, legenda = true, className, children,
+  carga: c, nomeDoDia, aoDeixar, reservar = true, moldura = true, legenda = true, semAtrasados, className, children,
 }: {
-  carga: CargaDoDia; /** Para um dia que não é hoje: "quarta-feira". */ nomeDoDia?: string; aoDeixar?: (t: Tarefa) => void; reservar?: boolean; moldura?: boolean; /** Sem ela, os números ficam na frase e na dica de cada fatia. */ legenda?: boolean; className?: string; children?: ReactNode;
+  carga: CargaDoDia; /** Para um dia que não é hoje: "quarta-feira". */ nomeDoDia?: string; aoDeixar?: (t: Tarefa) => void; reservar?: boolean; moldura?: boolean; /** Sem ela, os números ficam na frase e na dica de cada fatia. */ legenda?: boolean; /** No Começar o dia os atrasados acabaram de ser vistos: a linha deles não aparece. */ semAtrasados?: boolean; className?: string; children?: ReactNode;
 }) {
   const reservarFocos = useReservarFocos();
   const deixarParaDepois = useDeixarParaDepois();
@@ -146,11 +146,11 @@ export function BarraDaCarga({
           )}
         </div>
       )}
-      {(c.palpites > 0 || c.atrasadosFora > 0) && (
+      {(c.palpites > 0 || (c.atrasadosFora > 0 && !semAtrasados)) && (
         <p data-slot="carga-avisos" className="mt-2 text-xs leading-snug text-muted-foreground tabular-nums">
           {c.palpites > 0 && <>{c.palpites === 1 ? "1 foco está no palpite de 1h" : `${c.palpites} focos estão no palpite de 1h`}: diga o tempo para a conta ficar certa. </>}
-          {c.atrasadosFora > 0 && (
-            <>Fora da conta: <Link href="/pendencias" className="rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
+          {c.atrasadosFora > 0 && !semAtrasados && (
+            <>Fora da conta: <Link href="/pendencias?ver=atrasados" className="rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
               {c.atrasadosFora === 1 ? "1 passo seu atrasado" : `${c.atrasadosFora} passos seus atrasados`}
             </Link>.</>
           )}

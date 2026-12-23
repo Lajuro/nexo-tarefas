@@ -1,5 +1,5 @@
 // Auditoria visual (3.24): abre cada tela em 1366x768, nos dois temas, e mede o que dá para medir sem olho humano.
-// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, planejar o dia, baixar páginas, novo prompt, os assistentes do Copilot (com a revisão da semana, 3.38) e, no Assistente, a etapa do Copilot e a prévia do dia com uma resposta colada, de manhã, durante o dia e no fim dele).
+// Também abre as janelas e os painéis de uso mais comum (nova tarefa, ajuda, paleta, perfis, Personalizar, sino, começar e fechar o dia nos dois jeitos, baixar páginas, novo prompt, os assistentes do Copilot (com a revisão da semana, 3.38) e, no Assistente, a etapa do Copilot e a prévia do dia com uma resposta colada, de manhã, durante o dia e no fim dele).
 //
 // O que acusa, em cada tela:
 //   - rolagem horizontal da página e barra superior transbordando (o sino e o "Mais" ficariam cortados);
@@ -91,6 +91,7 @@ async function irAoCopilotComPlano(pg, plano, acao, momento) {
   await pg.reload();
   await pg.locator("[data-slot=assistente][data-modo=plano]").waitFor();
   await pg.locator(`[data-acao=${acao}]`).click();
+  if (acao === "fechar-o-dia") await pg.locator("[data-acao=fechar-com-o-copilot]").click(); // 4.5: o fechamento passa pela janela Fechar o dia
   const tela = pg.locator(`[data-slot=assistente][data-modo=${momento}]`);
   await tela.waitFor();
   await tela.locator("[data-slot=outras-coisas]").fill("Pediram um levantamento para hoje e ele passou na frente.");
@@ -363,6 +364,11 @@ async function medirOCeu(navegador, tema, hora) {
       ["personalizar", async () => { await pg.locator("[data-slot=menu-mais]").click(); await pg.getByRole("menuitem", { name: /Personalizar/ }).click(); await pg.waitForTimeout(600); }],
       ["sino", async () => { await pg.getByRole("button", { name: /Lembretes|lembretes|Notifica/ }).first().click(); await pg.waitForTimeout(400); }],
       ["planejar", async () => { await pg.keyboard.press("d"); await pg.locator("[role=dialog]").first().waitFor(); }],
+      // 4.5: os dois jeitos de começar e de fechar, e a decisão em lote de Pendências
+      ...[["comecar-focos", "nexo:planejar-dia", { etapa: 1, jeito: "eu" }], ["comecar-copilot", "nexo:planejar-dia", { etapa: 1, jeito: "copilot" }], ["fechar-eu", "nexo:fechar-dia", { jeito: "eu" }], ["fechar-copilot", "nexo:fechar-dia", { jeito: "copilot" }]].map(([nome, ev, detail]) => [
+        nome, async () => { await pg.evaluate(([e, d]) => window.dispatchEvent(new CustomEvent(e, { detail: d })), [ev, detail]); await pg.locator("[role=dialog] [data-slot=jeito]").waitFor(); },
+      ]),
+      ["pendencias-lote", async () => { await pg.goto(B + "/pendencias"); await pg.locator("[data-acao=selecionar-varios]").click(); await pg.locator("[data-slot=escolher-grupo]").first().click(); await pg.locator("[data-slot=barra-da-selecao] [data-slot=acoes-em-lote]").waitFor(); }],
       ["baixar-paginas", async () => { await pg.goto(B + "/paginas"); await pg.locator("[data-slot=baixar-paginas-topo]").click(); await pg.locator("[data-slot=baixar-arvore]").waitFor(); }],
       ["novo-prompt", async () => { await pg.goto(B + "/prompts"); await pg.locator("[data-slot=novo-prompt]").click(); await pg.locator("[data-slot=galeria-de-prompts]").first().waitFor(); }],
       // os assistentes do Copilot (3.35) e a revisão da semana (3.38): as janelas como abrem (o prompt à esquerda, a prévia vazia à direita)

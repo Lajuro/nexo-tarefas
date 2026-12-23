@@ -12,7 +12,7 @@ import pacote from "@/package.json";
 import { abrirNovidades } from "@/components/shell/Novidades";
 import { ChipsInput, Painel } from "@/components/comum";
 import { useAparencia } from "@/components/Raiz";
-import { abrirPlanejarDia } from "@/components/Shell";
+import { abrirComecarDia } from "@/components/Shell";
 import { OpcoesAparencia } from "@/components/shell/Aparencia";
 import { ATALHOS } from "@/components/shell/navegacao";
 import { useLembretes } from "@/components/useLembretes";
@@ -130,17 +130,17 @@ export function PainelRotina() {
   return (
     <Painel titulo="Rotina e lembretes" icone={<Repeat2 />}>
       <CampoSwitch marcado={rotina.abrirSozinho} aoMudar={(v) => setRotina((r) => ({ ...r, abrirSozinho: v }))}>
-        <span className="text-foreground">Abrir o planejamento do dia na primeira visita</span>
+        <span className="text-foreground">Abrir o Começar o dia na primeira visita</span>
       </CampoSwitch>
 
       <div className="mt-3.5 flex flex-col divide-y rounded-lg border">
         <LinhaRotina
           icone={<Sunrise />}
-          titulo="Planejamento do dia"
+          titulo="Começar o dia"
           slot="ultimo-planejamento"
-          detalhe={!carregado ? "" : planejou ? `Último: ${dataRelativa(planejou)}` : "Você ainda não planejou nenhum dia"}
+          detalhe={!carregado ? "" : planejou ? `Último: ${dataRelativa(planejou)}` : "Você ainda não começou nenhum dia por aqui"}
         >
-          <Button variant="outline" size="sm" onClick={() => abrirPlanejarDia()}>Planejar o dia agora</Button>
+          <Button variant="outline" size="sm" onClick={() => abrirComecarDia()}>Começar o dia agora</Button>
         </LinhaRotina>
         <LinhaRotina
           icone={<CalendarCheck2 />}

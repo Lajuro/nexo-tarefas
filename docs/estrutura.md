@@ -98,6 +98,7 @@ components/
   paginas/baixar.ts       baixar sem tela: pedirBaixarPaginas(ids), useBaixarPaginas(), desenhar os diagramas, salvar (HTML) ou imprimirHtml() (PDF pela janela de imprimir, 3.30.1)
   paginas/                documentação: Explorador (árvore, favoritas, busca, arrastar com três zonas e Alt+setas), Abas, EditorPagina (a página aberta e o sumário), QuadroPaginas, ListaPaginas, MapaDePaginas (quem cita quem), Historico (versões guardadas), MoverPagina (a janela "para dentro de outra página") e pecas (ações, menu com Mover, ícone, estado)
   paginas/video/          página de vídeo: Player (controles próprios), Transcricao (painel sincronizado), VisaoDeVideo (player, anotações, capítulos) e GaleriaDeVideos
+  atrasados/              os atrasados aos poucos (4.5): DecidirEmLote (AcoesEmLote, useDecidirEmLote) e useLote (o lote de cinco do dia)
   carga/                  o dia que cabe (4.3): Tempo (SeletorTamanho, TamanhoDoPasso, TempoDoFoco) e CargaDoDia (BarraDaCarga, useCargaDoDia, useReservarFocos)
   jogo/                   gamificação: useJogo (placar e preferências), Celebracao, NivelLateral e pecas (CartaoConquista, Confete; o Anel foi para ui/graficos.tsx na 3.40)
   jornada/                rotina e ponto: FaixaDaSemana (a semana no topo, com o que falta lançar), PainelDaJornada (a hora de sair, o ponto e lançar no lugar), LinhaDoDia (linha do tempo com arrastar), ComoFoi e useDesfecho (4.2: a resposta de cada bloco), MenuDoBloco, VisaoSemana,
@@ -131,7 +132,7 @@ components/
   hoje/                   tela Hoje: horizonte do dia (Horizonte.tsx e ceu.ts, 4.0) e o dia numa lista só (4.4): ProximaAcao (Agora), Depois (o trilho),
                           FocoHoje (a linha de uma tarefa e o convite), SeSobrarTempo, Resto (as listas recolhidas e FeitoHoje), useListaDoDia,
                           CapturaRapida, Laterais (progresso, aguardando, bloqueadas), Semana, ReunioesDeHoje (Pauta e Participantes; o painel é do Assistente)
-  rotina/                 ritual "Planejar o dia" em 3 etapas e FecharDia (o que saiu, o que fica, daily; useEncerrarDia)
+  rotina/                 ComecarDia (4.5; antes "Planejar o dia"): o ritual em 3 etapas (EtapaAtras, EtapaFocos ou EtapaComOCopilot, EtapaPronto), Jeito (com ou sem o Copilot), abrir (abrirComecarDia, abrirFecharDia) e FecharDia (o que saiu, o que fica, daily; useEncerrarDia)
   tarefas/                lista de tarefas: filtros (e visões salvas), grade, lista, quadro (Kanban), ComboCategoria (campo e ListaDeCategorias, com "Criar"), criar (useCriarTarefa), Lote (seleção e ações em lote, com tags), Visoes
   tarefa/                 página da tarefa: propriedades, timeline, passos, Copilot, lateral, Dependencias, Referencias (painel "Links e documentos", useTrava e FaixaTravas),
                           Checklist (o checklist próprio da tarefa), ColarEmail (janela de colar um e-mail no registro) e Panorama (cartão da lateral, janela com as partes e gerar com prévia);
@@ -156,7 +157,7 @@ components/
                           Compositor (o campo, Enter manda, OQueVai: as fontes e o prompt), Contexto (BarraDoContexto: as tarefas da conversa),
                           Mensagens (BolhaDaPergunta, BolhaDaResposta, BolhaPendente com os três passos), ListaDeConversas, Comecar (ComecarConversa),
                           LevarParaTarefa (a prévia do registro que vai para a linha do tempo) e pecas (SeloDaFonte, FonteCitadaChip, SeloConfianca, AvatarCopilot)
-  pendencias/             tela de pendências: agrupamento e linhas (LinhaPendencia: o passo editável na linha; GrupoPendencias: o grupo, com "Adicionar passo" no pé, 3.34)
+  pendencias/             tela de pendências: agrupamento e linhas (LinhaPendencia: o passo editável na linha; GrupoPendencias: o grupo, com "Adicionar passo" no pé, 3.34, e o teto de linhas, 4.5; Selecao: escolher vários e a barra de lote, 4.5)
   notas/                  bloco de notas: EditorNota (grava sozinho) e OrganizarNota (prompt, JSON, prévia, aplicar)
   categorias/             cartões de categoria, emblema, ações e Escolher (useCriarCategoria, SeletorCategoria: escolher criando a que falta)
   pessoas/                lista e detalhe de pessoas e times
@@ -236,6 +237,7 @@ lib/
   dia.ts                  os momentos do dia do Assistente (3.36, 3.37): oQueConferir (o que parece desatualizado, sem IA), oQuePerguntar (por momento), promptDia, lerDia, comAtualizacaoDoDia, comFocoDoPlano, semFocoDeHoje, planoAplicado, replanejamento, planoRefeito, normalizarPlanoDoDia, situacaoNoPlano, textoDoPlanoDoDia (funções puras)
   fechar-dia.ts           o fechamento do dia com o Copilot (3.37): fechamentoAplicado, normalizarFechamentoDoDia, diaFechado, fechamentoDeAntes, itensDeixados, planoDoFechamento (a manhã seguinte), textoDaDailyDoCopilot (funções puras)
   lancamentos.ts          Rotina (4.1): situacaoDoDia e diasParaLancar (o que falta lançar), saidaPara/entradaPara e cenariosDeSaida (a hora de sair), horarioHabitual, lançar em lote, folga por período, copiar e deslocar o plano, semanasDoMes, textoDoMes e csvDoMes (funções puras)
+  atrasados.ts            os atrasados (4.5): atrasadosDe, loteDoDia (cinco por dia), situacaoDoAtraso, mudancasEmLote, diasParaEspalhar, normalizarLote
   carga-do-dia.ts         o dia que cabe (4.3): cargaDoDia, fraseDaCarga, encaixarFocos, tempoDoFoco, tamanhoDosPassos, metaDosFocos, passoQueCabe
   desfecho.ts             como foi cada bloco (4.2): situacaoDoBloco, blocosSemResposta, planoDoDesfecho (fiz, continuar, não deu e para onde vai), planejadoEFeito, paraOndeFoi
   feriados.ts             feriados nacionais do Brasil por conta (4.1): pascoa, feriadosDoAno, feriadoEm
@@ -305,6 +307,7 @@ testes/radar.test.mjs     testes do Radar das frentes (node testes/radar.test.mj
 testes/integridade.test.mjs testes da verificação de integridade (node testes/integridade.test.mjs)
 testes/paginas.test.mjs   testes da árvore de páginas, do sumário, da busca e dos modelos (node testes/paginas.test.mjs)
 testes/grafo.test.mjs     testes do mapa das páginas (node testes/grafo.test.mjs)
+testes/atrasados.test.mjs  testes dos atrasados aos poucos (4.5): o lote do dia e a ordem dele, o que conta como decidido, os antigos à parte, espalhar por dias de trabalho e cada decisão em lote
 testes/carga-do-dia.test.mjs  testes da carga do dia (4.3): capacidade, compromissos, de onde vem o tempo de cada foco, o que deixar, encaixar na rotina, meta dos focos e os campos novos (node testes/carga-do-dia.test.mjs)
 testes/desfecho.test.mjs  testes do "como foi?" (4.2): situação de cada bloco, fiz, continuar, não deu, remarcar sem repetir e planejado e feito (node testes/desfecho.test.mjs)
 testes/lancamentos.test.mjs testes da Rotina replanejada (4.1): feriados, dias sem lançar, hora de sair nos dois sentidos, lançar em lote e desfazer, folga por período, plano copiado e deslocado, mês em texto e em CSV (node testes/lancamentos.test.mjs)

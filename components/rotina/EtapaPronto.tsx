@@ -15,7 +15,7 @@ import { useJornada } from "@/components/jornada/pecas";
 import { blocosDoDia } from "@/lib/jornada";
 import { passoEhMeu, resumoDoDia } from "@/lib/lembretes";
 import { Categoria, Tarefa, passosAbertos } from "@/lib/tipos";
-import type { ContagemPendencias } from "./EtapaAtras";
+import type { ContagemDosAtrasados } from "@/lib/atrasados";
 
 /** O próximo passo de uma tarefa: o primeiro em aberto que é meu; se não houver, o primeiro de qualquer pessoa. */
 function proximoPasso(t: Tarefa) {
@@ -24,9 +24,9 @@ function proximoPasso(t: Tarefa) {
 }
 
 export function EtapaPronto({
-  focos, tarefas, categorias, contagem, escolherFocos, carga,
+  focos, tarefas, categorias, contagem, escolherFocos, carga, revendo,
 }: {
-  focos: Tarefa[]; tarefas: Tarefa[]; categorias: Categoria[]; contagem: ContagemPendencias; escolherFocos: () => void; carga: CargaDoDia;
+  focos: Tarefa[]; tarefas: Tarefa[]; categorias: Categoria[]; contagem: ContagemDosAtrasados; escolherFocos: () => void; carga: CargaDoDia; revendo?: boolean;
 }) {
   const resumo = resumoDoDia(tarefas);
   const { jornada } = useJornada();
@@ -38,7 +38,7 @@ export function EtapaPronto({
     resumo.atrasadas.length > 0 && plural(resumo.atrasadas.length, "tarefa ainda atrasada", "tarefas ainda atrasadas"),
     passosHoje > 0 && plural(passosHoje, "passo com prazo até hoje", "passos com prazo até hoje"),
     resumo.aguardando.length > 0 && plural(resumo.aguardando.length, "retorno para acompanhar", "retornos para acompanhar"),
-    contagem.resolvidas > 0 && plural(contagem.resolvidas, "pendência resolvida agora", "pendências resolvidas agora"),
+    contagem.decididos > 0 && plural(contagem.decididos, "pendência resolvida agora", "pendências resolvidas agora"),
   ].filter((x): x is string => !!x);
 
   return (
@@ -52,10 +52,10 @@ export function EtapaPronto({
         >
           <Sunrise className="size-6" />
         </motion.span>
-        <h3 className="text-[15px] titulo">{focos.length ? "Seu dia está montado" : "Dia revisado"}</h3>
+        <h3 className="text-[15px] titulo">{revendo ? "O plano como fica" : focos.length ? "Seu dia está montado" : "Dia revisado"}</h3>
         <p className="mt-1 max-w-md text-[13px] text-muted-foreground">
           {focos.length
-            ? `${plural(focos.length, "foco", "focos")} para hoje. Comece pelo primeiro; a tela Hoje guarda o resto para você.`
+            ? `${plural(focos.length, "foco", "focos")} para hoje. ${revendo ? "O que você tirou continua em aberto, esperando a vez." : "Comece pelo primeiro; a tela Hoje guarda o resto para você."}`
             : temAbertas
               ? "Você não escolheu nenhum foco, e tudo bem. Dá para focar uma tarefa a qualquer momento pelo menu dela."
               : "Não há tarefas abertas agora. Quando você anotar a próxima, ela aparece na tela Hoje."}

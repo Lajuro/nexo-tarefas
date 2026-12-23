@@ -8,7 +8,8 @@ import { motion } from "motion/react";
 import { Ban, CalendarDays, CircleCheckBig, ClipboardCopy, Eye, Hourglass, ListOrdered, MoonStar, Plus, SlidersHorizontal, Sunrise } from "lucide-react";
 import { CartaoDaRotina } from "@/components/jornada/Ferramenta";
 import { useNexo } from "@/components/Provider";
-import { abrirFecharDia, abrirNovaTarefa, abrirPlanejarDia } from "@/components/Shell";
+import { useDiaComecado } from "@/components/assistente/useHabito";
+import { abrirFecharDia, abrirNovaTarefa, abrirComecarDia } from "@/components/Shell";
 import { Pagina, Secao, Vazio, copiarTexto } from "@/components/comum";
 import { Dica } from "@/components/ui/popover";
 import { dailyDaManha } from "@/lib/fechamento";
@@ -43,6 +44,7 @@ const SO_ICONE = "@max-4xl/cabecalho:w-8 @max-4xl/cabecalho:px-0";
 
 export default function Hoje() {
   const { dados, toast } = useNexo();
+  const comecado = useDiaComecado();
   const agora = useAgora();
   const hoje = hojeISO();
   // A tela do jeito do usuário (Personalizar > Hoje): o que aparece, em que ordem e o nome na saudação.
@@ -97,8 +99,9 @@ export default function Hoje() {
       <Dica texto="Personalizar esta tela: o que aparece, a ordem e o seu nome na saudação">
         <Button variant="ghost" size="icon" aria-label="Personalizar a tela Hoje" data-acao="personalizar-hoje" onClick={() => abrirPersonalizar("hoje")}><SlidersHorizontal /></Button>
       </Dica>
-      <Button onClick={() => abrirPlanejarDia()} data-acao="planejar-o-dia">
-        <Sunrise /> Planejar o dia <Kbd className="border-white/25 bg-black/12 text-white">D</Kbd>
+      {/* a mesma porta o dia inteiro (4.5): começado o dia, ela passa a ser a de rever o plano, sem gritar */}
+      <Button variant={comecado ? "outline" : "default"} onClick={() => abrirComecarDia()} data-acao="planejar-o-dia" data-comecado={comecado || undefined}>
+        <Sunrise /> {comecado ? "Rever o plano" : "Começar o dia"} <Kbd className={comecado ? undefined : "border-white/25 bg-black/12 text-white"}>D</Kbd>
       </Button>
     </>
   );

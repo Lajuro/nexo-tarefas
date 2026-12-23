@@ -1,13 +1,15 @@
 "use client";
 
-// Etapa 2 do ritual: escolher os focos de hoje entre as tarefas que mais merecem atenção.
+// Etapa 2 do Começar o dia, no jeito "Eu escolho": os focos de hoje, entre as tarefas que mais merecem atenção. O que
+// foi deixado ao fechar o dia anterior vem primeiro, com o que ficou combinado (4.5).
 
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Info, Target } from "lucide-react";
+import { Check, Info, MoonStar, Target } from "lucide-react";
 import { CatTag, PrazoTag, PrioBadge, StatusBadge, Vazio } from "@/components/comum";
 import { TempoDoFoco, origemDoTempo } from "@/components/carga/Tempo";
 import { EtiquetasMotivo } from "@/components/hoje/apoio";
+import { Badge } from "@/components/ui/diversos";
 import { itemLista, lista, suave } from "@/lib/animacoes";
 import type { CargaDoDia } from "@/lib/carga-do-dia";
 import { duracao } from "@/lib/jornada";
@@ -18,15 +20,14 @@ import { CabecalhoEtapa } from "./pecas";
 
 export const MAX_FOCOS = 3;
 
-/** As 8 melhores sugestões, mais o que já é foco hoje (mesmo que não esteja entre elas). */
-export function candidatosAFoco(tarefas: Tarefa[], hoje: string): string[] {
-  const ids = sugestoesDeFoco(tarefas, 8).map((s) => s.tarefa.id);
-  for (const t of tarefas) if (aberta(t) && t.focoEm === hoje && !ids.includes(t.id)) ids.push(t.id);
-  return ids;
+/** O que foi deixado para hoje, o que já é foco e as 8 melhores sugestões, nessa ordem. */
+export function candidatosAFoco(tarefas: Tarefa[], hoje: string, deixados: readonly string[] = []): string[] {
+  const focos = tarefas.filter((t) => aberta(t) && t.focoEm === hoje).sort((a, b) => b.prioridade - a.prioridade).map((t) => t.id);
+  return [...new Set([...deixados, ...focos, ...sugestoesDeFoco(tarefas, 8).map((s) => s.tarefa.id)])];
 }
 
 export function EtapaFocos({
-  candidatos, tarefas, categorias, ehFoco, alternar, total, carga,
+  candidatos, tarefas, categorias, ehFoco, alternar, total, carga, deixados = [],
 }: {
   candidatos: string[];
   tarefas: Tarefa[];
@@ -37,6 +38,8 @@ export function EtapaFocos({
   total: number;
   /** A carga do dia com a escolha de agora: dá o tempo de cada foco marcado. */
   carga: CargaDoDia;
+  /** O que foi deixado para hoje ao fechar o dia anterior. */
+  deixados?: readonly { tarefaId: string; oQue: string }[];
 }) {
   const motivos = useMemo(() => new Map(sugestoesDeFoco(tarefas, tarefas.length).map((s) => [s.tarefa.id, s.motivos])), [tarefas]);
   const opcoes = candidatos.map((id) => tarefas.find((t) => t.id === id)).filter((t): t is Tarefa => !!t && aberta(t));
@@ -46,7 +49,6 @@ export function EtapaFocos({
     <div>
       <CabecalhoEtapa
         titulo="Escolha seus focos"
-        descricao={`Até ${MAX_FOCOS} tarefas para fazer andar de verdade hoje. O resto continua guardado.`}
         lado={
           <div data-slot="contador-focos" data-total={total} className="flex items-center gap-2 sem-selecao">
             <span className="flex items-center gap-1" aria-hidden>
@@ -95,6 +97,7 @@ export function EtapaFocos({
         <motion.div variants={lista} initial="escondido" animate="visivel" role="group" aria-label="Tarefas sugeridas para o foco de hoje" className="flex flex-col gap-2">
           {opcoes.map((t) => {
             const marcado = ehFoco(t);
+            const deixado = deixados.find((d) => d.tarefaId === t.id);
             const foco = marcado ? carga.focos.find((f) => f.tarefa.id === t.id) : undefined;
             return (
               <motion.div
@@ -129,9 +132,11 @@ export function EtapaFocos({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] leading-snug font-medium">{t.titulo}</span>
+                  {deixado?.oQue && <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{deixado.oQue}</span>}
                   <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <CatTag cat={categorias.find((c) => c.id === t.categoriaId)} className="text-xs" />
                     <StatusBadge status={t.status} />
+                    {deixado && <Badge variant="default" data-slot="deixado-para-hoje" className="gap-1 text-primary-texto dark:text-foreground [&_svg]:size-3"><MoonStar /> Você deixou para hoje</Badge>}
                     <EtiquetasMotivo motivos={motivos.get(t.id) ?? []} />
                     {!(motivos.get(t.id) ?? []).some((m) => /prazo|atrasada/.test(m)) && <PrazoTag prazo={t.prazo} className="text-xs [&_svg]:size-3" />}
                   </span>

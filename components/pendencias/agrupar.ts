@@ -1,6 +1,7 @@
 // Lógica pura da tela de Pendências: junta os passos em aberto e os organiza
 // por tarefa, por prazo ou por pessoa. Nada aqui grava dados.
 
+import { DIAS_ANTIGO, chaveDoAtraso } from "@/lib/atrasados";
 import { LIMITES, aberta, passoEhMeu } from "@/lib/lembretes";
 import { chaveDoResponsavel } from "@/lib/passos";
 import { acharPessoa } from "@/lib/pessoas";
@@ -9,7 +10,12 @@ import { Passo, Pessoa, Registro, Tarefa, diasAte, semAcento } from "@/lib/tipos
 export type Agrupamento = "tarefa" | "prazo" | "pessoa";
 export const AGRUPAMENTOS: Agrupamento[] = ["tarefa", "prazo", "pessoa"];
 
-export type Faixa = "atrasados" | "hoje" | "semana" | "depois" | "sem";
+/** `antigos` (4.5): o que venceu há mais de 30 dias fica à parte, para não esconder o atraso que ainda está vivo. */
+export type Faixa = "atrasados" | "hoje" | "semana" | "depois" | "antigos" | "sem";
+
+/** O recorte pedido por outra tela (`/pendencias?ver=`): só os atrasados, ou só os antigos. */
+export type Ver = "atrasados" | "antigos";
+export const lerVer = (x: string | null): Ver | null => (x === "atrasados" || x === "antigos" ? x : null);
 
 export interface Pendencia {
   tarefa: Tarefa;
@@ -61,12 +67,30 @@ export function faixaDoPasso(p: Passo): Faixa {
   if (!p.prazo) return "sem";
   const d = diasAte(p.prazo);
   if (d === null) return "sem";
-  if (d < 0) return "atrasados";
+  if (d < 0) return d < -DIAS_ANTIGO ? "antigos" : "atrasados";
   if (d === 0) return "hoje";
   return d <= 7 ? "semana" : "depois";
 }
 
-const ORDEM_FAIXAS: Faixa[] = ["atrasados", "hoje", "semana", "depois", "sem"];
+export const estaAtrasado = (p: Passo) => faixaDoPasso(p) === "atrasados" || faixaDoPasso(p) === "antigos";
+export const combinaComVer = (p: Pendencia, ver: Ver | null) => !ver || (ver === "antigos" ? faixaDoPasso(p.passo) === "antigos" : estaAtrasado(p.passo));
+
+/** A pendência como alvo de uma decisão em lote, e a chave dela na seleção. */
+export const alvoDe = (p: Pendencia) => ({ tipo: "passo" as const, tarefaId: p.tarefa.id, registroId: p.registro.id, passoId: p.passo.id });
+export const chaveDaPendencia = (p: Pendencia) => chaveDoAtraso(alvoDe(p));
+
+/**
+ * Quanto a lista mostra de início e quanto abre a cada "Mostrar mais" (4.5). Com um ano de uso são centenas de
+ * passos: a tela inteira de uma vez eram cem telas de rolagem, e ninguém lê o fim. A contagem do grupo é sempre a
+ * de verdade, e selecionar o grupo pega também o que está escondido.
+ */
+export const TETO_DO_GRUPO: Record<Agrupamento, number> = { tarefa: 5, prazo: 10, pessoa: 10 };
+export const MAIS_LINHAS = 25;
+export const TETO_DE_GRUPOS = 8;
+/** Quantos mostrar: não esconde uma ou duas linhas só para pôr um botão no lugar delas. */
+export const quantosCabem = (total: number, teto: number) => (total <= teto + 2 ? total : teto);
+
+const ORDEM_FAIXAS: Faixa[] = ["atrasados", "hoje", "semana", "depois", "antigos", "sem"];
 
 // Com prazo primeiro (o mais próximo antes); sem prazo, o mais antigo antes.
 const porPrazoDoPasso = (a: Pendencia, b: Pendencia) =>

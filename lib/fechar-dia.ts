@@ -47,6 +47,23 @@ export function fechamentoAplicado(l: LeituraDoDia, base: BaseDoDia, levados: re
   };
 }
 
+/**
+ * O fechamento de quem fechou o dia sem o Copilot (4.5): o mesmo registro, só com o que foi levado. Assim o dia fica
+ * fechado em todas as telas e a manhã seguinte sabe o que foi deixado. Se o Copilot já tinha fechado este dia, o que
+ * ele escreveu (o resumo, a daily, o combinado de cada tarefa) continua: muda só a lista do que vai.
+ */
+export function fechamentoAMao(antes: FechamentoDoDia | null, levados: readonly Pick<Tarefa, "id">[], hoje: string, proximo: string, agora = agoraISO()): FechamentoDoDia {
+  const deHoje = antes?.data === hoje ? antes : null;
+  const vao = new Set(levados.map((t) => t.id));
+  const ficam = (deHoje?.amanha ?? []).filter((i) => vao.has(i.tarefaId));
+  const ja = new Set(ficam.map((i) => i.tarefaId));
+  return {
+    v: 1, data: hoje, proximo, feitoEm: agora, resumo: deHoje?.resumo ?? "", daily: deHoje?.daily ?? { fiz: [], vouFazer: [], impedimentos: [] },
+    amanha: [...ficam, ...levados.filter((t) => !ja.has(t.id)).map((t) => ({ tarefaId: t.id, oQue: "", porQue: "" }))].slice(0, 12),
+    depois: (deHoje?.depois ?? []).filter((d) => !vao.has(d.tarefaId)),
+  };
+}
+
 /** O que foi lido do navegador é entrada não confiável: datas de verdade, ids no formato do app, tetos. Forma torta = sem fechamento. */
 export function normalizarFechamentoDoDia(v: unknown): FechamentoDoDia | null {
   const o = obj(v);

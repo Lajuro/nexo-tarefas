@@ -139,9 +139,11 @@ export function TextoDoPasso({
  * (a regra do app), e o chip convida a atribuir.
  */
 export function ResponsavelDoPasso({
-  valor, aoMudar, disabled, className,
+  valor, aoMudar, disabled, className, rotuloVazio = "Atribuir",
 }: {
   valor: string; aoMudar: (responsavel: string) => void; disabled?: boolean; className?: string;
+  /** O que aparece sem ninguém escolhido (a barra de vários passos diz "Passar para"). */
+  rotuloVazio?: string;
 }) {
   const { dados } = useNexo();
   const atual = valor.trim();
@@ -177,7 +179,7 @@ export function ResponsavelDoPasso({
       aoMudar={aoMudar}
       opcoes={opcoes}
       disabled={disabled}
-      placeholder="Atribuir"
+      placeholder={rotuloVazio}
       buscaPlaceholder="Buscar ou digitar um nome..."
       vazio="Ninguém com esse nome. Digite para usar um nome novo."
       rotuloLimpar="Sem responsável (fica comigo)"

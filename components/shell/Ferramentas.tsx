@@ -15,6 +15,7 @@ import {
   PenLine, SlidersHorizontal, Sun, Sunrise, Target, Timer,
 } from "lucide-react";
 import { useExecutarComando, useProximaAcao } from "@/components/hoje/ProximaAcao";
+import { useDiaComecado } from "@/components/assistente/useHabito";
 import { useNexo } from "@/components/Provider";
 import { Tema, useTema } from "@/components/Raiz";
 import { useHoje } from "@/components/useHoje";
@@ -202,6 +203,7 @@ export function Agenda() {
 
 export function FocoRapido({ planejarDia }: { planejarDia: () => void }) {
   const { dados, atualizarTarefa, toast } = useNexo();
+  const comecado = useDiaComecado();
   const hoje = useHoje();
   const [aberto, setAberto] = useState(false);
   const proxima = useProximaAcao();
@@ -328,7 +330,7 @@ export function FocoRapido({ planejarDia }: { planejarDia: () => void }) {
               setAberto(false);
               setTimeout(planejarDia, 120);
             }}>
-            <Sunrise /> Planejar o dia
+            <Sunrise /> {comecado ? "Rever o plano" : "Começar o dia"}
           </Button>
         </div>
       </PopoverContent>

@@ -5,7 +5,8 @@
 // A tela Hoje continua sendo o painel; esta é o caminho guiado, e pode ser a tela em que o app abre.
 // Desde a 3.37 o dia tem três momentos, no mesmo fluxo: a manhã (começar o dia), o meio ("Aconteceu uma coisa":
 // contar a novidade e receber o resto do dia refeito) e o fim ("Fechar o dia": o que fica para o próximo dia de
-// trabalho e a daily). O que a tela mostra sai do que está guardado: o plano de hoje e o fechamento de hoje.
+// trabalho e a daily). Desde a 4.5, o plano e o fechamento chegam aqui por qualquer jeito: quem começa ou fecha o dia
+// sem o Copilot (components/rotina) deixa guardado a mesma coisa. O que a tela mostra sai do que está guardado: o plano de hoje e o fechamento de hoje.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClipboardCopy, MoonStar, Plus, RefreshCw, Sunrise, Undo2, X } from "lucide-react";
@@ -15,7 +16,7 @@ import { SeloEmDia } from "@/components/assistente/Habito";
 import { PlanoDeHoje } from "@/components/assistente/PlanoDeHoje";
 import { type PedidoDeMomento, ouvirPedidoDeMomento, tomarPedidoDeMomento, useFechamentoDoDia, usePlanoDoDia } from "@/components/assistente/plano";
 import { useNexo } from "@/components/Provider";
-import { abrirNovaTarefa } from "@/components/Shell";
+import { abrirFecharDia, abrirNovaTarefa } from "@/components/Shell";
 import { Pagina, Vazio, copiarTexto } from "@/components/comum";
 import { dataLonga } from "@/components/hoje/apoio";
 import { useHoje } from "@/components/useHoje";
@@ -109,8 +110,8 @@ export default function Assistente() {
   );
 
   const botaoFechar = (
-    <Dica texto="Fechar o dia com o Copilot: o que andou, o que fica para o próximo dia de trabalho e a daily">
-      <Button variant="ghost" aria-label="Fechar o dia" data-acao="fechar-o-dia" onClick={() => abrir({ momento: "fim" })} className={SO_ICONE}><MoonStar /> <span className={ROTULO}>Fechar o dia</span></Button>
+    <Dica texto="Fechar o dia: o que saiu, o que fica para o próximo dia de trabalho e a daily" atalho="Shift D">
+      <Button variant="ghost" aria-label="Fechar o dia" data-acao="fechar-o-dia" onClick={() => abrirFecharDia({ jeito: "copilot" })} className={SO_ICONE}><MoonStar /> <span className={ROTULO}>Fechar o dia</span></Button>
     </Dica>
   );
   const acoes =

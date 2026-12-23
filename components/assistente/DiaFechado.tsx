@@ -117,7 +117,7 @@ export function DiaFechado({ fechamento: f }: { fechamento: FechamentoDoDia }) {
             <p className="mt-2 text-xs text-muted-foreground">
               {daily.doCopilot
                 ? "Escrita pelo Copilot ao fechar o dia. Amanhã cedo ela continua aqui, no Assistente, para copiar."
-                : "O Copilot não escreveu a daily: esta foi montada só com o que está registrado."}
+                : "Montada só com o que está registrado. Amanhã cedo ela continua à mão para copiar, na tela Hoje."}
             </p>
           </Secao>
         </div>

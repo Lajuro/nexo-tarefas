@@ -16,7 +16,8 @@ import { FaixaComoFoi } from "@/components/jornada/ComoFoi";
 import { useRotinaDeHoje } from "@/components/jornada/Ferramenta";
 import { useDesfecho } from "@/components/jornada/useDesfecho";
 import { useNexo } from "@/components/Provider";
-import { abrirFecharDia } from "@/components/rotina/FecharDia";
+import { abrirComecarDia, abrirFecharDia } from "@/components/rotina/abrir";
+import { useDiaComecado } from "@/components/assistente/useHabito";
 import { useLembretes } from "@/components/useLembretes";
 import { Button } from "@/components/ui/button";
 import { comFoco, comPassoAlternado } from "@/lib/acoes";
@@ -41,13 +42,16 @@ export function useProximaAcao() {
   const { grupos } = useLembretes();
   const r = useRotinaDeHoje();
   const { rotina } = useRotina();
+  // começou de qualquer jeito (o Copilot, um agente, outro PC), ou dispensou a janela hoje
+  const comecado = useDiaComecado();
+  const planejouHoje = comecado || rotina.ultimoPlanejamento === r.hoje;
   const [bruto, setBruto] = usePref<unknown>("proximaAcaoDispensadas", null);
   const dispensadas = useMemo(() => dispensadasDe(bruto, r.hoje), [bruto, r.hoje]);
   const tarefas = dados?.tarefas;
   const jornadaCumprida = r.conta.estado === "aberto" && r.conta.esperado > 0 && r.conta.falta === 0 && !r.conta.emPausa;
   const resultado = useMemo(
-    () => proximaAcao({ hoje: r.hoje, agoraMin: r.agora, tarefas: tarefas ?? [], blocos: r.blocos, grupos, jornadaCumprida, planejouHoje: rotina.ultimoPlanejamento === r.hoje, dispensadas }),
-    [r.hoje, r.agora, tarefas, r.blocos, grupos, jornadaCumprida, rotina.ultimoPlanejamento, dispensadas],
+    () => proximaAcao({ hoje: r.hoje, agoraMin: r.agora, tarefas: tarefas ?? [], blocos: r.blocos, grupos, jornadaCumprida, planejouHoje, dispensadas }),
+    [r.hoje, r.agora, tarefas, r.blocos, grupos, jornadaCumprida, planejouHoje, dispensadas],
   );
   const dispensar = useCallback((chave: string) => setBruto({ data: r.hoje, chaves: [...dispensadas, chave].slice(-MAX_DISPENSADAS) } satisfies Dispensadas), [setBruto, r.hoje, dispensadas]);
   const mostrarDeNovo = useCallback(() => setBruto(null), [setBruto]);
@@ -75,7 +79,7 @@ export function useExecutarComando() {
           return void (b && responder(b, c.desfecho));
         }
         case "rotina": return router.push("/rotina");
-        case "planejar_dia": return void window.dispatchEvent(new CustomEvent("nexo:planejar-dia"));
+        case "planejar_dia": return abrirComecarDia();
         case "fechar_dia": return abrirFecharDia();
       }
     },

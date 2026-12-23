@@ -58,8 +58,8 @@ export function primeirosPassos(
       onde: { rota: "/", seletor: "[data-slot=foco-hoje]", titulo: "Foco de hoje", texto: "O foco entra nesta lista, na hora em que cabe. Escolha as tarefas em que vai trabalhar hoje. Amanhã elas deixam de ser foco sozinhas." },
     },
     {
-      id: "planejar", titulo: "Planejar o dia", porque: "Um ritual de um minuto: o que ficou para trás, o foco e pronto.", feito: extra.planejou,
-      onde: { rota: "/", seletor: "[data-acao=planejar-o-dia]", titulo: "Planejar o dia", texto: "Abre o ritual da manhã. A tecla D faz o mesmo de qualquer tela." },
+      id: "planejar", titulo: "Começar o dia", porque: "Um minuto: o que ficou para trás, o plano de hoje e pronto. Com ou sem o Copilot.", feito: extra.planejou,
+      onde: { rota: "/", seletor: "[data-acao=planejar-o-dia]", titulo: "Começar o dia", texto: "É por aqui que o dia começa, com ou sem o Copilot. A tecla D faz o mesmo de qualquer tela." },
     },
     {
       id: "categoria", titulo: "Criar uma categoria", porque: "Categorias juntam as tarefas do mesmo assunto e ganham uma página só delas.", feito: dados.categorias.length > 0,

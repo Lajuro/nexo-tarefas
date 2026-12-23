@@ -10,6 +10,7 @@ import { ReactNode, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, ChevronRight, PinOff, Plus, Search, SlidersHorizontal, Target } from "lucide-react";
 import { ItensDeCriar } from "@/components/Criar";
+import { useDiaComecado } from "@/components/assistente/useHabito";
 import { useNexo } from "@/components/Provider";
 import { MenuContextoTarefa } from "@/components/MenuTarefa";
 import { NivelLateral } from "@/components/jogo/NivelLateral";
@@ -144,6 +145,7 @@ export function Lateral({
 }) {
   const pathname = usePathname();
   const { dados, atualizarTarefa } = useNexo();
+  const comecado = useDiaComecado();
   const { pedemAtencao: urgentes, criticos } = useLembretes();
   const { moldura, mudarMoldura } = useMoldura();
   const revisaoAtrasada = useRevisaoAtrasada();
@@ -247,8 +249,8 @@ export function Lateral({
     foco: {
       contagem: focos.length,
       acao: (
-        <Dica texto="Planejar o dia" atalho="D" side="right">
-          <button type="button" aria-label="Planejar o dia" onClick={planejarDia}
+        <Dica texto={comecado ? "Rever o plano" : "Começar o dia"} atalho="D" side="right">
+          <button type="button" aria-label={comecado ? "Rever o plano" : "Começar o dia"} onClick={planejarDia}
             className={cn("inline-flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] group-hover/sec:opacity-100 hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100", foco)}>
             <Plus className="size-3.5" />
           </button>

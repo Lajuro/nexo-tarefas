@@ -1,7 +1,7 @@
 "use client";
 
-// O dia depois de começado (3.36): o plano que o Copilot montou e o usuário aceitou, na ordem, com o que fazer em
-// cada tarefa, os passos marcáveis ali mesmo e o horário sugerido (que vira bloco na rotina com um clique).
+// O dia depois de começado (3.36): o plano de hoje, na ordem, montado com o Copilot ou escolhido à mão (4.5: sem o
+// Copilot o item não tem texto, e quem diz o que fazer são os passos). Traz o que fazer em cada tarefa, os passos marcáveis ali mesmo e o horário sugerido (que vira bloco na rotina com um clique).
 // Ao lado, o que mantém o dia em ordem: o que ficou desatualizado, as reuniões, a rotina e o progresso.
 // O texto do plano é preferência deste navegador; o foco de cada tarefa é dado (`tarefa.focoEm`).
 // Desde a 3.37, o dia continua daqui: "Aconteceu uma coisa?" leva uma novidade ao Copilot (que atualiza a tarefa
@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, CalendarPlus, Check, CircleCheck, ClipboardCopy, Clock3, ListOrdered, MessageSquarePlus, MessageSquareText, RefreshCw, Target, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowRight, CalendarPlus, Check, CircleCheck, ClipboardCopy, Clock3, ListOrdered, MessageSquarePlus, MessageSquareText, PencilLine, RefreshCw, Target, TriangleAlert, Undo2 } from "lucide-react";
 import { BotaoMenuTarefa, MenuContextoTarefa, useAcoesTarefa } from "@/components/MenuTarefa";
 import { useNexo } from "@/components/Provider";
 import { BarraDaCarga, useCargaDoDia } from "@/components/carga/CargaDoDia";
@@ -24,6 +24,7 @@ import { CartaoDaRotina } from "@/components/jornada/Ferramenta";
 import { useJornada } from "@/components/jornada/pecas";
 import { SeloCopilot } from "@/components/tarefa/Copilot";
 import { PassoDaTarefa } from "@/components/tarefa/Passos";
+import { abrirComecarDia } from "@/components/rotina/abrir";
 import { useHoje } from "@/components/useHoje";
 import { useLembretes } from "@/components/useLembretes";
 import { Button } from "@/components/ui/button";
@@ -287,7 +288,7 @@ export function PlanoDeHoje({ plano, aoAtualizar }: { plano: PlanoDoDia; aoAtual
         <div className="flex min-w-0 flex-col gap-8">
           <Secao titulo="Plano de hoje" icone={<ListOrdered />}
             contagem={noPlano.length || undefined}
-            acoes={noPlano.length > 0 ? <span data-slot="plano-feitas" className={cn("text-xs tabular-nums", tudoFeito ? "font-medium text-sucesso" : "text-muted-foreground")}>{tudoFeito ? "Plano cumprido" : `${feitas} de ${noPlano.length} concluídas`}</span> : undefined}>
+            acoes={noPlano.length > 0 ? <><span data-slot="plano-feitas" className={cn("text-xs tabular-nums", tudoFeito ? "font-medium text-sucesso" : "text-muted-foreground")}>{tudoFeito ? "Plano cumprido" : `${feitas} de ${noPlano.length} concluídas`}</span><Dica texto="Trocar as tarefas do plano sem o Copilot"><Button variant="ghost" size="sm" data-acao="rever-o-plano" onClick={() => abrirComecarDia({ etapa: 1, jeito: "eu" })}><PencilLine /> Rever</Button></Dica></> : undefined}>
             <div className="flex flex-col gap-3">
               {carga.focos.length > 0 && <BarraDaCarga carga={carga} />}
               {noPlano.length === 0 && (
