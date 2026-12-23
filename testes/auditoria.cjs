@@ -364,6 +364,19 @@ async function medirOCeu(navegador, tema, hora) {
       ["personalizar", async () => { await pg.locator("[data-slot=menu-mais]").click(); await pg.getByRole("menuitem", { name: /Personalizar/ }).click(); await pg.waitForTimeout(600); }],
       ["sino", async () => { await pg.getByRole("button", { name: /Lembretes|lembretes|Notifica/ }).first().click(); await pg.waitForTimeout(400); }],
       ["planejar", async () => { await pg.keyboard.press("d"); await pg.locator("[role=dialog]").first().waitFor(); }],
+      // 4.6: um atrasado no plano de hoje (a marca na linha e a linha do plano no rodapé)
+      ["planejar-fazer-hoje", async () => {
+        // cada tema roda sobre os mesmos dados: o atraso é posto de novo, numa tarefa que já é foco
+        const t = (await (await fetch(B + "/api/dados")).json()).tarefas.find((x) => x.id === noFoco[0].id);
+        await fetch(`${B}/api/tarefas/${t.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tarefa: { ...t, prazo: "2026-01-05" }, revEsperada: t.rev }) });
+        await pg.reload();
+        await pg.locator("[data-slot=pagina]").first().waitFor();
+        await pg.keyboard.press("d");
+        await pg.locator("[role=dialog] [data-acao=fazer-hoje]").first().waitFor();
+        await pg.locator("[role=dialog] [data-acao=fazer-hoje][aria-pressed=false]").first().click();
+        await pg.locator("[role=dialog] [data-acao=fazer-hoje][aria-pressed=true]").first().waitFor();
+        await pg.locator("[role=dialog] [data-slot=barra-do-plano]").waitFor();
+      }],
       // 4.5: os dois jeitos de começar e de fechar, e a decisão em lote de Pendências
       ...[["comecar-focos", "nexo:planejar-dia", { etapa: 1, jeito: "eu" }], ["comecar-copilot", "nexo:planejar-dia", { etapa: 1, jeito: "copilot" }], ["fechar-eu", "nexo:fechar-dia", { jeito: "eu" }], ["fechar-copilot", "nexo:fechar-dia", { jeito: "copilot" }]].map(([nome, ev, detail]) => [
         nome, async () => { await pg.evaluate(([e, d]) => window.dispatchEvent(new CustomEvent(e, { detail: d })), [ev, detail]); await pg.locator("[role=dialog] [data-slot=jeito]").waitFor(); },

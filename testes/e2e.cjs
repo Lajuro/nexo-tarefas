@@ -5355,7 +5355,7 @@ async function main() {
       if (!(await b.count())) break;
       const txt = await b.innerText();
       await b.click();
-      if (/Começar o dia/.test(txt)) break;
+      if (/Começar o dia|Guardar o plano/.test(txt)) break;
       await pg.waitForTimeout(250);
     }
     await ritual.waitFor({ state: "detached" });
@@ -6290,6 +6290,35 @@ async function main() {
       await ate(async () => (await ritual.locator("[data-slot=decisao]").count()) === 5, "o Começar o dia devia trazer cinco atrasados, não a pilha inteira");
       afirmar((await ritual.locator("[data-slot=pendencias-resolvidas]").innerText()).includes("0 de 5"), "a conta devia ser do lote do dia");
       afirmar((await ritual.locator("[data-slot=esperam-a-vez]").innerText()).includes("17"), "faltou dizer quantos esperam a vez: " + (await ritual.locator("[data-slot=barra-do-lote]").innerText()));
+      // ---- fazer hoje: o que ficou para trás entra no plano, à vista, e dá para voltar atrás (4.6) ----
+      const daFrente = async () => (await bruto()).tarefas.find((x) => x.id === "te2e45a");
+      const primeiro = ritual.locator("[data-slot=decisao]").first();
+      const textoDoPasso = (await primeiro.innerText()).split("\n")[0].trim();
+      const eraPara = (await passos("te2e45a")).find((x) => x.texto === textoDoPasso)?.prazo;
+      afirmar(!!eraPara && eraPara < H, "a etapa precisa de um passo atrasado na primeira linha: " + textoDoPasso);
+      afirmar((await ritual.locator("[data-slot=barra-do-plano]").count()) === 0, "sem nada escolhido, a linha do plano não aparece");
+      await primeiro.locator("[data-acao=fazer-hoje]").click();
+      await ate(async () => { const t = await daFrente(); return t.focoEm === H && (await passos("te2e45a")).find((x) => x.texto === textoDoPasso).prazo === H; }, "Fazer hoje devia pôr o passo para hoje e a tarefa no plano");
+      await ritual.locator("[data-slot=pendencias-resolvidas]", { hasText: "1 de 5" }).waitFor();
+      await ritual.locator("[data-slot=barra-do-plano][data-total='1']", { hasText: "Frente com atraso (4.5)" }).waitFor();
+      afirmar((await primeiro.getAttribute("data-no-plano")) === "true", "a linha devia dizer que está no plano de hoje");
+      await ritual.locator("[data-acao=ritual-avancar]").click();
+      await ritual.locator("[data-jeito=eu]").click();
+      await ritual.locator("[data-slot=opcao-foco][data-tarefa=te2e45a][aria-checked=true] [data-slot=trazida-para-hoje]").waitFor();
+      await ritual.locator("[data-acao=ritual-avancar]").click();
+      await ritual.locator("[data-slot=recuperadas]", { hasText: "1 tarefa que estava para trás" }).waitFor();
+      await ritual.locator("[data-slot=foco-escolhido]", { hasText: textoDoPasso }).waitFor();
+      await ritual.locator("[data-slot=ritual-etapa]").first().click();
+      await primeiro.locator("[data-acao=fazer-hoje][aria-pressed=true]").click();
+      await ate(async () => { const t = await daFrente(); return !t.focoEm && (await passos("te2e45a")).find((x) => x.texto === textoDoPasso).prazo === eraPara; }, "tirar do plano devia devolver a data de antes");
+      await ritual.locator("[data-slot=pendencias-resolvidas]", { hasText: "0 de 5" }).waitFor();
+      await ritual.locator("[data-slot=barra-do-plano]").waitFor({ state: "detached" });
+      // os cinco para hoje, com um desfazer só
+      await ritual.locator("[data-acao=lote-hoje]").click();
+      await ate(async () => (await passos("te2e45a")).concat(await passos("te2e45b")).filter((x) => x.prazo === H).length === 5 && (await daFrente()).focoEm === H, "Fazer hoje em lote devia trazer os cinco");
+      await r.locator("[data-sonner-toast]").getByRole("button", { name: "Desfazer" }).first().click();
+      await ate(async () => !(await daFrente()).focoEm && (await passos("te2e45a")).every((x) => x.prazo < H), "desfazer devia tirar os cinco do plano");
+      await ritual.locator("[data-slot=pendencias-resolvidas]", { hasText: "0 de 5" }).waitFor();
       // ---- os cinco de uma vez, com um desfazer só ----
       const deAgora = async () => JSON.stringify([...(await passos("te2e45a")), ...(await passos("te2e45b"))].map((x) => x.prazo));
       const foto = await deAgora();
@@ -6302,6 +6331,8 @@ async function main() {
       await ate(async () => (await deAgora()) === foto, "desfazer devia devolver os cinco como estavam");
       await ritual.locator("[data-acao=lote-sem-data]").click();
       await ate(async () => (await passos("te2e45a")).concat(await passos("te2e45b")).filter((x) => !x.prazo).length === 5, "tirar a data devia valer para os cinco");
+
+      await ritual.locator("[data-slot=pendencias-resolvidas]", { hasText: "5 de 5" }).waitFor();
 
       // ---- um jeito ou o outro, na mesma janela; o escolhido fica ----
       await r.keyboard.press("Enter");

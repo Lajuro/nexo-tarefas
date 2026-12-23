@@ -61,8 +61,8 @@ export function BarraDaSelecao({ visiveis, selecao, sair }: { visiveis: readonly
   const escolhidas = visiveis.filter((p) => selecao.tem(p));
   const itens = escolhidas.map(alvoDe);
   return (
-    <motion.div data-slot="barra-da-selecao" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16, transition: { duration: 0.12 } }} transition={{ duration: 0.18 }}
-      className="pointer-events-none sticky bottom-4 z-30 mt-4 flex justify-center">
+    // entra por CSS e sai na hora: com a saída do motion, numa máquina lenta, sair antes de ela acabar de entrar a deixava presa na tela (4.6)
+    <div data-slot="barra-da-selecao" className="animate-in fade-in-0 slide-in-from-bottom-4 duration-200 pointer-events-none sticky bottom-4 z-30 mt-4 flex justify-center">
       <div role="toolbar" aria-label="Ações para os passos selecionados" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border bg-popover px-2 py-1.5 text-[13px] shadow-lg">
         <span data-slot="contagem-lote" data-n={escolhidas.length} role="status" className="px-2 font-medium tabular-nums sem-selecao">{escolhidas.length ? plural(escolhidas.length, "passo", "passos") : "Escolha os passos"}</span>
         {escolhidas.length < visiveis.length && (
@@ -79,6 +79,6 @@ export function BarraDaSelecao({ visiveis, selecao, sair }: { visiveis: readonly
           <Button variant="ghost" size="icon-sm" aria-label="Sair da seleção" onClick={sair}><X /></Button>
         </Dica>
       </div>
-    </motion.div>
+    </div>
   );
 }

@@ -124,6 +124,9 @@ export function definirMeusNomes(nomes: string[]) {
 /** Os nomes como o usuário digitou (para os prompts dizerem ao Copilot quem é "eu"). */
 export const meusNomes = () => nomesDoUsuario;
 
+/** A vez de um passo dentro da tarefa: o que é para hoje vem antes do que venceu sem decisão (4.6), depois pela data; sem data no fim. */
+export const vezDoPasso = (p: Pick<Passo, "prazo">, hoje = hojeISO()) => (p.prazo === hoje ? "0" : p.prazo || "9999");
+
 /** Passo sem responsável, atribuído a "Eu" ou a um dos nomes do usuário conta como dele. */
 export function passoEhMeu(p: Passo): boolean {
   const r = semAcento((p.responsavel || "").trim());

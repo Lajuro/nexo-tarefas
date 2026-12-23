@@ -58,7 +58,9 @@ function passosDoItem(t: Tarefa, hoje: string) {
       if (passo.feito && dataLocal(passo.feitoEm) !== hoje) continue;
       (passoEhMeu(passo) ? meus : deOutros).push({ registro, passo });
     }
-  return [...meus, ...deOutros];
+  // o que é para hoje vem antes: a lista mostra só os primeiros
+  const deHoje = (x: { passo: Passo }) => Number(x.passo.prazo === hoje);
+  return [...meus.sort((a, b) => deHoje(b) - deHoje(a)), ...deOutros];
 }
 
 // ---------- o horário sugerido e a rotina ----------

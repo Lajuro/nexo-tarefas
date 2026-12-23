@@ -5,7 +5,7 @@
 
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Info, MoonStar, Target } from "lucide-react";
+import { Check, CornerUpRight, Info, MoonStar, Target } from "lucide-react";
 import { CatTag, PrazoTag, PrioBadge, StatusBadge, Vazio } from "@/components/comum";
 import { TempoDoFoco, origemDoTempo } from "@/components/carga/Tempo";
 import { EtiquetasMotivo } from "@/components/hoje/apoio";
@@ -27,7 +27,7 @@ export function candidatosAFoco(tarefas: Tarefa[], hoje: string, deixados: reado
 }
 
 export function EtapaFocos({
-  candidatos, tarefas, categorias, ehFoco, alternar, total, carga, deixados = [],
+  candidatos, tarefas, categorias, ehFoco, alternar, total, carga, deixados = [], trazidas = [],
 }: {
   candidatos: string[];
   tarefas: Tarefa[];
@@ -40,6 +40,8 @@ export function EtapaFocos({
   carga: CargaDoDia;
   /** O que foi deixado para hoje ao fechar o dia anterior. */
   deixados?: readonly { tarefaId: string; oQue: string }[];
+  /** O que estava para trás e a pessoa trouxe para hoje na etapa anterior. */
+  trazidas?: readonly string[];
 }) {
   const motivos = useMemo(() => new Map(sugestoesDeFoco(tarefas, tarefas.length).map((s) => [s.tarefa.id, s.motivos])), [tarefas]);
   const opcoes = candidatos.map((id) => tarefas.find((t) => t.id === id)).filter((t): t is Tarefa => !!t && aberta(t));
@@ -137,6 +139,7 @@ export function EtapaFocos({
                     <CatTag cat={categorias.find((c) => c.id === t.categoriaId)} className="text-xs" />
                     <StatusBadge status={t.status} />
                     {deixado && <Badge variant="default" data-slot="deixado-para-hoje" className="gap-1 text-primary-texto dark:text-foreground [&_svg]:size-3"><MoonStar /> Você deixou para hoje</Badge>}
+                    {!deixado && marcado && trazidas.includes(t.id) && <Badge variant="default" data-slot="trazida-para-hoje" className="gap-1 text-primary-texto dark:text-foreground [&_svg]:size-3"><CornerUpRight /> Você trouxe para hoje</Badge>}
                     <EtiquetasMotivo motivos={motivos.get(t.id) ?? []} />
                     {!(motivos.get(t.id) ?? []).some((m) => /prazo|atrasada/.test(m)) && <PrazoTag prazo={t.prazo} className="text-xs [&_svg]:size-3" />}
                   </span>

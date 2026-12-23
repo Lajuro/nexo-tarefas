@@ -89,9 +89,9 @@ teste("cinco por dia: abrir de novo no mesmo dia mostra os mesmos, com os decidi
   const depois = muitas.map((t) => (t.id === l.itens[0].tarefaId ? { ...t, prazo: "2026-11-25" } : t));
   const outra = A.loteDoDia(l, depois, HOJE);
   assert.deepEqual(chaves(outra.itens), chaves(l.itens));
-  assert.deepEqual(A.contarAtrasados(outra, depois, HOJE), { total: 5, decididos: 1, fora: 7, passosAntigos: 0 });
+  assert.deepEqual(A.contarAtrasados(outra, depois, HOJE), { total: 5, decididos: 1, paraHoje: 0, fora: 7, passosAntigos: 0 });
   const velhas = [...muitas, tarefa("v1", { passos: [passo("p", "2026-08-01")] }), tarefa("v2", { prazo: "2026-08-01" })];
-  assert.deepEqual(A.contarAtrasados(l, velhas, HOJE), { total: 5, decididos: 0, fora: 9, passosAntigos: 1 });
+  assert.deepEqual(A.contarAtrasados(l, velhas, HOJE), { total: 5, decididos: 0, fora: 9, paraHoje: 0, passosAntigos: 1 });
 });
 
 teste("mais cinco, só quando se pede; e quando acaba, a lista não muda", () => {
@@ -189,6 +189,40 @@ teste("decidir em lote ignora o que já não está mais lá", () => {
   const item = { tipo: "passo", tarefaId: "a", registroId: "ra", passoId: "p1" };
   for (const d of [{ tipo: "remarcar", data: HOJE }, { tipo: "descartar" }, { tipo: "feito" }]) assert.equal(aplicar(ts, [item], d)[0], ts[0]);
   assert.equal(aplicar(ts, [{ ...item, passoId: "nao-existe" }], { tipo: "descartar" })[0], ts[0]);
+});
+
+teste("fazer hoje: entra no plano de hoje (foco e data de hoje) e conta como decidido; o lembrete fica guardado", () => {
+  const ts = [
+    tarefa("a", { prazo: "2026-11-10", passos: [passo("p", "2026-11-12"), passo("q", "2026-11-30")] }),
+    tarefa("b", { lembrarEm: "2026-11-15" }),
+    tarefa("c", { prazo: "2026-11-16" }),
+  ];
+  const lote = A.loteDoDia(null, ts, HOJE);
+  assert.equal(lote.itens.length, 4);
+  const dela = (id) => lote.itens.filter((i) => i.tarefaId === id);
+  const depois = aplicar(ts, [...dela("a"), ...dela("b")], { tipo: "hoje", data: HOJE });
+  const [a, b, c] = depois;
+  assert.deepEqual([a.prazo, a.focoEm, passosDe(a).map((p) => p.prazo)], [HOJE, HOJE, [HOJE, "2026-11-30"]]);
+  // se hoje não der, o lembrete ainda está lá amanhã: nada se perde
+  assert.deepEqual([b.lembrarEm, b.focoEm], ["2026-11-15", HOJE]);
+  assert.equal(A.atrasadosDe([{ ...b, focoEm: HOJE }], "2026-11-19").length, 1);
+  assert.ok(!c.focoEm);
+  assert.deepEqual(A.contarAtrasados(lote, depois, HOJE), { total: 4, decididos: 3, paraHoje: 3, fora: 0, passosAntigos: 0 });
+  assert.deepEqual(A.trazidasParaHoje(lote, depois, HOJE).sort(), ["a", "b"]);
+  // só a data de hoje, sem entrar no plano, é "remarcado"
+  assert.equal(A.situacaoDoAtraso(dela("c")[0], { ...c, prazo: HOJE }, HOJE), "remarcado");
+});
+
+teste("desfazer o fazer hoje devolve a data de antes, e a tarefa só sai do plano quando é para sair", () => {
+  const t = tarefa("a", { prazo: "2026-11-10", lembrarEm: "2026-11-11", passos: [passo("p", "2026-11-12")] });
+  const lote = A.loteDoDia(null, [t], HOJE);
+  const [cheia] = aplicar([t], lote.itens, { tipo: "hoje", data: HOJE });
+  const item = (tipo) => lote.itens.find((i) => i.tipo === tipo);
+  const x = A.semFazerHoje(cheia, item("passo"), false);
+  assert.deepEqual([passosDe(x)[0].prazo, x.prazo, x.focoEm], ["2026-11-12", HOJE, HOJE]);
+  const y = A.semFazerHoje(x, item("prazo"), true);
+  assert.deepEqual([y.prazo, y.focoEm, y.lembrarEm], ["2026-11-10", null, "2026-11-11"]);
+  assert.deepEqual(lote.itens.map((i) => A.situacaoDoAtraso(i, y, HOJE)), ["pendente", "pendente", "pendente"]);
 });
 
 teste("o lote guardado é entrada não confiável", () => {

@@ -96,6 +96,9 @@ teste("proximoPassoMeu: com prazo primeiro, depois o do registro mais antigo; pa
   assert.equal(PA.proximoPassoMeu(t).passo.id, "c");
   t.registros[0].proximosPassos[1].feito = true;
   assert.equal(PA.proximoPassoMeu(t).passo.id, "a");
+  // o que é para hoje foi escolhido: vem antes do que venceu e ninguém decidiu (4.6)
+  t.registros[0].proximosPassos.push(passo("v", "Venceu", { prazo: dia(-8) }), passo("h", "Para hoje", { prazo: dia(0) }));
+  assert.equal(PA.proximoPassoMeu(t).passo.id, "h");
 });
 
 teste("4. o que está estourado vem antes do passo do foco; tarefa em foco estourada vem antes das outras", () => {

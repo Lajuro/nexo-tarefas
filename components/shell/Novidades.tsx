@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast as sonner } from "sonner";
-import { Bot, ArrowRight, BookText, DoorOpen, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gauge, Gavel, Hash, HeartPulse, History, Inbox, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListOrdered, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow, CornerUpRight } from "lucide-react";
+import { Bot, ArrowRight, BookText, DoorOpen, ChartPie, CalendarCheck2, CalendarClock, CalendarRange, Check, ChevronDown, CircleCheckBig, Clapperboard, ClipboardPaste, Compass, Component, DatabaseBackup, Download, Eraser, Eye, FileAudio, FileSearch, FolderTree, FoldVertical, FormInput, Gauge, Gavel, Hash, HeartPulse, History, Inbox, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListOrdered, type LucideIcon, Merge, MessageCircleQuestion, MessageSquarePlus, MessagesSquare, MoonStar, Navigation, Paintbrush, Palette, PanelTop, PencilLine, PenTool, Presentation, Printer, Radar, Shapes, ShieldCheck, Sparkles, SquarePen, Sunrise, Tags, Target, Telescope, Ticket, Undo2, UsersRound, WandSparkles, Waypoints, Workflow, CornerUpRight } from "lucide-react";
 import { useNexo } from "@/components/Provider";
 import { Modal } from "@/components/comum";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { abrirPersonalizar } from "@/lib/moldura";
 import { usePref } from "@/lib/preferencias";
 
 /** Sobe quando há novidades que valem o aviso. Não é a versão do pacote: correção pequena não avisa de novo. */
-export const VERSAO_NOVIDADES = "4.5";
+export const VERSAO_NOVIDADES = "4.6";
 
 const EVENTO = "nexo:novidades";
 export const abrirNovidades = () => window.dispatchEvent(new Event(EVENTO));
@@ -32,6 +32,14 @@ type Novidade = {
 };
 
 const NOVIDADES: Novidade[] = [
+  { versao: "4.6", icone: Target, titulo: "O que ficou para trás entra no seu dia", texto: "No Começar o dia, cada atrasado agora tem Fazer hoje. Ele entra no plano, e você vê o dia se montar já na primeira etapa.", href: "/", rotulo: "Ver a tela Hoje",
+    pontos: [
+      "Fazer hoje passa a data para hoje e põe a tarefa nos focos. Vale para prazo, passo e lembrete de voltar.",
+      "Uma linha embaixo mostra o que já está no plano de hoje e se ainda cabe.",
+      "Clicou sem querer? Clique em No plano de hoje e a data de antes volta.",
+      "Dá para trazer de uma vez os que faltam, com um Desfazer só. O passo de outra pessoa continua em Cobrar.",
+      "Se hoje não der, nada se perde: na manhã seguinte ele aparece de novo.",
+    ] },
   { versao: "4.5", icone: DoorOpen, titulo: "Uma porta só, e os atrasados aos poucos", texto: "Começar e fechar o dia agora têm uma janela cada, com ou sem o Copilot. E o que ficou para trás vem cinco por dia, com jeito de decidir vários de uma vez.", href: "/pendencias", rotulo: "Abrir Pendências",
     pontos: [
       "Planejar o dia virou Começar o dia (tecla D). Na mesma janela você escolhe os focos ou leva ao Copilot. Fechar o dia (Shift D) funciona igual, e o Nexo lembra o jeito que você usou.",

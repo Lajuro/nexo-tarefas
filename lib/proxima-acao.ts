@@ -28,8 +28,8 @@ import { passoQueCabe } from "./carga-do-dia";
 import type { Desfecho } from "./desfecho";
 import { diasDaEspera, esperasAtivas } from "./espera";
 import { MINUTOS_ANTES_DA_REUNIAO, duracao, emMinutos, reunioesDoDia } from "./jornada";
-import { type GrupoDeLembretes, type Lembrete, aberta, passoEhMeu, sugestoesDeFoco } from "./lembretes";
-import { type BlocoDaJornada, type Passo, type Registro, type Tarefa, diasAte } from "./tipos";
+import { type GrupoDeLembretes, type Lembrete, aberta, passoEhMeu, sugestoesDeFoco, vezDoPasso } from "./lembretes";
+import { type BlocoDaJornada, type Passo, type Registro, type Tarefa, diasAte, hojeISO } from "./tipos";
 
 /** O que se cobra: uma espera da tarefa ou um passo que ficou com outra pessoa. */
 export interface AlvoDaCobranca { esperaId?: string; registroId?: string; passoId?: string }
@@ -101,11 +101,11 @@ const lista = (nomes: string[]) => (nomes.length <= 1 ? nomes.join("") : `${nome
 const com = (gente: string[]) => (gente.length ? `, com ${lista(gente.slice(0, 3))}${gente.length > 3 ? ` e mais ${gente.length - 3}` : ""}` : "");
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** O primeiro passo em aberto do usuário na tarefa: com prazo primeiro (o mais cedo), depois o do registro mais antigo. */
-export function proximoPassoMeu(t: Tarefa): { registro: Registro; passo: Passo } | null {
+/** O primeiro passo em aberto do usuário na tarefa: o que é para hoje, depois os com prazo (o mais cedo), depois o do registro mais antigo. */
+export function proximoPassoMeu(t: Tarefa, hoje = hojeISO()): { registro: Registro; passo: Passo } | null {
   const meus = t.registros
     .flatMap((registro) => registro.proximosPassos.filter((p) => !p.feito && passoEhMeu(p)).map((passo) => ({ registro, passo })))
-    .sort((a, b) => (a.passo.prazo ?? "9999").localeCompare(b.passo.prazo ?? "9999") || a.registro.data.localeCompare(b.registro.data));
+    .sort((a, b) => vezDoPasso(a.passo, hoje).localeCompare(vezDoPasso(b.passo, hoje)) || a.registro.data.localeCompare(b.registro.data));
   return meus[0] ?? null;
 }
 
@@ -204,7 +204,7 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
     const resta = duracao(emMinutos(blocoAgora.fim) - e.agoraMin);
     {
       const t = blocoAgora.tipo === "tarefa" && blocoAgora.tarefaId ? porId.get(blocoAgora.tarefaId) : undefined;
-      const passo = t && aberta(t) ? proximoPassoMeu(t) : null;
+      const passo = t && aberta(t) ? proximoPassoMeu(t, e.hoje) : null;
       candidatas.push({
         chave: `bloco:${blocoAgora.id}`, tipo: "bloco", titulo: blocoAgora.titulo || t?.titulo || "Bloco da rotina",
         motivo: `É o bloco de agora na sua rotina, até as ${blocoAgora.fim} (faltam ${resta}).${passo ? ` Próximo passo: ${passo.passo.texto.trim().replace(/[.!?;:]+$/, "")}.` : ""}${esperam}`,
@@ -249,7 +249,7 @@ export function proximaAcao(e: EntradaDaProximaAcao): { agora: Acao | null; depo
   const antesDe = seguinte ? `antes de “${seguinte.titulo || (seguinte.tipo === "pausa" ? "Pausa" : "o próximo bloco")}”, às ${seguinte.inicio}` : "";
   for (const t of focos) {
     if (jaTem.has(t.id)) continue;
-    const primeiro = proximoPassoMeu(t);
+    const primeiro = proximoPassoMeu(t, e.hoje);
     const naoCabe = !!primeiro?.passo.tamanhoMin && primeiro.passo.tamanhoMin > janela;
     const cabe = naoCabe ? passoQueCabe(t, janela) : null;
     const p = cabe ?? primeiro;

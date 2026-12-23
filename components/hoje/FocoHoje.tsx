@@ -24,7 +24,7 @@ import { Dica } from "@/components/ui/popover";
 import { comFoco, comPassoAlternado } from "@/lib/acoes";
 import { suave } from "@/lib/animacoes";
 import type { CargaDoFoco } from "@/lib/carga-do-dia";
-import { type GrupoDeLembretes, type SugestaoFoco, type TipoLembrete, dataLocal, passoEhMeu } from "@/lib/lembretes";
+import { type GrupoDeLembretes, type SugestaoFoco, type TipoLembrete, dataLocal, passoEhMeu, vezDoPasso } from "@/lib/lembretes";
 import { comPassoEditado } from "@/lib/passos";
 import { cobrancaDaTarefa } from "@/lib/proxima-acao";
 import { doPlano } from "@/lib/semana";
@@ -47,13 +47,13 @@ export function useFocar() {
 
 interface PassoDaLinha { registro: Registro; passo: Passo }
 
-/** Os passos em aberto na ordem em que se faz (os meus primeiro, pelo prazo) e quantos já saíram hoje. */
+/** Os passos em aberto na ordem em que se faz (os meus primeiro; o que é para hoje antes, depois pelo prazo) e quantos já saíram hoje. */
 function passosDaLinha(t: Tarefa): { abertos: PassoDaLinha[]; feitosHoje: PassoDaLinha[] } {
   const hoje = hojeISO();
   const todos = t.registros.flatMap((registro) => registro.proximosPassos.map((passo) => ({ registro, passo })));
   return {
     abertos: todos.filter((x) => !x.passo.feito).sort((a, b) =>
-      Number(passoEhMeu(b.passo)) - Number(passoEhMeu(a.passo)) || (a.passo.prazo ?? "9999").localeCompare(b.passo.prazo ?? "9999") || a.registro.data.localeCompare(b.registro.data)),
+      Number(passoEhMeu(b.passo)) - Number(passoEhMeu(a.passo)) || vezDoPasso(a.passo, hoje).localeCompare(vezDoPasso(b.passo, hoje)) || a.registro.data.localeCompare(b.registro.data)),
     feitosHoje: todos.filter((x) => x.passo.feito && dataLocal(x.passo.feitoEm) === hoje),
   };
 }

@@ -26,12 +26,13 @@ import { dataLonga, plural } from "@/components/hoje/apoio";
 import { comFoco } from "@/lib/acoes";
 import { curva } from "@/lib/animacoes";
 import { planoAMao } from "@/lib/dia";
+import { trazidasParaHoje } from "@/lib/atrasados";
 import { fechamentoDeAntes, itensDeixados } from "@/lib/fechar-dia";
 import { aberta } from "@/lib/lembretes";
 import { type Jeito, ROTINA_PADRAO, useRotina } from "@/lib/preferencias";
 import { Tarefa, hojeISO } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
-import { EtapaAtras, BarraDoLote } from "./EtapaAtras";
+import { EtapaAtras, BarraDoLote, BarraDoPlano } from "./EtapaAtras";
 import { EtapaFocos, candidatosAFoco } from "./EtapaFocos";
 import { EtapaPronto } from "./EtapaPronto";
 import { EtapaComOCopilot } from "./EtapaComOCopilot";
@@ -143,6 +144,12 @@ function Ritual({ como, encerrar, registrarAvancar }: { como?: ComoAbrir; encerr
     () => tarefas.filter((t) => aberta(t) && ehFoco(t)).sort((a, b) => b.prioridade - a.prioridade),
     [tarefas, ehFoco],
   );
+  // o que já era foco quando a janela abriu continua sendo, mesmo que se desfaça um "Fazer hoje"
+  const [jaEraFoco] = useState(() => new Set(focos.map((t) => t.id)));
+  const trazidas = useMemo(() => { const f = new Set(focos.map((t) => t.id)); return trazidasParaHoje(lote, tarefas, hoje).filter((id) => f.has(id)); }, [lote, tarefas, hoje, focos]);
+  // foco escolhido depois que a lista foi fixada (voltou à primeira etapa e trouxe mais um): entra no começo dela
+  const semLugar = candidatos ? focos.filter((t) => !candidatos.includes(t.id)).map((t) => t.id) : [];
+  if (candidatos && semLugar.length) setCandidatos([...semLugar, ...candidatos]);
   const carga = useCargaDoDia(hoje, useMemo(() => focos.map((t) => t.id), [focos]));
 
   const corpo = useRef<HTMLDivElement>(null);
@@ -234,7 +241,7 @@ function Ritual({ como, encerrar, registrarAvancar }: { como?: ComoAbrir; encerr
         <AnimatePresence mode="wait" custom={direcao} initial={false} onExitComplete={() => corpo.current?.scrollTo({ top: 0 })}>
           <motion.div key={etapa} data-slot="ritual-conteudo" data-etapa={etapa} custom={direcao} variants={deslizar} initial="entra" animate="centro" exit="sai">
             {etapa === 0 && (
-              <EtapaAtras lote={lote} contagem={contagem} tarefas={tarefas} categorias={categorias} hoje={hoje} abrirTarefa={abrirTarefa} aoSair={encerrar} />
+              <EtapaAtras lote={lote} contagem={contagem} tarefas={tarefas} categorias={categorias} hoje={hoje} jaEraFoco={jaEraFoco} abrirTarefa={abrirTarefa} aoSair={encerrar} />
             )}
             {etapa === 1 && (
               <div data-slot="plano-de-hoje-no-ritual" className="flex flex-col gap-5">
@@ -243,19 +250,20 @@ function Ritual({ como, encerrar, registrarAvancar }: { como?: ComoAbrir; encerr
                   <motion.div key={jeito} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: curva }}>
                     {jeito === "copilot"
                       ? <EtapaComOCopilot momento={plano ? "durante" : "manha"} plano={plano} />
-                      : <EtapaFocos candidatos={candidatos ?? []} tarefas={tarefas} categorias={categorias} ehFoco={ehFoco} alternar={alternarFoco} total={focos.length} carga={carga} deixados={deixados} />}
+                      : <EtapaFocos candidatos={candidatos ?? []} tarefas={tarefas} categorias={categorias} ehFoco={ehFoco} alternar={alternarFoco} total={focos.length} carga={carga} deixados={deixados} trazidas={trazidas} />}
                   </motion.div>
                 </AnimatePresence>
               </div>
             )}
             {etapa === 2 && (
-              <EtapaPronto focos={focos} tarefas={tarefas} categorias={categorias} contagem={contagem} escolherFocos={() => ir(1)} carga={carga} revendo={revendo} />
+              <EtapaPronto focos={focos} tarefas={tarefas} categorias={categorias} contagem={contagem} escolherFocos={() => ir(1)} carga={carga} revendo={revendo} trazidas={trazidas.length} />
             )}
           </motion.div>
         </AnimatePresence>
       </DialogBody>
 
       {/* fora da rolagem: a conta responde a cada marca, com a lista em qualquer altura (4.3) */}
+      {etapa === 0 && <BarraDoPlano focos={focos} carga={carga} />}
       {etapa === 0 && <BarraDoLote lote={lote} contagem={contagem} tarefas={tarefas} hoje={hoje} mais={mais} />}
       {((etapa === 1 && !comOCopilot) || (ultima && focos.length > 0)) && (
         <BarraDaCarga carga={carga} moldura={false} semAtrasados reservar={ultima} aoDeixar={etapa === 1 ? alternarFoco : undefined} className="shrink-0 border-t bg-muted/35 px-5 py-3" />

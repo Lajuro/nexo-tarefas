@@ -79,7 +79,7 @@ O Nexo lembra você do que fazer:
   - **Depois**: seus focos, reuniões e blocos da rotina, na ordem da hora. Foco sem horário mostra onde caberia, com um "~" na frente: clique na hora para reservar.
   - **Se sobrar tempo**: o que pede atenção e não está no seu dia. O botão do alvo traz para hoje; o do relógio adia.
   - No fim, numa linha: de olho, aguardando, bloqueadas e paradas, os próximos 7 dias e o que já foi feito hoje. Um clique abre.
-- **Começar o dia** (4.5): abre sozinho na primeira visita do dia (dá para desligar) e pela tecla `D`. Primeiro o que ficou para trás, **cinco por dia**; depois o plano de hoje, que **você escolhe** ou monta **com o Copilot**, na mesma janela. Com o dia começado, a tecla `D` abre **Rever o plano**.
+- **Começar o dia** (4.5): abre sozinho na primeira visita do dia (dá para desligar) e pela tecla `D`. Primeiro o que ficou para trás, **cinco por dia**, cada um com **Fazer hoje** (entra no plano de hoje, como foco), remarcar ou já cuidei; depois o plano de hoje, que **você escolhe** ou monta **com o Copilot**, na mesma janela. Com o dia começado, a tecla `D` abre **Rever o plano**.
 - **Fechar o dia** (4.5): `Shift D`, também com ou sem o Copilot. Pelos dois jeitos, o plano e o fechamento ficam guardados no Assistente.
 - **Muita coisa atrasada?** Decida em lote: remarcar para uma data, **espalhar** pelos próximos dias de trabalho, tirar a data, concluir ou descartar, com um **Desfazer** só. Na janela vale para os cinco do dia; em **Pendências**, o botão **Selecionar** vale para quantos você marcar. O que venceu há mais de 30 dias fica num grupo à parte.
 - **Foco de hoje**: marca as tarefas em que você vai trabalhar no dia. No dia seguinte, elas deixam de ser foco sozinhas.

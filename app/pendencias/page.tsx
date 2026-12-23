@@ -291,9 +291,7 @@ function Tela() {
                   </motion.div>
                 )}
               </AnimatePresence>
-              <AnimatePresence>
-                {escolhendo && abertosNaLista.length > 0 && <BarraDaSelecao visiveis={abertosNaLista} selecao={selecao} sair={sairDaSelecao} />}
-              </AnimatePresence>
+              {escolhendo && abertosNaLista.length > 0 && <BarraDaSelecao visiveis={abertosNaLista} selecao={selecao} sair={sairDaSelecao} />}
             </div>
 
             <aside className="grid min-w-0 gap-4 @2xl:grid-cols-2 @[54rem]:sticky @[54rem]:top-0 @[54rem]:grid-cols-1">

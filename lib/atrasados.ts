@@ -13,7 +13,7 @@
 // O lote do dia é fixo (abrir a janela de novo mostra os mesmos, com os resolvidos marcados) e fica na preferência
 // `atrasadosDoDia`: perder só refaz a escolha dos cinco.
 
-import { comLembrete, comPassoAlternado, comPrazoDoPasso } from "./acoes";
+import { comFocoEm, comLembrete, comPassoAlternado, comPrazoDoPasso } from "./acoes";
 import { type Objeto, lista, obj } from "./assistente";
 import { proximoDiaDeTrabalho } from "./fechamento";
 import { aberta, passoEhMeu } from "./lembretes";
@@ -67,8 +67,8 @@ export function atrasadosDe(tarefas: readonly Tarefa[], hoje: string): ItemAtras
       itens.push({ item: { ...a, tarefaId: t.id, dias, antigo: dias > DIAS_ANTIGO, meu }, prioridade: t.prioridade, foco: t.focoEm === hoje });
     };
     if (t.prazo && t.prazo < hoje) por({ tipo: "prazo", era: t.prazo });
-    // o lembrete que é para hoje já chegou: é hoje que ele pede a decisão
-    if (t.lembrarEm && t.lembrarEm <= hoje) por({ tipo: "lembrete", era: t.lembrarEm });
+    // o lembrete que é para hoje já chegou: é hoje que ele pede a decisão. Com a tarefa no plano de hoje, já se vai voltar nela
+    if (t.lembrarEm && t.lembrarEm <= hoje && t.focoEm !== hoje) por({ tipo: "lembrete", era: t.lembrarEm });
     for (const r of t.registros)
       for (const p of r.proximosPassos) if (!p.feito && p.prazo && p.prazo < hoje) por({ tipo: "passo", registroId: r.id, passoId: p.id, era: p.prazo }, passoEhMeu(p));
   }
@@ -81,23 +81,39 @@ export function atrasadosDe(tarefas: readonly Tarefa[], hoje: string): ItemAtras
 
 // ---------- o que já foi decidido ----------
 
-export type SituacaoDoAtraso = "pendente" | "fechada" | "feito" | "remarcado" | "sem_data" | "cobrado" | "saiu";
+export type SituacaoDoAtraso = "pendente" | "para_hoje" | "fechada" | "feito" | "remarcado" | "sem_data" | "cobrado" | "saiu";
 
 /** Como está agora algo que estava atrasado. Tudo o que não é "pendente" já foi decidido. */
 export function situacaoDoAtraso(a: Atrasado, t: Tarefa | undefined, hoje: string): SituacaoDoAtraso {
   if (!t) return "saiu";
   if (!aberta(t)) return "fechada";
-  if (a.tipo === "prazo") return !t.prazo ? "sem_data" : t.prazo >= hoje ? "remarcado" : "pendente";
-  if (a.tipo === "lembrete") return !t.lembrarEm ? "feito" : t.lembrarEm > hoje ? "remarcado" : "pendente";
+  // está no plano de hoje: a data é hoje e a tarefa é foco (4.6)
+  const noPlano = t.focoEm === hoje;
+  if (a.tipo === "prazo") return !t.prazo ? "sem_data" : noPlano && t.prazo === hoje ? "para_hoje" : t.prazo >= hoje ? "remarcado" : "pendente";
+  if (a.tipo === "lembrete") return !t.lembrarEm ? "feito" : t.lembrarEm > hoje ? "remarcado" : noPlano ? "para_hoje" : "pendente";
   const p = acharPasso(t, a);
   if (!p) return "saiu"; // descartado, juntado com outro ou levado para outra tarefa
   if (p.feito) return "feito";
   if (!p.prazo) return "sem_data";
+  if (noPlano && p.prazo === hoje) return "para_hoje";
   if (p.prazo >= hoje) return "remarcado";
   return p.cobradoEm && p.cobradoEm >= hoje ? "cobrado" : "pendente";
 }
 
 export const estaDecidido = (a: Atrasado, tarefas: readonly Tarefa[], hoje: string) => situacaoDoAtraso(a, tarefas.find((t) => t.id === a.tarefaId), hoje) !== "pendente";
+
+/** As tarefas que estavam para trás e entraram no plano de hoje, na ordem do lote. */
+export const trazidasParaHoje = (l: LoteDoDia, tarefas: readonly Tarefa[], hoje: string): string[] =>
+  [...new Set(l.itens.filter((a) => situacaoDoAtraso(a, tarefas.find((t) => t.id === a.tarefaId), hoje) === "para_hoje").map((a) => a.tarefaId))];
+
+/**
+ * Desfaz o "Fazer hoje" de um item: a data volta a ser a que era. `soltar`: a tarefa também sai do plano de hoje (quem
+ * chama sabe se ela já estava nele antes, ou se outro item dela ainda está).
+ */
+export function semFazerHoje(t: Tarefa, a: Atrasado, soltar: boolean): Tarefa {
+  const x = a.tipo === "prazo" ? { ...t, prazo: a.era } : a.tipo === "passo" ? comPrazoDoPasso(t, a.registroId ?? "", a.passoId ?? "", a.era) : t;
+  return soltar ? comFocoEm(x, null) : x;
+}
 
 // ---------- o lote do dia ----------
 
@@ -150,6 +166,8 @@ export interface ContagemDosAtrasados {
   /** Do lote: quantos são e quantos já foram decididos. */
   total: number;
   decididos: number;
+  /** Dos decididos, quantos entraram no plano de hoje. */
+  paraHoje: number;
   /** Fora do lote: quantos ainda estão atrasados, e quantos são passos vencidos há mais de 30 dias (os de Pendências). */
   fora: number;
   passosAntigos: number;
@@ -158,7 +176,7 @@ export interface ContagemDosAtrasados {
 export function contarAtrasados(l: LoteDoDia, tarefas: readonly Tarefa[], hoje: string): ContagemDosAtrasados {
   const noLote = new Set(l.itens.map(chaveDoAtraso));
   const fora = atrasadosDe(tarefas, hoje).filter((a) => !noLote.has(chaveDoAtraso(a)));
-  return { total: l.itens.length, decididos: l.itens.filter((a) => estaDecidido(a, tarefas, hoje)).length, fora: fora.length, passosAntigos: fora.filter((a) => a.antigo && a.tipo === "passo").length };
+  return { total: l.itens.length, decididos: l.itens.filter((a) => estaDecidido(a, tarefas, hoje)).length, paraHoje: l.itens.filter((a) => situacaoDoAtraso(a, tarefas.find((t) => t.id === a.tarefaId), hoje) === "para_hoje").length, fora: fora.length, passosAntigos: fora.filter((a) => a.antigo && a.tipo === "passo").length };
 }
 
 /** O que foi lido do navegador é entrada não confiável: tipos em lista fechada, ids e datas conferidos, tetos. */
@@ -186,6 +204,8 @@ export function normalizarLote(v: unknown): LoteDoDia | null {
 
 /** O que se pode decidir de vários de uma vez. Nada disto apaga: descartar guarda o passo no registro. */
 export type DecisaoEmLote =
+  /** Entra no plano de hoje: a data passa a ser hoje e a tarefa vira foco. O lembrete fica como está: se hoje não der, ele volta amanhã. */
+  | { tipo: "hoje"; data: string }
   | { tipo: "remarcar"; data: string }
   /** Um pouco por dia: cada item vai para um dos próximos dias de trabalho. */
   | { tipo: "espalhar"; dias: readonly string[] }
@@ -210,6 +230,7 @@ function comDecisao(t: Tarefa, a: Alvo, d: DecisaoEmLote, n: number, agora: stri
   const [r, p] = [a.registroId ?? "", a.passoId ?? ""];
   const comData = (data: string | null) => (a.tipo === "prazo" ? { ...t, prazo: data } : a.tipo === "lembrete" ? comLembrete(t, data) : comPrazoDoPasso(t, r, p, data));
   switch (d.tipo) {
+    case "hoje": return comFocoEm(a.tipo === "lembrete" ? t : comData(d.data), d.data);
     case "remarcar": return comData(d.data);
     case "espalhar": return d.dias.length ? comData(d.dias[n % d.dias.length]) : t;
     case "sem_data": return comData(null);
